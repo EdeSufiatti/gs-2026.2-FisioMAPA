@@ -148,6 +148,7 @@ def executar() -> dict:
     cadastro["simulado"] = False
     if cadastro.empty:
         raise RuntimeError("Recorte sem municípios — confira RECORTE no .env.")
+    # Retoma SIA já gravada; não zera competências a cada restart.
     _preparar_oracle_recorte(cadastro["codigo_ibge"].tolist())
     n_mun = gravar_municipios(cadastro)
     registrar_log("ibge", "ok", n_mun, descricao_recorte())
@@ -161,7 +162,11 @@ def executar() -> dict:
         f"{len(sia_info['competencias'])} competências — {descricao_recorte()}",
     )
 
-    estoque = baixar_cnes_fisioterapeutas(cadastro["codigo_ibge"].tolist()).reset_index()
+    estoque = (
+        baixar_cnes_fisioterapeutas(cadastro["codigo_ibge"].tolist())
+        .rename_axis("codigo_ibge")
+        .reset_index()
+    )
     cadastro = cadastro.drop(columns=["fisioterapeutas"], errors="ignore")
     cadastro = cadastro.merge(estoque, on="codigo_ibge", how="left")
     cadastro["fisioterapeutas"] = cadastro["fisioterapeutas"].fillna(0).astype(int)
