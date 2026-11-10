@@ -1,7 +1,7 @@
 """Download oficial DATASUS → agregação em memória → Oracle.
 
-Arquivos SIA: PAPR{AA}{MM}.dbc (PA = produção ambulatorial; UF = PR).
-Arquivos CNES: PFPR{AA}{MM}.dbc.
+Arquivos SIA: PA{UF}{AA}{MM}.dbc (PA = produção ambulatorial).
+Arquivos CNES: PF{UF}{AA}{MM}.dbc.
 
 IMPORTANTE (disco):
 - NÃO persiste .dbc/.dbf no projeto.
@@ -27,6 +27,18 @@ CNES_PF_DIR = "/dissemin/publicos/CNES/200508_/Dados/PF"
 SIGTAP_FISIO = "0302"
 CBO_FISIO = "2236"
 UA = "ReabMap-FIAP/1.0 (projeto academico)"
+UFS_SIGLA = [
+    "AC", "AL", "AM", "AP", "BA", "CE", "DF", "ES", "GO", "MA", "MG", "MS", "MT",
+    "PA", "PB", "PE", "PI", "PR", "RJ", "RN", "RO", "RR", "RS", "SC", "SE", "SP", "TO",
+]
+
+
+def ano_mes_do_sia(nome: str) -> str | None:
+    """Extrai AAAA-MM do nome PA{UF}{AA}{MM}[letra].dbc."""
+    m = re.search(r"PA[A-Z]{2}(\d{2})(\d{2})", nome, re.I)
+    if not m:
+        return None
+    return f"{2000 + int(m.group(1))}-{m.group(2)}"
 
 
 def _ftp() -> FTP:
@@ -137,8 +149,7 @@ def _agregar_sia_streaming(dbf: Path, nome: str, mapa: dict[str, int]) -> pd.Dat
     if not proc or not qtd or not mun:
         raise RuntimeError(f"{nome} sem colunas SIA-PA: {tabela.field_names}")
 
-    m = re.search(r"PAPR(\d{2})(\d{2})", nome, re.I)
-    ano_mes_arquivo = f"{2000 + int(m.group(1))}-{m.group(2)}" if m else None
+    ano_mes_arquivo = ano_mes_do_sia(nome)
     somas: dict[tuple[int, str], float] = defaultdict(float)
 
     for row in tabela:
@@ -172,9 +183,24 @@ def _agregar_sia_streaming(dbf: Path, nome: str, mapa: dict[str, int]) -> pd.Dat
     return pd.DataFrame(linhas)
 
 
+def _temp_dir_ingestao() -> Path:
+    try:
+        from src.ingestao.disco import melhor_temp_dir
+
+        return melhor_temp_dir()
+    except Exception:
+        return Path(tempfile.gettempdir())
+
+
 def processar_sia_arquivo(nome: str, mapa: dict[str, int]) -> pd.DataFrame:
     """Baixa 1 PAPR, agrega fisioterapia, apaga arquivos locais e devolve só o agregado."""
-    with tempfile.TemporaryDirectory(prefix="reabmap_sia_") as tmp:
+    try:
+        from src.ingestao.disco import aguardar_espaco
+
+        aguardar_espaco()
+    except Exception:
+        pass
+    with tempfile.TemporaryDirectory(prefix="reabmap_sia_", dir=str(_temp_dir_ingestao())) as tmp:
         pasta = Path(tmp)
         dbc = _baixar_para(SIA_DIR, nome, pasta / nome)
         dbf = _dbc_para_dbf_temp(dbc, pasta)
@@ -193,7 +219,13 @@ def processar_cnes_arquivo(nome: str, mapa: dict[str, int]) -> pd.Series:
     """Baixa 1 PFPR, conta CBO 2236, apaga arquivos locais."""
     from dbfread import DBF
 
-    with tempfile.TemporaryDirectory(prefix="reabmap_cnes_") as tmp:
+    try:
+        from src.ingestao.disco import aguardar_espaco
+
+        aguardar_espaco()
+    except Exception:
+        pass
+    with tempfile.TemporaryDirectory(prefix="reabmap_cnes_", dir=str(_temp_dir_ingestao())) as tmp:
         pasta = Path(tmp)
         dbc = _baixar_para(CNES_PF_DIR, nome, pasta / nome)
         dbf = _dbc_para_dbf_temp(dbc, pasta)
@@ -233,11 +265,28 @@ def processar_cnes_arquivo(nome: str, mapa: dict[str, int]) -> pd.Series:
 
 
 def baixar_cnes_fisioterapeutas(codigos7: list[int]) -> pd.Series:
+    from src.ingestao.recorte import recorte_atual
+
     mapa = mapa_ibge6_para_7(codigos7)
-    nomes = _meses_recentes(_listar(CNES_PF_DIR, "PFPR"), "PFPR", 1)
-    if not nomes:
-        raise RuntimeError("O FTP do DATASUS não listou arquivos PFPR (CNES, Paraná).")
-    return processar_cnes_arquivo(nomes[-1], mapa)
+    ufs = UFS_SIGLA if recorte_atual() == "brasil" else ["PR"]
+    partes: list[pd.Series] = []
+    for uf in ufs:
+        try:
+            nomes = _meses_recentes(_listar(CNES_PF_DIR, f"PF{uf}"), f"PF{uf}", 1)
+        except Exception as exc:
+            print(f"Aviso: não listei PF{uf}: {exc}", flush=True)
+            continue
+        if not nomes:
+            print(f"Aviso: DATASUS não listou PF{uf}.", flush=True)
+            continue
+        try:
+            partes.append(processar_cnes_arquivo(nomes[-1], mapa))
+        except Exception as exc:
+            print(f"Falha no CNES {nomes[-1]}: {exc} — seguindo", flush=True)
+    if not partes:
+        raise RuntimeError("O FTP do DATASUS não listou arquivos CNES-PF utilizáveis.")
+    juntos = pd.concat(partes)
+    return juntos.groupby(juntos.index).sum().rename("fisioterapeutas")
 
 
 # Compatibilidade com imports antigos do pipeline.

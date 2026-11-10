@@ -2,10 +2,16 @@
 
 Uso, na raiz do repositório (com .env Oracle preenchido):
     python -m src.pipeline
+
+Overnight Paraná (região a região, sem apagar SIA/município):
+    set RECORTE=regioes
+    python -m src.ingestao.overnight
 """
 from __future__ import annotations
 
 import json
+import os
+import sys
 
 from src.ingestao import baixar
 from src.tratamento import limpar
@@ -14,6 +20,13 @@ from src import indice
 
 
 def executar() -> dict:
+    # Atalho: python -m src.pipeline overnight
+    if any(a.lower() in {"overnight", "regioes", "regiões"} for a in sys.argv[1:]):
+        os.environ["RECORTE"] = "regioes"
+        from src.ingestao.overnight import executar as overnight
+
+        return overnight()
+
     ingestao = baixar.executar()
     painel = limpar.executar()
     metricas = treino.executar(painel)

@@ -92,46 +92,26 @@ def gravar_municipios(df: pd.DataFrame) -> int:
 
 
 def gravar_sia(df: pd.DataFrame) -> int:
-    """Substitui a série SIA completa (recarregamento)."""
-    garantir_schema()
-    agora = datetime.now()
-    fonte_padrao = "DATASUS SIA/SUS PAPR, SIGTAP 03.02"
-    binds = []
-    for rec in df.to_dict("records"):
-        binds.append([
-            int(rec["codigo_ibge"]),
-            str(rec["ano_mes"]),
-            int(rec["atendimentos"]),
-            str(rec.get("fonte") or fonte_padrao)[:240],
-            _bool_int(rec.get("simulado", False)),
-            agora,
-        ])
-    with conectar() as conn:
-        with conn.cursor() as cur:
-            cur.execute("DELETE FROM reabmap_sia_mensal")
-            cur.executemany(
-                """
-                INSERT INTO reabmap_sia_mensal
-                (codigo_ibge, ano_mes, atendimentos, fonte, simulado, atualizado_em)
-                VALUES (:1, :2, :3, :4, :5, :6)
-                """,
-                binds,
-            )
-        conn.commit()
-    return len(binds)
+    """Insere competências SIA sem apagar o que já existe (encaminha para insert-only)."""
+    total = 0
+    if df is None or df.empty:
+        return 0
+    for ano_mes in sorted(df["ano_mes"].astype(str).unique()):
+        total += gravar_sia_competencia(df, str(ano_mes))
+    return total
 
 
 def gravar_sia_competencia(df: pd.DataFrame, ano_mes: str) -> int:
-    """Grava uma competência SIA (apaga só aquele mês). Permite ver dados no Oracle durante a ingestão."""
+    """Insere só pares (município, mês) que ainda não existem. Não apaga nem sobrescreve."""
     garantir_schema()
     agora = datetime.now()
-    fonte_padrao = "DATASUS SIA/SUS PAPR, SIGTAP 03.02"
+    fonte_padrao = "DATASUS SIA/SUS PA, SIGTAP 03.02"
     subset = df[df["ano_mes"].astype(str) == str(ano_mes)].copy()
     subset["codigo_ibge"] = subset["codigo_ibge"].astype(int)
     subset = subset.groupby("codigo_ibge", as_index=False)["atendimentos"].sum()
-    binds = []
+    candidatos = []
     for rec in subset.to_dict("records"):
-        binds.append([
+        candidatos.append([
             int(rec["codigo_ibge"]),
             str(ano_mes),
             int(rec["atendimentos"]),
@@ -141,8 +121,12 @@ def gravar_sia_competencia(df: pd.DataFrame, ano_mes: str) -> int:
         ])
     with conectar() as conn:
         with conn.cursor() as cur:
-            # Apaga a competência inteira (recortes parciais não deixam PK duplicada).
-            cur.execute("DELETE FROM reabmap_sia_mensal WHERE ano_mes = :1", [str(ano_mes)])
+            cur.execute(
+                "SELECT codigo_ibge FROM reabmap_sia_mensal WHERE ano_mes = :1",
+                [str(ano_mes)],
+            )
+            existentes = {int(r[0]) for r in cur.fetchall()}
+            binds = [b for b in candidatos if b[0] not in existentes]
             if binds:
                 cur.executemany(
                     """
