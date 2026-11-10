@@ -13,8 +13,8 @@ from streamlit_folium import st_folium
 from src.caminhos import DATA_PROCESSED, MODELS_DIR, RAIZ
 
 st.set_page_config(page_title="ReabMap SP", layout="wide")
-st.title("ReabMap SP")
-st.caption("Vazio de reabilitação no SUS — prova de conceito. Dados desta tela são simulados no formato das fontes oficiais.")
+st.title("ReabMap PR")
+st.caption("Vazio de reabilitação no SUS no Paraná — prova de conceito. Dados desta tela são simulados no formato das fontes oficiais.")
 
 indice_p = DATA_PROCESSED / "indice_vazio.csv"
 pred_p = DATA_PROCESSED / "predicoes.csv"
@@ -40,7 +40,7 @@ c3.metric("MAPE do modelo", f"{metricas.get('lstm_ou_equivalente', {}).get('mape
 c4.metric("Modelo", metricas.get("modelo_principal", "—"))
 
 st.subheader("Onde a fisioterapia deve faltar mais")
-mapa = folium.Map(location=[-22.5, -48.5], zoom_start=7, tiles="CartoDB positron")
+mapa = folium.Map(location=[-24.6, -51.4], zoom_start=7, tiles="CartoDB positron")
 cores = {"alta": "#c0392b", "media": "#e67e22", "baixa": "#1e8449"}
 for _, row in indice.iterrows():
     folium.CircleMarker(
@@ -92,5 +92,5 @@ with dir_:
 
 st.markdown(
     "ODS 3 (meta 3.8, acesso a serviços de saúde) e ODS 10. "
-    "Projeto acadêmico FIAP GS 2026.2, publicado no domínio do GoFisio apenas como demonstração."
+    "Público-alvo: gestores municipais de saúde e quem desenha serviços de reabilitação no Paraná. Projeto acadêmico FIAP GS 2026.2, demonstração no domínio do GoFisio."
 )

@@ -3,13 +3,13 @@
   "horizonte": 3,
   "n_municipios_teste": 20,
   "baseline_ridge": {
-    "mae": 199.59,
-    "mape": 3.51
+    "mae": 85.94,
+    "mape": 3.53
   },
   "modelo_principal": "baseline_ridge (instale tensorflow para ativar a LSTM)",
   "lstm_ou_equivalente": {
-    "mae": 199.59,
-    "mape": 3.51
+    "mae": 85.94,
+    "mape": 3.53
   },
   "simulado": true
 }

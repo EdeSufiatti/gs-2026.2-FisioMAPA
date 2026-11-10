@@ -4,8 +4,8 @@
   <a href="https://www.fiap.com.br/"><img src="assets/logo-fiap.png" alt="Logotipo da FIAP" width="300"></a>
 </p>
 
-# ReabMap SP
-## Onde a fisioterapia do SUS deve faltar — e o que isso tem a ver com o território
+# ReabMap PR
+## Onde a fisioterapia do SUS deve faltar no Paraná — e o que isso tem a ver com o território
 
 **Global Solution 2026.2 — CitizenTech · Tecnólogo em Inteligência Artificial · Turma 1TIAOA · Fase 7**
 
@@ -51,11 +51,11 @@ Tutora: Nicolly Cândida Rodrigues de Souza · Coordenador: André Godoi Chiovat
 
 A fisioterapia no SUS não está igualmente disponível no território. Municípios envelhecem em ritmos diferentes, a produção ambulatorial oscila e o número de profissionais não acompanha na mesma velocidade. Quem planeja a rede — e produtos como o GoFisio, que nasce para clínicas de fisioterapia — precisa ver **onde o vazio deve crescer**, não só o volume do mês passado.
 
-Público-alvo desta PoC: gestores municipais de saúde e quem desenha serviços de reabilitação no estado de São Paulo. Não é um prontuário e não usa dado de paciente.
+Público-alvo desta PoC: gestores municipais de saúde e quem desenha serviços de reabilitação no estado do Paraná. Não é um prontuário e não usa dado de paciente.
 
 ## 2. A pergunta da PoC
 
-> Em quais municípios de um recorte de São Paulo a demanda por fisioterapia no SUS deve pressionar mais a oferta nos próximos 3 meses?
+> Em quais municípios de um recorte do Paraná a demanda por fisioterapia no SUS deve pressionar mais a oferta nos próximos 3 meses?
 
 A resposta aparece num dashboard: mapa, ranking, série histórica e previsão, com a origem e o selo **simulado** à vista.
 
@@ -69,7 +69,7 @@ python -m src.pipeline
 streamlit run src/dashboard/app.py
 ```
 
-Na primeira execução o pipeline gera um recorte de 20 municípios e 36 meses, **já no formato** das fontes oficiais (SIA/SUS grupo 03.02, CNES e IBGE), treina o modelo e abre o índice de vazio. Os números desta demonstração são simulados de propósito, para a PoC rodar no mesmo dia em que o repositório é criado, sem depender do FTP do DATASUS.
+Na primeira execução o pipeline gera um recorte de 20 municípios do Paraná e 36 meses, **já no formato** das fontes oficiais (SIA/SUS grupo 03.02, CNES e IBGE), treina o modelo e abre o índice de vazio. Os números desta demonstração são simulados de propósito, para a PoC rodar no mesmo dia em que o repositório é criado, sem depender do FTP do DATASUS.
 
 ## 4. O que a PoC faz e o que não faz
 
@@ -83,7 +83,7 @@ A troca da amostra pelas bases reais é um passo de evolução: os CSVs em `data
 
 | Fonte | O que entra | Recorte | Volume |
 |---|---|---|---|
-| DATASUS SIA/SUS (grupo 03.02) | Atendimentos de fisioterapia por município e mês | 20 municípios, 36 meses nesta PoC (escala natural: estado de SP) | ~720 linhas na amostra; ~23 mil no estado inteiro |
+| DATASUS SIA/SUS (grupo 03.02) | Atendimentos de fisioterapia por município e mês | 20 municípios, 36 meses nesta PoC (escala natural: 399 municípios do Paraná) | ~720 linhas na amostra; ~14 mil no estado inteiro (399 municípios × 36 meses) |
 | CNES | Fisioterapeutas e estabelecimento, com coordenada do município | Mesmo recorte | 20 linhas |
 | IBGE | População e percentual de idosos | Mesmo recorte | 20 linhas |
 

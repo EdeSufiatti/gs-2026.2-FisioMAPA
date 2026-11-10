@@ -1,4 +1,4 @@
-# Contrato de entregas — ReabMap SP
+# Contrato de entregas — ReabMap PR
 
 Cada pessoa entrega o que está abaixo. Os módulos em `src/` não se importam entre si, exceto o `src/pipeline.py` e o dashboard, que só orquestram.
 

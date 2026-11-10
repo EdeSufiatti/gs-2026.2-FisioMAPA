@@ -17,9 +17,9 @@ def baixar_fontes_oficiais(destino: Path = DATA_RAW) -> Path:
     """Reservado para a ingestão real.
 
     Fontes (agregadas, sem dado de paciente):
-    - DATASUS SIA/SUS, procedimentos do grupo 03.02 (fisioterapia), por município e mês
-    - CNES: estabelecimentos e profissionais fisioterapeutas
-    - IBGE API: população e faixa etária por município
+    - DATASUS SIA/SUS (UF=PR): produção ambulatorial (arquivos PA) dos procedimentos do subgrupo SIGTAP 03.02 (Fisioterapia), por município e competência
+    - CNES: contagem de fisioterapeutas (CBO família 2236) por município do Paraná, sem nome de profissional
+    - IBGE: estimativa de população dos municípios (UF 41) e Censo 2022 para o percentual de idosos
 
     Não implementamos o FTP do DATASUS neste recorte de 9 dias para não
     prender a PoC numa integração instável. O contrato de colunas é o da amostra.
