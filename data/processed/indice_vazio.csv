@@ -1,0 +1,21 @@
+codigo_ibge,municipio,demanda_3m,lat,lon,populacao,pct_idosos,fisioterapeutas,fisios_por_10k,simulado,fonte,demanda_por_10k,indice_vazio,prioridade
+3541406,Presidente Prudente,3602.573960346029,-22.12,-51.39,230000,0.18,110,4.78,True,amostra ilustrativa no formato SIA/CNES/IBGE,156.63365044982734,100.0,alta
+3502804,Araçatuba,3035.1937465192623,-21.21,-50.43,200000,0.18,90,4.5,True,amostra ilustrativa no formato SIA/CNES/IBGE,151.7596873259631,99.6,alta
+3548500,Santos,7525.399384886224,-23.96,-46.33,430000,0.2,280,6.51,True,amostra ilustrativa no formato SIA/CNES/IBGE,175.00928802060986,96.1,alta
+3506003,Bauru,5831.2819506281785,-22.31,-49.06,370000,0.16,180,4.86,True,amostra ilustrativa no formato SIA/CNES/IBGE,157.60221488184266,90.0,alta
+3518800,Guarulhos,20463.375661153026,-23.45,-46.53,1290000,0.12,610,4.73,True,amostra ilustrativa no formato SIA/CNES/IBGE,158.63081907870566,75.2,alta
+3516200,Franca,4738.615432069929,-20.54,-47.4,350000,0.15,140,4.0,True,amostra ilustrativa no formato SIA/CNES/IBGE,135.3890123448551,74.5,alta
+3509502,Campinas,19689.256732547055,-22.91,-47.06,1130000,0.15,720,6.37,True,amostra ilustrativa no formato SIA/CNES/IBGE,174.24121002254032,74.4,alta
+3548708,São Bernardo do Campo,11905.74772988807,-23.69,-46.56,810000,0.15,390,4.81,True,amostra ilustrativa no formato SIA/CNES/IBGE,146.98453987516135,72.2,alta
+3534401,Osasco,10504.951959949884,-23.53,-46.79,690000,0.14,340,4.93,True,amostra ilustrativa no formato SIA/CNES/IBGE,152.2456805789838,71.8,alta
+3513801,Diadema,5521.691951902358,-23.69,-46.62,390000,0.12,150,3.85,True,amostra ilustrativa no formato SIA/CNES/IBGE,141.58184492057327,71.7,alta
+3552205,Sorocaba,9840.339766735757,-23.5,-47.46,690000,0.15,330,4.78,True,amostra ilustrativa no formato SIA/CNES/IBGE,142.6136198077646,67.0,alta
+3525904,Jundiaí,6157.542532977825,-23.19,-46.88,420000,0.16,250,5.95,True,amostra ilustrativa no formato SIA/CNES/IBGE,146.6081555470911,51.5,media
+3529401,Mauá,5061.339783730551,-23.67,-46.46,420000,0.11,140,3.33,True,amostra ilustrativa no formato SIA/CNES/IBGE,120.50809008882264,50.3,media
+3529004,Marília,3020.8880394362195,-22.21,-49.95,240000,0.17,120,5.0,True,amostra ilustrativa no formato SIA/CNES/IBGE,125.87033497650914,49.4,media
+3543402,Ribeirão Preto,10223.933336537775,-21.18,-47.81,700000,0.16,430,6.14,True,amostra ilustrativa no formato SIA/CNES/IBGE,146.0561905219682,46.6,media
+3549805,São José do Rio Preto,5854.062425960388,-20.81,-49.38,460000,0.17,240,5.22,True,amostra ilustrativa no formato SIA/CNES/IBGE,127.26222665131279,46.4,media
+3538709,Piracicaba,5195.8816341834145,-22.73,-47.65,400000,0.16,210,5.25,True,amostra ilustrativa no formato SIA/CNES/IBGE,129.89704085458536,44.5,media
+3547809,Santo André,9671.391441221785,-23.66,-46.53,720000,0.16,410,5.69,True,amostra ilustrativa no formato SIA/CNES/IBGE,134.32488112808034,40.8,media
+3549904,São José dos Campos,9363.697484446548,-23.18,-45.89,730000,0.14,380,5.21,True,amostra ilustrativa no formato SIA/CNES/IBGE,128.2698285540623,33.7,media
+3550308,São Paulo,150480.9932029983,-23.55,-46.63,11450000,0.15,8200,7.16,True,amostra ilustrativa no formato SIA/CNES/IBGE,131.42444821222557,0.0,baixa

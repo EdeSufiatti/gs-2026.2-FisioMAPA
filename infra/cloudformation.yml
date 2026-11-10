@@ -1,0 +1,44 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: ReabMap SP — bucket e site estático. Cole este arquivo no CloudFormation (us-east-1) depois que o pipeline local já estiver ok.
+
+Parameters:
+  NomeBucket:
+    Type: String
+    Default: reabmap-sp-SEU_RM
+    Description: Nome globalmente único do bucket (troque SEU_RM pelo RM 571375, por exemplo).
+
+Resources:
+  BucketDados:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Ref NomeBucket
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      VersioningConfiguration:
+        Status: Enabled
+      LifecycleConfiguration:
+        Rules:
+          - Id: expirar-brutos
+            Status: Enabled
+            Prefix: raw/
+            ExpirationInDays: 90
+
+  BucketSite:
+    Type: AWS::S3::Bucket
+    Properties:
+      BucketName: !Sub "${NomeBucket}-site"
+      WebsiteConfiguration:
+        IndexDocument: index.html
+        ErrorDocument: index.html
+
+Outputs:
+  BucketDados:
+    Value: !Ref BucketDados
+  BucketSite:
+    Value: !Ref BucketSite
+  SiteUrlTemporaria:
+    Value: !GetAtt BucketSite.WebsiteURL
+    Description: URL temporária. O domínio gs.gofisio.com.br entra com CloudFront + ACM (passo no AWS_COLOCAR.md).

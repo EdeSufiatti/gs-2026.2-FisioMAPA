@@ -1,0 +1,28 @@
+# Segredos e ambiente
+.env
+.venv/
+venv/
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.DS_Store
+Thumbs.db
+
+# Dados brutos volumosos (a amostra em data/sample/ entra no git)
+data/raw/**
+!data/raw/.gitkeep
+*.zip
+*.parquet
+*.h5
+*.keras
+models/*.keras
+models/*.h5
+
+# Modelos grandes; o artefato leve de métricas entra no git
+*.pt
+*.onnx
+
+# AWS / IDE
+.aws/
+.idea/
+.vscode/
