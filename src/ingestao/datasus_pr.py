@@ -20,6 +20,8 @@ from pathlib import Path
 
 import pandas as pd
 
+from src.ingestao.cnes_contagem import resumir_registros_cnes
+
 FTP_HOST = "ftp.datasus.gov.br"
 HTTP_BASE = "http://ftp.datasus.gov.br"
 SIA_DIR = "/dissemin/publicos/SIASUS/200801_/Dados"
@@ -215,8 +217,28 @@ def processar_sia_arquivo(nome: str, mapa: dict[str, int]) -> pd.DataFrame:
     return agreg
 
 
+class ContagemCNESIncompletaError(RuntimeError):
+    """Impede publicar registros sem ID como uma contagem de profissionais."""
+
+    def __init__(self, nome: str, resumo: dict[int, dict[str, int]]) -> None:
+        # Apenas agregados municipais; nenhum identificador profissional é exposto.
+        self.resumo = {codigo: dict(valores) for codigo, valores in resumo.items()}
+        sem_id = sum(valores["sem_identificador"] for valores in resumo.values())
+        municipios = sum(valores["sem_identificador"] > 0 for valores in resumo.values())
+        super().__init__(
+            f"{nome}: {sem_id} registros CNES sem identificador em {municipios} municípios. "
+            "Contagem não publicada: definir metodologia para os registros sem identificação. "
+            "Resumo municipal disponível no atributo 'resumo' da exceção."
+        )
+
+
 def processar_cnes_arquivo(nome: str, mapa: dict[str, int]) -> pd.Series:
-    """Baixa 1 PFPR, conta CBO 2236, apaga arquivos locais."""
+    """Conta IDs únicos da família CBO 2236 por município e apaga arquivos locais.
+
+    Mantém a Series inteira legada apenas quando todos os registros filtrados
+    têm ID. Caso contrário, lança ContagemCNESIncompletaError com o resumo
+    agregado, sem converter registros sem ID em pessoas ou zeros.
+    """
     from dbfread import DBF
 
     try:
@@ -241,24 +263,22 @@ def processar_cnes_arquivo(nome: str, mapa: dict[str, int]) -> pd.Series:
         if not cbo or not mun:
             raise RuntimeError(f"{nome} sem colunas CNES-PF: {tabela.field_names}")
 
-        # Contagem sem guardar CPF/nome no resultado.
-        vistos: dict[int, set] = defaultdict(set)
-        totais: dict[int, int] = defaultdict(int)
-        for row in tabela:
-            codigo_cbo = re.sub(r"\D", "", str(row.get(cbo) or ""))
-            if not codigo_cbo.startswith(CBO_FISIO):
-                continue
-            codigo = _ibge7(row.get(mun), mapa)
-            if codigo is None:
-                continue
-            if prof and row.get(prof) is not None:
-                vistos[int(codigo)].add(str(row.get(prof)))
-            else:
-                totais[int(codigo)] += 1
-        if vistos:
-            contagem = pd.Series({k: len(v) for k, v in vistos.items()}, dtype=int)
-        else:
-            contagem = pd.Series(totais, dtype=int)
+        def registros_fisioterapia():
+            for row in tabela:
+                codigo_cbo = re.sub(r"\D", "", str(row.get(cbo) or ""))
+                if not codigo_cbo.startswith(CBO_FISIO):
+                    continue
+                codigo = _ibge7(row.get(mun), mapa)
+                if codigo is not None:
+                    yield int(codigo), row.get(prof) if prof else None
+
+        resumo = resumir_registros_cnes(registros_fisioterapia())
+        if any(valores["sem_identificador"] for valores in resumo.values()):
+            raise ContagemCNESIncompletaError(nome, resumo)
+        contagem = pd.Series(
+            {codigo: valores["identificados"] for codigo, valores in resumo.items()},
+            dtype=int,
+        )
     contagem = contagem.rename("fisioterapeutas")
     print(f"CNES {nome}: fisioterapeutas em {int((contagem > 0).sum())} municípios (cache apagado)", flush=True)
     return contagem
@@ -281,6 +301,10 @@ def baixar_cnes_fisioterapeutas(codigos7: list[int]) -> pd.Series:
             continue
         try:
             partes.append(processar_cnes_arquivo(nomes[-1], mapa))
+        except ContagemCNESIncompletaError:
+            # Não permitir que um arquivo incompleto seja omitido e depois vire
+            # zero no merge de baixar.py; a decisão metodológica está pendente.
+            raise
         except Exception as exc:
             print(f"Falha no CNES {nomes[-1]}: {exc} — seguindo", flush=True)
     if not partes:
