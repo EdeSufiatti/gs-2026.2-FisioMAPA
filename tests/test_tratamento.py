@@ -1,8 +1,7 @@
-from src.ingestao.amostra import gerar
+from src.ingestao.http_ibge import municipios_pr
 
 
-def test_amostra_tem_20_municipios_e_36_meses():
-    serie, cadastro = gerar()
-    assert cadastro["codigo_ibge"].nunique() == 20
-    assert serie.groupby("codigo_ibge")["ano_mes"].nunique().min() == 36
-    assert serie["simulado"].all()
+def test_parana_tem_399_municipios():
+    df = municipios_pr()
+    assert len(df) == 399
+    assert df["codigo_ibge"].is_unique

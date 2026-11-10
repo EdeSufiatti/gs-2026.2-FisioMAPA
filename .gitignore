@@ -8,15 +8,18 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Dados brutos volumosos (a amostra em data/sample/ entra no git)
+# Dados locais (a PoC persiste no Oracle FIAP, não em CSV)
 data/raw/**
-!data/raw/.gitkeep
+data/processed/**
+data/sample/**
+*.csv
 *.zip
 *.parquet
 *.h5
 *.keras
 models/*.keras
 models/*.h5
+!models/metricas.json
 
 # Modelos grandes; o artefato leve de métricas entra no git
 *.pt
@@ -26,3 +29,14 @@ models/*.h5
 .aws/
 .idea/
 .vscode/
+
+# Microdados DATASUS NÃO devem permanecer no projeto (só temp → Oracle)
+data/cache/**
+*.dbc
+*.dbf
+*.part
+
+# Logs locais
+data/pipeline.log
+*.log
+

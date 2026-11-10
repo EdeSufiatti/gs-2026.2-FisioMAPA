@@ -6,13 +6,13 @@ Tudo já roda localmente em Python. Só siga este arquivo depois de `python -m s
 
 1. Abra **AWS Billing → Budgets → Create budget**.
 2. Tipo **Cost budget**, valor **5 USD**, alerta em 80% para o seu e-mail.
-3. Isto evita surpresa. Não use NAT Gateway, SageMaker Endpoint nem RDS.
+3. Isto evita surpresa. Não use NAT Gateway, SageMaker Endpoint nem RDS: o banco da aplicação é o **Oracle FIAP** (`oracle.fiap.com.br:1521/ORCL`), que já é gratuito para aluno.
 
 ## 2. Bucket e site (CloudFormation)
 
 1. Abra **CloudFormation → Create stack → With new resources**.
 2. Upload do arquivo `infra/cloudformation.yml`.
-3. Em `NomeBucket`, troque `SEU_RM` (ex.: `reabmap-sp-571375`).
+3. Em `NomeBucket`, troque `SEU_RM` (ex.: `reabmap-pr-571375`).
 4. Envie a pilha e anote os dois buckets da aba Outputs.
 
 ## 3. Subir os dados e o modelo
@@ -20,8 +20,8 @@ Tudo já roda localmente em Python. Só siga este arquivo depois de `python -m s
 No terminal local, com a AWS CLI já autenticada:
 
 ```bash
-aws s3 sync data/processed s3://reabmap-sp-SEU_RM/processed/
-aws s3 cp models/metricas.json s3://reabmap-sp-SEU_RM/models/metricas.json
+aws s3 sync data/processed s3://reabmap-pr-SEU_RM/processed/
+aws s3 cp models/metricas.json s3://reabmap-pr-SEU_RM/models/metricas.json
 ```
 
 Os CSVs em `data/processed/` são o contrato: `painel_mensal.csv`, `predicoes.csv`, `indice_vazio.csv`, `municipios.csv`.
@@ -30,7 +30,7 @@ Os CSVs em `data/processed/` são o contrato: `painel_mensal.csv`, `predicoes.cs
 
 1. Crie uma função Lambda **Python 3.12**, 256 MB, timeout 2 minutos, sem VPC (VPC cobra NAT).
 2. Cole o conteúdo de `src/ingestao/baixar.py` (ajuste os caminhos para `/tmp` e para o S3).
-3. Variáveis: `USAR_AMOSTRA=true` nesta PoC; `S3_BUCKET=reabmap-sp-SEU_RM`.
+3. Variáveis: `S3_BUCKET=reabmap-pr-SEU_RM` e as mesmas `ORACLE_*` do `.env` (prefira o AWS Secrets Manager; a ingestão oficial grava no Oracle FIAP, não em CSV).
 4. No **EventBridge**, crie uma regra `cron(0 11 1 * ? *)` (dia 1 de cada mês, 11:00 UTC) apontando para a Lambda.
 5. A Lambda de tratamento é o `src/tratamento/limpar.py` no mesmo padrão, disparada quando chega objeto em `s3://.../raw/`.
 
@@ -44,11 +44,20 @@ Dois caminhos, do mais barato ao mais fiel:
 
 **B. App ao vivo:** um `t3.micro` (Free Tier) com o Streamlit, **desligado depois da gravação do vídeo**. Não deixe ligado até 19/11.
 
+
+## 5.1. Publicar usando o Oracle FIAP
+
+A ingestão e o consumo usam o banco de aluno, não um RDS na AWS. A Lambda (ou o job na sua máquina) grava em `REABMAP_MUNICIPIO` e `REABMAP_SIA_MENSAL`; o dashboard lê essas tabelas e também `REABMAP_PREDICAO` e `REABMAP_INDICE`.
+
+1. Coloque `ORACLE_HOST`, `ORACLE_PORT`, `ORACLE_SERVICE`, `ORACLE_USER` e `ORACLE_PASSWORD` no Secrets Manager ou nas variáveis da função/instância.
+2. A função precisa de saída à internet na porta 1521 até `oracle.fiap.com.br`. Sem VPC (sem NAT).
+3. Teste a conexão com `python -m src.db.conexao` antes da demo. Se o firewall da FIAP bloquear o IP da AWS, rode a ingestão na sua máquina e publique no S3 só o recorte já gravado — o banco continua sendo o Oracle FIAP.
+
 ## 6. O que não colar
 
 - SageMaker Endpoint (cobra por hora).
 - Lambda dentro de VPC.
-- Banco RDS ou Oracle.
+- Banco RDS (o Oracle da FIAP já cobre a persistência, sem custo de RDS).
 - Dado de paciente do GoFisio.
 
 Quando a tutoria perguntar o que rodou na AWS, a resposta honesta desta PoC é: o armazenamento, o agendamento da ingestão, o CloudFormation e a publicação no domínio. O treino e a EDA foram feitos em Python local, com os mesmos scripts.

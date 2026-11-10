@@ -1,50 +1,171 @@
-"""Ponto de entrada da ingestão.
+"""Ingestão oficial: APIs/FTP públicos → Oracle FIAP.
 
-Hoje, por padrão, copia a amostra local (USAR_AMOSTRA=true) para data/raw.
-A função baixar_fontes_oficiais() fica pronta para, depois, trocar a amostra
-pelos arquivos do DATASUS, CNES e IBGE — e é a mesma função que você cola na Lambda.
+Fase ágil: RECORTE=sudoeste (37 municípios).
+Fase completa: RECORTE=parana (399 municípios).
+
+Os .dbc do DATASUS são processados em pasta temporária e apagados;
+só o agregado do recorte fica no Oracle.
 """
 from __future__ import annotations
 
-import shutil
-from pathlib import Path
+import re
 
-from src.caminhos import DATA_RAW, DATA_SAMPLE, USAR_AMOSTRA, garantir_pastas
-from src.ingestao.amostra import salvar as gerar_amostra
+import pandas as pd
+
+from src.caminhos import SIA_MESES, garantir_pastas
+from src.db.criar_schema import garantir_schema
+from src.db.persistencia import (
+    contar_municipios,
+    contar_sia,
+    gravar_municipios,
+    gravar_sia_competencia,
+    registrar_log,
+)
+from src.ingestao.datasus_pr import (
+    SIA_DIR,
+    _listar,
+    _meses_recentes,
+    baixar_cnes_fisioterapeutas,
+    mapa_ibge6_para_7,
+    processar_sia_arquivo,
+)
+from src.ingestao.http_ibge import cadastro_oficial
+from src.ingestao.recorte import aplicar_recorte, descricao_recorte, recorte_atual
 
 
-def baixar_fontes_oficiais(destino: Path = DATA_RAW) -> Path:
-    """Reservado para a ingestão real.
-
-    Fontes (agregadas, sem dado de paciente):
-    - DATASUS SIA/SUS (UF=PR): produção ambulatorial (arquivos PA) dos procedimentos do subgrupo SIGTAP 03.02 (Fisioterapia), por município e competência
-    - CNES: contagem de fisioterapeutas (CBO família 2236) por município do Paraná, sem nome de profissional
-    - IBGE: estimativa de população dos municípios (UF 41) e Censo 2022 para o percentual de idosos
-
-    Não implementamos o FTP do DATASUS neste recorte de 9 dias para não
-    prender a PoC numa integração instável. O contrato de colunas é o da amostra.
-    """
-    raise NotImplementedError(
-        "Ingestão oficial fica para a evolução. Rode com USAR_AMOSTRA=true "
-        "ou coloque os CSVs já baixados em data/raw/ com as colunas da amostra."
+def _completar_grade(agreg: pd.DataFrame, codigos7: list[int], ano_mes: str) -> pd.DataFrame:
+    base = pd.DataFrame({"codigo_ibge": codigos7})
+    base["ano_mes"] = ano_mes
+    if agreg.empty:
+        mesclado = base.copy()
+        mesclado["atendimentos"] = 0
+    else:
+        filtrado = agreg[agreg["codigo_ibge"].isin(codigos7)]
+        mesclado = base.merge(
+            filtrado[["codigo_ibge", "atendimentos"]],
+            on="codigo_ibge",
+            how="left",
+        )
+        mesclado["atendimentos"] = mesclado["atendimentos"].fillna(0).astype(int)
+    mesclado["simulado"] = False
+    mesclado["fonte"] = (
+        "DATASUS SIA/SUS arquivos PAPR, subgrupo SIGTAP 03.02, "
+        "PA_QTDAPR agregada por município de residência (PA_MUNPCN)"
     )
+    return mesclado
+
+
+def _ingerir_sia(codigos7: list[int], n_meses: int) -> dict:
+    mapa = mapa_ibge6_para_7(codigos7)
+    # O FTP só entrega PAPR estadual; o mapa/filtro restringe ao recorte.
+    # Pode haver várias partes no mesmo mês (ex.: PAPR2603a.dbc + PAPR2603b.dbc).
+    nomes = _meses_recentes(_listar(SIA_DIR, "PAPR"), "PAPR", n_meses)
+    if not nomes:
+        raise RuntimeError("O FTP do DATASUS não listou arquivos PAPR (Paraná).")
+
+    por_mes: dict[str, list[str]] = {}
+    for nome in nomes:
+        m = re.search(r"PAPR(\d{2})(\d{2})", nome, re.I)
+        if not m:
+            continue
+        ano_mes = f"{2000 + int(m.group(1))}-{m.group(2)}"
+        por_mes.setdefault(ano_mes, []).append(nome)
+
+    competencias = []
+    for ano_mes in sorted(por_mes.keys()):
+        partes = []
+        for nome in por_mes[ano_mes]:
+            partes.append(processar_sia_arquivo(nome, mapa))
+        if partes:
+            agreg = pd.concat(partes, ignore_index=True)
+            if not agreg.empty:
+                agreg = agreg.groupby(["codigo_ibge", "ano_mes"], as_index=False)["atendimentos"].sum()
+            else:
+                agreg = pd.DataFrame(columns=["codigo_ibge", "ano_mes", "atendimentos"])
+        else:
+            agreg = pd.DataFrame(columns=["codigo_ibge", "ano_mes", "atendimentos"])
+        grade = _completar_grade(agreg, codigos7, ano_mes)
+        n = gravar_sia_competencia(grade, ano_mes)
+        competencias.append(ano_mes)
+        registrar_log(
+            "sia",
+            "ok",
+            n,
+            f"{','.join(por_mes[ano_mes])} → {ano_mes} ({descricao_recorte()})",
+        )
+        print(f"Oracle SIA {ano_mes}: {n} linhas [{recorte_atual()}]", flush=True)
+
+    return {"competencias": competencias, "linhas": contar_sia()}
+
+
+def _preparar_oracle_recorte(codigos: list[int]) -> None:
+    """Limpa séries/índice e remove municípios fora do recorte ativo."""
+    from src.db.conexao import conectar
+
+    with conectar() as conn:
+        with conn.cursor() as cur:
+            cur.execute("DELETE FROM reabmap_predicao")
+            cur.execute("DELETE FROM reabmap_indice")
+            cur.execute("DELETE FROM reabmap_sia_mensal")
+            if recorte_atual() == "sudoeste":
+                # mantém só o Sudoeste no cadastro nesta fase
+                cur.execute(
+                    f"DELETE FROM reabmap_municipio WHERE codigo_ibge NOT IN ({','.join(str(int(c)) for c in codigos)})"
+                )
+        conn.commit()
 
 
 def executar() -> dict:
     garantir_pastas()
-    if USAR_AMOSTRA:
-        gerar_amostra()
-        for nome in ("sia_fisioterapia_mensal.csv", "cnes_ibge_municipios.csv"):
-            origem = DATA_SAMPLE / nome
-            alvo = DATA_RAW / nome
-            shutil.copy2(origem, alvo)
-        return {"status": "ok", "simulado": True, "pasta": str(DATA_RAW)}
-    # Se o usuário já depositou arquivos oficiais em data/raw, só confirma.
-    esperados = [DATA_RAW / "sia_fisioterapia_mensal.csv", DATA_RAW / "cnes_ibge_municipios.csv"]
-    if all(p.exists() for p in esperados):
-        return {"status": "ok", "simulado": False, "pasta": str(DATA_RAW)}
-    return baixar_fontes_oficiais()
+    garantir_schema()
+    print(f"Recorte ativo: {descricao_recorte()}", flush=True)
+
+    cadastro = aplicar_recorte(cadastro_oficial())
+    cadastro["simulado"] = False
+    if cadastro.empty:
+        raise RuntimeError("Recorte sem municípios — confira RECORTE no .env.")
+    _preparar_oracle_recorte(cadastro["codigo_ibge"].tolist())
+    n_mun = gravar_municipios(cadastro)
+    registrar_log("ibge", "ok", n_mun, descricao_recorte())
+    print(f"Oracle municípios: {n_mun}", flush=True)
+
+    sia_info = _ingerir_sia(cadastro["codigo_ibge"].tolist(), SIA_MESES)
+    registrar_log(
+        "sia_total",
+        "ok",
+        sia_info["linhas"],
+        f"{len(sia_info['competencias'])} competências — {descricao_recorte()}",
+    )
+
+    estoque = baixar_cnes_fisioterapeutas(cadastro["codigo_ibge"].tolist()).reset_index()
+    cadastro = cadastro.drop(columns=["fisioterapeutas"], errors="ignore")
+    cadastro = cadastro.merge(estoque, on="codigo_ibge", how="left")
+    cadastro["fisioterapeutas"] = cadastro["fisioterapeutas"].fillna(0).astype(int)
+    cadastro["fisios_por_10k"] = (
+        cadastro["fisioterapeutas"] / cadastro["populacao"].clip(lower=1) * 10000
+    ).round(2)
+    cadastro["fonte"] = (
+        cadastro["fonte"].astype(str)
+        + "; CNES PFPR, CBO família 2236 (contagem agregada, sem identificação)"
+    )
+    cadastro["simulado"] = False
+    n_mun = gravar_municipios(cadastro)
+    registrar_log("cnes", "ok", int((cadastro["fisioterapeutas"] > 0).sum()), "CNES PFPR CBO 2236")
+
+    return {
+        "status": "ok",
+        "simulado": False,
+        "recorte": recorte_atual(),
+        "descricao": descricao_recorte(),
+        "municipios": int(contar_municipios()),
+        "linhas_sia": int(contar_sia()),
+        "meses": int(len(sia_info["competencias"])),
+        "competencias": sia_info["competencias"],
+        "banco": "oracle.fiap.com.br",
+    }
 
 
 if __name__ == "__main__":
-    print(executar())
+    import json
+
+    print(json.dumps(executar(), ensure_ascii=False, indent=2))

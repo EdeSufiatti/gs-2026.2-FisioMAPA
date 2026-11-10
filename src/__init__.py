@@ -1,2 +1,2 @@
-"""ReabMap SP — vazio de reabilitação no SUS."""
-__version__ = "0.1.0"
+"""ReabMap PR — vazio de reabilitação no SUS."""
+__version__ = "0.2.0"

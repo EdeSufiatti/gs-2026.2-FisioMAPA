@@ -1,12 +1,10 @@
-"""Índice de vazio de reabilitação: demanda prevista x oferta x envelhecimento."""
+"""Índice de vazio de reabilitação: lê previsões e cadastro no Oracle e grava o índice."""
 from __future__ import annotations
-
-from pathlib import Path
 
 import numpy as np
 import pandas as pd
 
-from src.caminhos import DATA_PROCESSED, garantir_pastas
+from src.db.persistencia import gravar_indice, ler_municipios, ler_predicoes, registrar_log
 
 
 def _z(s: pd.Series) -> pd.Series:
@@ -16,20 +14,24 @@ def _z(s: pd.Series) -> pd.Series:
     return (s - s.mean()) / desvio
 
 
-def executar() -> Path:
-    garantir_pastas()
-    pred = pd.read_csv(DATA_PROCESSED / "predicoes.csv")
-    mun = pd.read_csv(DATA_PROCESSED / "municipios.csv")
+def executar() -> pd.DataFrame:
+    pred = ler_predicoes()
+    mun = ler_municipios()
+    if pred.empty or mun.empty:
+        raise RuntimeError("Oracle sem previsões ou municípios. Rode o pipeline completo.")
+
     demanda = (
         pred.groupby(["codigo_ibge", "municipio"], as_index=False)["previsto"]
         .sum()
         .rename(columns={"previsto": "demanda_3m"})
     )
     painel = demanda.merge(mun, on=["codigo_ibge", "municipio"], how="left")
-    painel["demanda_por_10k"] = painel["demanda_3m"] / painel["populacao"] * 10000
-    # Quanto maior a demanda e o envelhecimento, e menor a oferta, maior o vazio.
-    bruto = _z(painel["demanda_por_10k"]) - _z(painel["fisios_por_10k"]) + 0.5 * _z(painel["pct_idosos"])
-    # escala 0-100
+    painel["demanda_por_10k"] = painel["demanda_3m"] / painel["populacao"].clip(lower=1) * 10000
+    bruto = (
+        _z(painel["demanda_por_10k"])
+        - _z(painel["fisios_por_10k"].fillna(0))
+        + 0.5 * _z(painel["pct_idosos"].fillna(0))
+    )
     minimo, maximo = bruto.min(), bruto.max()
     if maximo == minimo:
         painel["indice_vazio"] = 50.0
@@ -40,11 +42,17 @@ def executar() -> Path:
         bins=[-0.1, 33, 66, 100.1],
         labels=["baixa", "media", "alta"],
     )
-    painel["simulado"] = True
-    saida = DATA_PROCESSED / "indice_vazio.csv"
-    painel.sort_values("indice_vazio", ascending=False).to_csv(saida, index=False)
+    painel["simulado"] = False
+    saida = painel[
+        [
+            "codigo_ibge", "municipio", "demanda_3m", "demanda_por_10k",
+            "fisios_por_10k", "pct_idosos", "indice_vazio", "prioridade", "simulado",
+        ]
+    ].sort_values("indice_vazio", ascending=False)
+    n = gravar_indice(saida)
+    registrar_log("indice", "ok", n, "indice de vazio gravado no Oracle")
     return saida
 
 
 if __name__ == "__main__":
-    print(executar())
+    print(executar().head())

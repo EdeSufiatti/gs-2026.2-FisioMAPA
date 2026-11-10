@@ -1,4 +1,4 @@
-"""Caminhos do projeto. Os mesmos nomes viram variáveis de ambiente na Lambda."""
+"""Configuração de caminhos e variáveis de ambiente."""
 from __future__ import annotations
 
 import os
@@ -17,13 +17,10 @@ def _p(chave: str, padrao: str) -> Path:
     return caminho if caminho.is_absolute() else RAIZ / caminho
 
 
-DATA_RAW = _p("DATA_RAW", "data/raw")
-DATA_PROCESSED = _p("DATA_PROCESSED", "data/processed")
-DATA_SAMPLE = RAIZ / "data" / "sample"
+# Artefatos leves de modelo (métricas/joblib). Microdados DATASUS NÃO ficam no disco.
 MODELS_DIR = _p("MODELS_DIR", "models")
-USAR_AMOSTRA = os.getenv("USAR_AMOSTRA", "true").strip().lower() in {"1", "true", "sim", "yes"}
+SIA_MESES = int(os.getenv("SIA_MESES", "12"))
 
 
 def garantir_pastas() -> None:
-    for pasta in (DATA_RAW, DATA_PROCESSED, MODELS_DIR):
-        pasta.mkdir(parents=True, exist_ok=True)
+    MODELS_DIR.mkdir(parents=True, exist_ok=True)
