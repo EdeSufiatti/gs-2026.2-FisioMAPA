@@ -55,6 +55,19 @@ def _completar_grade(agreg: pd.DataFrame, codigos7: list[int], ano_mes: str) -> 
     return mesclado
 
 
+def _competencias_completas(codigos7: list[int]) -> set[str]:
+    """Competências SIA já gravadas com grade completa do recorte (retomável após queda)."""
+    from src.db.conexao import conectar
+
+    esperado = len(codigos7)
+    with conectar() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                "SELECT ano_mes, COUNT(*) FROM reabmap_sia_mensal GROUP BY ano_mes"
+            )
+            return {str(ano) for ano, n in cur.fetchall() if int(n) >= esperado}
+
+
 def _ingerir_sia(codigos7: list[int], n_meses: int) -> dict:
     mapa = mapa_ibge6_para_7(codigos7)
     # O FTP só entrega PAPR estadual; o mapa/filtro restringe ao recorte.
@@ -71,8 +84,16 @@ def _ingerir_sia(codigos7: list[int], n_meses: int) -> dict:
         ano_mes = f"{2000 + int(m.group(1))}-{m.group(2)}"
         por_mes.setdefault(ano_mes, []).append(nome)
 
+    ja = _competencias_completas(codigos7)
     competencias = []
     for ano_mes in sorted(por_mes.keys()):
+        if ano_mes in ja:
+            print(
+                f"Oracle SIA {ano_mes}: já completo — pulando download [{recorte_atual()}]",
+                flush=True,
+            )
+            competencias.append(ano_mes)
+            continue
         partes = []
         for nome in por_mes[ano_mes]:
             partes.append(processar_sia_arquivo(nome, mapa))
@@ -99,18 +120,21 @@ def _ingerir_sia(codigos7: list[int], n_meses: int) -> dict:
 
 
 def _preparar_oracle_recorte(codigos: list[int]) -> None:
-    """Limpa séries/índice e remove municípios fora do recorte ativo."""
+    """Limpa previsões/índice e remove municípios/SIA fora do recorte (mantém SIA completa)."""
     from src.db.conexao import conectar
 
+    lista = ",".join(str(int(c)) for c in codigos)
     with conectar() as conn:
         with conn.cursor() as cur:
             cur.execute("DELETE FROM reabmap_predicao")
             cur.execute("DELETE FROM reabmap_indice")
-            cur.execute("DELETE FROM reabmap_sia_mensal")
-            if recorte_atual() == "sudoeste":
-                # mantém só o Sudoeste no cadastro nesta fase
+            # Não zera reabmap_sia_mensal inteira: permite retomar FTP após queda.
+            if lista:
                 cur.execute(
-                    f"DELETE FROM reabmap_municipio WHERE codigo_ibge NOT IN ({','.join(str(int(c)) for c in codigos)})"
+                    f"DELETE FROM reabmap_sia_mensal WHERE codigo_ibge NOT IN ({lista})"
+                )
+                cur.execute(
+                    f"DELETE FROM reabmap_municipio WHERE codigo_ibge NOT IN ({lista})"
                 )
         conn.commit()
 
