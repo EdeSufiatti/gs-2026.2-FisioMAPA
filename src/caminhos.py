@@ -19,7 +19,7 @@ def _p(chave: str, padrao: str) -> Path:
 
 # Artefatos leves de modelo (métricas/joblib). Microdados DATASUS NÃO ficam no disco.
 MODELS_DIR = _p("MODELS_DIR", "models")
-SIA_MESES = int(os.getenv("SIA_MESES", "12"))
+SIA_MESES = int(os.getenv("SIA_MESES", "9"))
 
 
 def garantir_pastas() -> None:

@@ -39,7 +39,9 @@ Tutora: Nicolly Cândida Rodrigues de Souza · Coordenador: André Godoi Chiovat
 
 A fisioterapia no SUS não está igualmente disponível no território. Municípios envelhecem em ritmos diferentes, a produção ambulatorial oscila e a oferta de profissionais não acompanha. Gestores e serviços de reabilitação precisam ver **onde o vazio deve crescer**.
 
-> Em quais municípios do **Paraná inteiro (399)** a demanda por fisioterapia no SUS deve pressionar mais a oferta nos próximos 3 meses?
+> Em quais municípios do **Paraná** a demanda por fisioterapia no SUS deve pressionar mais a oferta nos próximos 3 meses?
+
+Meta da entrega: **399 municípios (UF 41)**. A PoC sobe primeiro o **Sudoeste Paranaense (37 municípios, mesorregião IBGE 4107)** e depois amplia para o estado.
 
 Não é prontuário. Não usa dado de paciente. Só **agregados municipais públicos**.
 
@@ -58,20 +60,32 @@ python -m src.pipeline
 streamlit run src/dashboard/app.py
 ```
 
-Variáveis principais no `.env`:
+Variáveis principais no `.env` (o arquivo `.env` **não** entra no Git):
 
 | Variável | Função |
 |---|---|
 | `ORACLE_*` | Conexão `oracle.fiap.com.br:1521/ORCL` |
-| `RECORTE` | `sudoeste` (37 mun., fase ágil) ou `parana` (399 mun., fase completa) |
-| `SIA_MESES` | Competências SIA (mínimo **9** com lookback 6 + horizonte 3) |
+| `RECORTE` | `sudoeste` (padrão, 37 mun.) ou `parana` (399 mun.) |
+| `SIA_MESES` | Competências SIA oficiais (mínimo prático **9** = lookback 6 + horizonte 3) |
 
-**Estratégia em duas fases**
+**Estratégia em duas fases** (`src/ingestao/recorte.py`)
 
-1. `RECORTE=sudoeste` — sobe rápido o Sudoeste Paranaense (IBGE 4107) no Oracle e valida pipeline/dashboard.
-2. `RECORTE=parana` — popula o estado inteiro (deixar rodando).
+1. `RECORTE=sudoeste` — Sudoeste Paranaense (IBGE **4107**, **37** municípios): valida ingestão → Oracle → treino → dashboard.
+2. `RECORTE=parana` — estado inteiro (**399**): deixar rodando (FTP lento).
 
-O FTP do DATASUS só entrega `PAPR` estadual; filtramos os códigos IBGE do recorte depois da agregação. **Não há CSV de negócio.** Microdados `.dbc/.dbf` vão para temp e são **apagados na hora** (cada `.dbf` pode passar de 1 GB).
+O FTP do DATASUS só entrega `PAPR`/`PFPR` **estaduais**; filtramos os códigos IBGE do recorte após a agregação e gravamos **só o recorte** no Oracle.
+
+**Não há CSV de negócio** nem fluxo oficial de amostra sintética. Microdados `.dbc`/`.dbf` vão para `tempfile.TemporaryDirectory`, são agregados e **apagados na hora** (cada `.dbf` descompactado pode passar de 1 GB — não use cache permanente em disco).
+
+Se a ingestão já populou o Oracle e você **não** quer baixar de novo os meses SIA:
+
+```bash
+python -m src.tratamento.limpar
+python -m src.modelo.treino
+python -m src.indice
+```
+
+(`python -m src.pipeline` **sempre** chama `baixar.executar()` de novo.)
 
 ## 3. Fontes oficiais (dados reais)
 
@@ -79,23 +93,23 @@ Tudo que entra no banco é **público, documentado e real**. Não há amostra si
 
 | Fonte | Como acessamos | O que grava | Recorte |
 |---|---|---|---|
-| **IBGE Localidades** | API `https://servicodados.ibge.gov.br/api/v1/localidades/estados/41/municipios` | Código e nome | 399 municípios do Paraná |
-| **IBGE SIDRA 6579** | API agregados IBGE | População estimada | Mesmo recorte |
-| **IBGE SIDRA 9514** | API agregados IBGE (Censo 2022) | `%` com 60 anos ou mais | Mesmo recorte |
-| **IBGE Malhas** | API malhas UF 41 | Centroide lat/lon | Mesmo recorte |
-| **DATASUS SIA/SUS** | FTP `ftp.datasus.gov.br` → `PAPR*.dbc` | Atendimentos de fisioterapia (SIGTAP **03.02**), por município e competência | Paraná, `SIA_MESES` competências |
-| **DATASUS CNES** | FTP → `PFPR*.dbc` | Contagem de fisioterapeutas (CBO família **2236**), sem nome/CPF | Paraná, competência mais recente |
+| **IBGE Localidades** | API `…/estados/41/municipios` | Código e nome | Cadastro PR (399); filtro do `RECORTE` na ingestão |
+| **IBGE SIDRA 6579** | API agregados IBGE | População estimada | Idem |
+| **IBGE SIDRA 9514** | API agregados IBGE (Censo 2022) | `%` com 60 anos ou mais | Idem |
+| **IBGE Malhas** | API malhas UF 41 | Centroide lat/lon | Idem |
+| **DATASUS SIA/SUS** | FTP `ftp.datasus.gov.br` → `PAPR*.dbc` | Atendimentos de fisioterapia (SIGTAP **03.02**), por município e competência | Filtrado ao `RECORTE`; `SIA_MESES` competências |
+| **DATASUS CNES** | FTP → `PFPR*.dbc` | Contagem de fisioterapeutas (CBO família **2236**), sem nome/CPF | Filtrado ao `RECORTE`; competência mais recente |
 
 Regras de interpretação (importantes na banca):
 
 - Estado = **PR** (Paraná). Código IBGE da UF = **41**.
 - Prefixo **PA** em `PAPR` = tipo *Produção Ambulatorial* do SIA; **não** é o estado do Pará.
-- Coluna `simulado` no Oracle fica **0** na ingestão oficial.
-- Código: `src/ingestao/http_ibge.py`, `src/ingestao/datasus_pr.py`, `src/ingestao/baixar.py`.
+- Coluna `simulado` no Oracle fica **0** na ingestão oficial (`src/tratamento` recusa linhas simuladas).
+- Código: `src/ingestao/http_ibge.py`, `src/ingestao/datasus_pr.py`, `src/ingestao/baixar.py`, `src/ingestao/recorte.py`.
 
 ## 4. Oracle FIAP
 
-Persistência única da PoC (sem RDS na AWS):
+Persistência **única** da PoC (sem RDS na AWS e sem CSV de negócio):
 
 - Host: `oracle.fiap.com.br:1521/ORCL`
 - Schema do aluno (credenciais só no `.env`)
@@ -119,10 +133,10 @@ Para conferir no SQL Developer:
 ```sql
 SELECT table_name, num_rows FROM user_tables WHERE table_name LIKE 'REABMAP_%';
 SELECT COUNT(*) FROM reabmap_municipio;
-SELECT COUNT(*) FROM reabmap_sia_mensal;
+SELECT COUNT(DISTINCT ano_mes) FROM reabmap_sia_mensal;
 ```
 
-A ingestão SIA grava **competência a competência**: assim as tabelas deixam de ficar vazias enquanto o FTP ainda está baixando meses seguintes.
+A ingestão SIA grava **competência a competência**: as tabelas deixam de ficar vazias enquanto o FTP ainda baixa os meses seguintes. Em `RECORTE=sudoeste`, a ingestão mantém só os 37 municípios no cadastro.
 
 ## 5. Pipeline
 
@@ -130,17 +144,19 @@ A ingestão SIA grava **competência a competência**: assim as tabelas deixam d
 python -m src.pipeline
 ```
 
-1. **Ingestão** — IBGE + DATASUS + CNES → `REABMAP_MUNICIPIO` / `REABMAP_SIA_MENSAL`
-2. **Tratamento** — junta no Oracle (`ler_painel`), exige 399 municípios e `simulado=false`
-3. **Treino** — lê o Oracle, grava `REABMAP_PREDICAO` + `models/metricas.json`
-4. **Índice** — grava `REABMAP_INDICE`
+Ordem em `src/pipeline.py`:
+
+1. **Ingestão** (`src.ingestao.baixar`) — IBGE + DATASUS SIA (`PAPR`) + CNES (`PFPR`) → `REABMAP_MUNICIPIO` / `REABMAP_SIA_MENSAL` (recomeça a série SIA do recorte ativo).
+2. **Tratamento** (`src.tratamento.limpar`) — `ler_painel` no Oracle; espera `n_municipios_esperado()` do `RECORTE` (37 ou 399); **recusa** `simulado=true`.
+3. **Treino** (`src.modelo.treino`) — lookback 6 / horizonte 3; grava `REABMAP_PREDICAO` + `models/metricas.json`.
+4. **Índice** (`src.indice`) — grava `REABMAP_INDICE`.
 
 ## 6. Modelo e índice de vazio
 
-- Lookback **6** meses → horizonte **3** meses (exige ≥ 9 competências SIA)
+- Lookback **6** meses → horizonte **3** meses (exige ≥ **9** competências SIA no Oracle)
 - Baseline Ridge (sempre)
-- LSTM se TensorFlow estiver instalado; senão segue a baseline
-- Métricas: MAE e MAPE
+- LSTM só se TensorFlow estiver instalado (`requirements.txt` deixa opcional); senão segue a baseline
+- Métricas: MAE e MAPE em `models/metricas.json`
 
 Índice (0–100; prioridade baixa/média/alta):
 
@@ -152,7 +168,7 @@ python -m src.pipeline
 streamlit run src/dashboard/app.py
 ```
 
-Lê **somente** o Oracle FIAP (mapa, ranking, série e previsão dos 399 municípios).
+Lê **somente** o Oracle FIAP (mapa, ranking, série e previsão). Mostra quantos municípios/competências estiverem gravados — **37** na fase sudoeste ou **399** na fase Paraná. Não lê CSV local.
 
 ## 8. Arquitetura
 
@@ -182,19 +198,22 @@ GS-2026.2-ReabMap/
 ├── README.md
 ├── AWS_COLOCAR.md
 ├── requirements.txt
-├── .env.example
+├── .env.example          ← sem senhas; copie para .env (gitignored)
 ├── scripts/oracle/
-├── src/db/                 ← conexão + schema + persistência Oracle
-├── src/ingestao/           ← IBGE + DATASUS + CNES oficiais
+├── src/db/               ← conexão + schema + persistência Oracle
+├── src/ingestao/         ← IBGE + DATASUS + CNES + recorte
 ├── src/tratamento/
 ├── src/modelo/
 ├── src/dashboard/app.py
 ├── src/indice.py
 ├── src/pipeline.py
-├── models/
+├── models/               ← metricas.json (+ joblib leve)
 ├── notebooks/
-└── tests/
+├── tests/
+└── assets/
 ```
+
+Pastas `data/raw`, `data/processed`, `data/sample` e `data/cache` **não** são contrato de persistência da PoC (microdados DATASUS não devem ficar no projeto).
 
 ## 10. AWS, testes, limitações e entrega
 
@@ -204,20 +223,26 @@ Publicação: [`AWS_COLOCAR.md`](AWS_COLOCAR.md). Banco da aplicação = Oracle 
 python -m pytest -q
 ```
 
-**Limitações honestas:** FTP do DATASUS é lento (arquivos `PAPR` grandes); LSTM opcional; dupla de integrantes (regra GS pede 3–5 — confirmar com a tutoria).
+**Limitações honestas**
+
+- FTP do DATASUS é lento; cada `PAPR*.dbc` estadual é grande e, descompactado, o `.dbf` pode estourar disco se alguém gravar cache permanente (o código oficial usa só temp e apaga).
+- `python -m src.pipeline` reinsere a ingestão inteira — após Oracle preenchido, prefira limpar + treino + índice.
+- LSTM opcional (sem TensorFlow a baseline Ridge segue).
+- Dupla de integrantes (regra GS pede 3–5 — confirmar com a tutoria).
 
 **LGPD:** sem nome, CPF, prontuário ou geolocalização de pessoa. Segredos só no `.env`.
 
-**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `python -m src.pipeline` → `streamlit run src/dashboard/app.py`.
+**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `RECORTE=sudoeste` / `SIA_MESES=9` → `python -m src.pipeline` → `streamlit run src/dashboard/app.py`.
 
 | Versão | Data | Descrição |
 |---|---|---|
-| 0.2.0 | 10/11/2026 | Fontes oficiais IBGE/DATASUS/CNES, persistência só Oracle, Paraná 399 |
+| 0.2.1 | 10/11/2026 | README alinhado ao recorte sudoeste→paraná, lookback 6+3 e Oracle-only |
+| 0.2.0 | 10/11/2026 | Fontes oficiais IBGE/DATASUS/CNES, persistência só Oracle |
 | 0.1.0 | 09/11/2026 | Repositório inicial |
 
 | Artefato | Link |
 |---|---|
-| GitHub (privado) | a preencher |
+| GitHub (privado) | https://github.com/EdeSufiatti/gs-2026.2-gofisio-reabMap |
 | Vídeo (YouTube não listado) | a preencher em 18/11 |
 | Demo | `gs.gofisio.com.br` |
 

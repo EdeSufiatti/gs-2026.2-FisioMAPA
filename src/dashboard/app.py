@@ -20,7 +20,7 @@ from src.caminhos import MODELS_DIR
 st.set_page_config(page_title="ReabMap PR", layout="wide")
 st.title("ReabMap PR")
 st.caption(
-    "Vazio de reabilitação no SUS — 399 municípios do Paraná. "
+    "Vazio de reabilitação no SUS — Paraná (fase ágil: Sudoeste 37 mun.; meta: 399). "
     "Origem exclusiva: Oracle FIAP (IBGE + DATASUS SIA/SUS + CNES)."
 )
 
