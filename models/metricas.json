@@ -1,15 +1,22 @@
 {
-  "lookback": 12,
+  "lookback": 3,
   "horizonte": 3,
   "n_municipios_teste": 37,
+  "media_movel": {
+    "mae": 412.01,
+    "mape": 875.37,
+    "janela_meses": 3
+  },
   "baseline_ridge": {
-    "mae": 4.26,
-    "mape": 3.56
+    "mae": 421.32,
+    "mape": 967.62
   },
   "modelo_principal": "baseline_ridge (instale tensorflow para ativar a LSTM)",
   "lstm_ou_equivalente": {
-    "mae": 4.26,
-    "mape": 3.56
+    "mae": 421.32,
+    "mape": 967.62
   },
-  "simulado": true
+  "simulado": false,
+  "origem": "oracle.fiap.com.br (REABMAP_SIA_MENSAL + REABMAP_MUNICIPIO, sem CSV)",
+  "lstm_vence_media_movel_mae": false
 }

@@ -66,7 +66,7 @@ Variáveis principais no `.env` (o arquivo `.env` **não** entra no Git):
 |---|---|
 | `ORACLE_*` | Conexão `oracle.fiap.com.br:1521/ORCL` |
 | `RECORTE` | `sudoeste` (padrão, 37 mun.) ou `parana` (399 mun.) |
-| `SIA_MESES` | Competências SIA oficiais (mínimo prático **9** = lookback 6 + horizonte 3) |
+| `SIA_MESES` | Competências SIA oficiais (mínimo **9**: com lookback 3 + horizonte 3, rende 4 janelas por município) |
 
 **Estratégia em duas fases** (`src/ingestao/recorte.py`)
 
@@ -75,7 +75,7 @@ Variáveis principais no `.env` (o arquivo `.env` **não** entra no Git):
 
 O FTP do DATASUS só entrega `PAPR`/`PFPR` **estaduais**; filtramos os códigos IBGE do recorte após a agregação e gravamos **só o recorte** no Oracle.
 
-**Não há CSV de negócio** nem fluxo oficial de amostra sintética. Microdados `.dbc`/`.dbf` vão para `tempfile.TemporaryDirectory`, são agregados e **apagados na hora** (cada `.dbf` descompactado pode passar de 1 GB — não use cache permanente em disco).
+**Não há CSV em nenhuma etapa**: ingestão, tratamento, treino, índice e dashboard leem e gravam só no Oracle FIAP. Não há fluxo de amostra sintética. Microdados `.dbc`/`.dbf` vão para `tempfile.TemporaryDirectory`, são agregados e **apagados na hora** (cada `.dbf` descompactado pode passar de 1 GB — não use cache permanente em disco).
 
 Se a ingestão já populou o Oracle e você **não** quer baixar de novo os meses SIA:
 
@@ -109,7 +109,7 @@ Regras de interpretação (importantes na banca):
 
 ## 4. Oracle FIAP
 
-Persistência **única** da PoC (sem RDS na AWS e sem CSV de negócio):
+Persistência **única** da PoC (sem RDS na AWS e sem CSV):
 
 - Host: `oracle.fiap.com.br:1521/ORCL`
 - Schema do aluno (credenciais só no `.env`)
@@ -148,15 +148,18 @@ Ordem em `src/pipeline.py`:
 
 1. **Ingestão** (`src.ingestao.baixar`) — IBGE + DATASUS SIA (`PAPR`) + CNES (`PFPR`) → `REABMAP_MUNICIPIO` / `REABMAP_SIA_MENSAL` (recomeça a série SIA do recorte ativo).
 2. **Tratamento** (`src.tratamento.limpar`) — `ler_painel` no Oracle; espera `n_municipios_esperado()` do `RECORTE` (37 ou 399); **recusa** `simulado=true`.
-3. **Treino** (`src.modelo.treino`) — lookback 6 / horizonte 3; grava `REABMAP_PREDICAO` + `models/metricas.json`.
+3. **Treino** (`src.modelo.treino`) — lê o painel **direto do Oracle** (`REABMAP_SIA_MENSAL` + `REABMAP_MUNICIPIO`, sem CSV); lookback 3 / horizonte 3; compara com média móvel; grava `REABMAP_PREDICAO` + `models/metricas.json`.
 4. **Índice** (`src.indice`) — grava `REABMAP_INDICE`.
 
 ## 6. Modelo e índice de vazio
 
-- Lookback **6** meses → horizonte **3** meses (exige ≥ **9** competências SIA no Oracle)
-- Baseline Ridge (sempre)
-- LSTM só se TensorFlow estiver instalado (`requirements.txt` deixa opcional); senão segue a baseline
-- Métricas: MAE e MAPE em `models/metricas.json`
+- Entrada: `ler_painel()` consulta o Oracle FIAP diretamente; nenhum arquivo intermediário
+- Lookback **3** meses → horizonte **3** meses (com 9 competências, 3 janelas de treino + 1 de teste por município)
+- Referência de comparação: **média móvel** dos últimos 3 meses, por MAE e MAPE
+- Ridge como baseline de apoio
+- LSTM só se TensorFlow estiver instalado (`requirements.txt` deixa opcional); senão segue a Ridge
+- MAPE ignora meses com zero atendimentos (evita divisão por zero)
+- Métricas em `models/metricas.json`, incluindo `lstm_vence_media_movel_mae`
 
 Índice (0–100; prioridade baixa/média/alta):
 
@@ -213,7 +216,7 @@ GS-2026.2-ReabMap/
 └── assets/
 ```
 
-Pastas `data/raw`, `data/processed`, `data/sample` e `data/cache` **não** são contrato de persistência da PoC (microdados DATASUS não devem ficar no projeto).
+Não existem mais `data/raw` nem `data/processed`: a PoC não gera CSV. Microdados DATASUS ficam só em pasta temporária e são apagados após a agregação.
 
 ## 10. AWS, testes, limitações e entrega
 
@@ -228,6 +231,7 @@ python -m pytest -q
 - FTP do DATASUS é lento; cada `PAPR*.dbc` estadual é grande e, descompactado, o `.dbf` pode estourar disco se alguém gravar cache permanente (o código oficial usa só temp e apaga).
 - `python -m src.pipeline` reinsere a ingestão inteira — após Oracle preenchido, prefira limpar + treino + índice.
 - LSTM opcional (sem TensorFlow a baseline Ridge segue).
+- Com só 9 competências, a avaliação usa uma janela de teste por município; mais meses (`SIA_MESES`) dão métrica mais estável.
 - Dupla de integrantes (regra GS pede 3–5 — confirmar com a tutoria).
 
 **LGPD:** sem nome, CPF, prontuário ou geolocalização de pessoa. Segredos só no `.env`.
@@ -236,6 +240,7 @@ python -m pytest -q
 
 | Versão | Data | Descrição |
 |---|---|---|
+| 0.2.2 | 10/11/2026 | Treino lê direto do Oracle, sem CSV; comparação com média móvel; lookback 3+3 |
 | 0.2.1 | 10/11/2026 | README alinhado ao recorte sudoeste→paraná, lookback 6+3 e Oracle-only |
 | 0.2.0 | 10/11/2026 | Fontes oficiais IBGE/DATASUS/CNES, persistência só Oracle |
 | 0.1.0 | 09/11/2026 | Repositório inicial |

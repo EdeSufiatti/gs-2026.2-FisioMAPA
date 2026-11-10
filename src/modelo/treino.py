@@ -1,4 +1,9 @@
-"""Treina baseline (Ridge) e LSTM opcional a partir do Oracle; grava previsões no Oracle."""
+"""Treina a LSTM lendo direto do Oracle FIAP (sem CSV) e compara com média móvel.
+
+Fonte: REABMAP_SIA_MENSAL + REABMAP_MUNICIPIO, via src.db.persistencia.ler_painel().
+Comparação por MAE e MAPE contra a média móvel dos últimos meses (e Ridge como apoio).
+Grava previsões em REABMAP_PREDICAO.
+"""
 from __future__ import annotations
 
 import json
@@ -13,16 +18,26 @@ from sklearn.preprocessing import StandardScaler
 from src.caminhos import MODELS_DIR, garantir_pastas
 from src.db.persistencia import gravar_predicoes, ler_painel, registrar_log
 
-# 6 meses de histórico + 3 de horizonte (exige >= 9 competências SIA no Oracle).
-LOOKBACK = 6
+# 3 meses de histórico + 3 de horizonte: com 9 competências no Oracle
+# cada município rende 4 janelas (3 de treino, 1 de teste).
+LOOKBACK = 3
 HORIZONTE = 3
+JANELA_MEDIA_MOVEL = 3
 
 
 def _mape(y_true, y_pred) -> float:
     y_true = np.asarray(y_true, dtype=float)
     y_pred = np.asarray(y_pred, dtype=float)
-    denom = np.clip(np.abs(y_true), 1e-8, None)
-    return float(np.mean(np.abs(y_true - y_pred) / denom) * 100)
+    mask = np.abs(y_true) > 0  # meses sem produção não entram no MAPE
+    if not mask.any():
+        return float("nan")
+    return float(np.mean(np.abs(y_true[mask] - y_pred[mask]) / np.abs(y_true[mask])) * 100)
+
+
+def _media_movel(x: np.ndarray, janela: int = JANELA_MEDIA_MOVEL) -> np.ndarray:
+    """Prevê os próximos HORIZONTE meses repetindo a média dos últimos `janela` meses."""
+    media = x[:, -janela:].mean(axis=1, keepdims=True)
+    return np.repeat(media, HORIZONTE, axis=1)
 
 
 def _janelas(valores: np.ndarray, lookback: int = LOOKBACK, horizonte: int = HORIZONTE):
@@ -76,7 +91,7 @@ def executar(painel: pd.DataFrame | None = None) -> dict:
 
     if not xs_train:
         raise RuntimeError(
-            "Série SIA insuficiente para janelas de 6+3 meses. "
+            "Série SIA insuficiente para janelas de 3+3 meses. "
             "Aumente SIA_MESES no .env (mínimo 9) e rode de novo a ingestão."
         )
 
@@ -88,6 +103,8 @@ def executar(painel: pd.DataFrame | None = None) -> dict:
     scaler = StandardScaler()
     x_train_s = scaler.fit_transform(x_train)
     x_test_s = scaler.transform(x_test)
+
+    pred_mm = _media_movel(x_test)
 
     baseline = Ridge(alpha=1.0)
     baseline.fit(x_train_s, y_train)
@@ -111,12 +128,15 @@ def executar(painel: pd.DataFrame | None = None) -> dict:
         "lookback": LOOKBACK,
         "horizonte": HORIZONTE,
         "n_municipios_teste": int(len(chaves_teste)),
+        "media_movel": {**_res(pred_mm), "janela_meses": JANELA_MEDIA_MOVEL},
         "baseline_ridge": _res(pred_base),
         "modelo_principal": motivo,
         "lstm_ou_equivalente": _res(pred_lstm),
         "simulado": False,
-        "origem": "oracle.fiap.com.br",
+        "origem": "oracle.fiap.com.br (REABMAP_SIA_MENSAL + REABMAP_MUNICIPIO, sem CSV)",
     }
+    principal = metricas["lstm_ou_equivalente"]["mae"]
+    metricas["lstm_vence_media_movel_mae"] = bool(principal < metricas["media_movel"]["mae"])
 
     predicoes = []
     for (codigo, nome, ultimo), y0, p_base, p_princ in zip(
