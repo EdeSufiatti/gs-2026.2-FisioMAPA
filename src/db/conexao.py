@@ -6,6 +6,7 @@ O modo thin do oracledb não exige Oracle Instant Client.
 from __future__ import annotations
 
 import os
+import time
 from pathlib import Path
 
 import oracledb
@@ -22,7 +23,7 @@ def dsn() -> str:
     return f"{host}:{port}/{service}"
 
 
-def conectar():
+def conectar(tentativas: int = 5, espera_s: float = 8.0):
     user = os.getenv("ORACLE_USER")
     password = os.getenv("ORACLE_PASSWORD")
     if not user or not password:
@@ -30,7 +31,18 @@ def conectar():
             "Defina ORACLE_USER e ORACLE_PASSWORD no arquivo .env "
             "(copie de .env.example). A senha não deve ir para o chat nem para o Git."
         )
-    return oracledb.connect(user=user, password=password, dsn=dsn())
+    ultimo: Exception | None = None
+    for i in range(max(1, tentativas)):
+        try:
+            return oracledb.connect(user=user, password=password, dsn=dsn())
+        except Exception as exc:  # rede FIAP/VPN oscila; retry evita perder a noite
+            ultimo = exc
+            if i + 1 >= tentativas:
+                break
+            print(f"Oracle indisponível ({exc}); nova tentativa em {espera_s:.0f}s…", flush=True)
+            time.sleep(espera_s)
+    assert ultimo is not None
+    raise ultimo
 
 
 if __name__ == "__main__":
