@@ -15,26 +15,23 @@ Tudo já roda localmente em Python. Só siga este arquivo depois de `python -m s
 3. Em `NomeBucket`, troque `SEU_RM` (ex.: `reabmap-pr-571375`).
 4. Envie a pilha e anote os dois buckets da aba Outputs.
 
-## 3. Subir os dados e o modelo
+## 3. Subir o modelo
 
-No terminal local, com a AWS CLI já autenticada:
+Os dados ficam só no Oracle FIAP (tabelas `REABMAP_*`); não há CSV para enviar. No terminal local, com a AWS CLI já autenticada, suba apenas as métricas do modelo:
 
 ```bash
-aws s3 sync data/processed s3://reabmap-pr-SEU_RM/processed/
 aws s3 cp models/metricas.json s3://reabmap-pr-SEU_RM/models/metricas.json
 ```
-
-Os CSVs em `data/processed/` são o contrato: `painel_mensal.csv`, `predicoes.csv`, `indice_vazio.csv`, `municipios.csv`.
 
 ## 4. Lambda de ingestão (equivalente a `src/ingestao/baixar.py`)
 
 1. Crie uma função Lambda **Python 3.12**, 256 MB, timeout 2 minutos, sem VPC (VPC cobra NAT).
-2. Cole o conteúdo de `src/ingestao/baixar.py` (ajuste os caminhos para `/tmp` e para o S3).
+2. Cole o conteúdo de `src/ingestao/baixar.py` (microdados em `/tmp`; o resultado vai para o Oracle FIAP).
 3. Variáveis: `S3_BUCKET=reabmap-pr-SEU_RM` e as mesmas `ORACLE_*` do `.env` (prefira o AWS Secrets Manager; a ingestão oficial grava no Oracle FIAP, não em CSV).
 4. No **EventBridge**, crie uma regra `cron(0 11 1 * ? *)` (dia 1 de cada mês, 11:00 UTC) apontando para a Lambda.
-5. A Lambda de tratamento é o `src/tratamento/limpar.py` no mesmo padrão, disparada quando chega objeto em `s3://.../raw/`.
+5. Tratamento, treino e índice leem direto do Oracle; rode-os em sequência depois da ingestão.
 
-O treino **não** fica em endpoint. Rode `python -m src.modelo.treino` na sua máquina (ou num job único e desligado) e envie o `predicoes.csv` ao S3.
+O treino **não** fica em endpoint. Rode `python -m src.modelo.treino` na sua máquina (ou num job único e desligado): ele lê do Oracle e grava as previsões em `REABMAP_PREDICAO`.
 
 ## 5. Dashboard no domínio `gs.gofisio.com.br`
 
@@ -51,7 +48,7 @@ A ingestão e o consumo usam o banco de aluno, não um RDS na AWS. A Lambda (ou 
 
 1. Coloque `ORACLE_HOST`, `ORACLE_PORT`, `ORACLE_SERVICE`, `ORACLE_USER` e `ORACLE_PASSWORD` no Secrets Manager ou nas variáveis da função/instância.
 2. A função precisa de saída à internet na porta 1521 até `oracle.fiap.com.br`. Sem VPC (sem NAT).
-3. Teste a conexão com `python -m src.db.conexao` antes da demo. Se o firewall da FIAP bloquear o IP da AWS, rode a ingestão na sua máquina e publique no S3 só o recorte já gravado — o banco continua sendo o Oracle FIAP.
+3. Teste a conexão com `python -m src.db.conexao` antes da demo. Se o firewall da FIAP bloquear o IP da AWS, rode a ingestão na sua máquina e publique o dashboard estático (opção A) — o banco continua sendo o Oracle FIAP, sem CSV.
 
 ## 6. O que não colar
 

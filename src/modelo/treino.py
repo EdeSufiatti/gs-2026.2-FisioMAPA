@@ -76,6 +76,8 @@ def executar(painel: pd.DataFrame | None = None) -> dict:
         raise RuntimeError("Sem painel no Oracle para treinar.")
 
     xs_train, ys_train, xs_test, ys_test = [], [], [], []
+    xs_train_l, ys_train_l, xs_test_l = [], [], []
+    scalers_mun = []
     chaves_teste = []
     for codigo, grupo in painel.groupby("codigo_ibge"):
         grupo = grupo.sort_values("ano_mes")
@@ -83,10 +85,18 @@ def executar(painel: pd.DataFrame | None = None) -> dict:
         x, y = _janelas(valores)
         if len(x) < 4:
             continue
+        mun_scaler = StandardScaler()
+        mun_scaler.fit(valores.reshape(-1, 1))
+        x_l = mun_scaler.transform(x.reshape(-1, 1)).reshape(x.shape)
+        y_l = mun_scaler.transform(y.reshape(-1, 1)).reshape(y.shape)
         xs_train.append(x[:-1])
         ys_train.append(y[:-1])
         xs_test.append(x[-1:])
         ys_test.append(y[-1:])
+        xs_train_l.append(x_l[:-1])
+        ys_train_l.append(y_l[:-1])
+        xs_test_l.append(x_l[-1:])
+        scalers_mun.append(mun_scaler)
         chaves_teste.append((int(codigo), grupo["municipio"].iloc[-1], grupo["ano_mes"].iloc[-1]))
 
     if not xs_train:
@@ -110,12 +120,20 @@ def executar(painel: pd.DataFrame | None = None) -> dict:
     baseline.fit(x_train_s, y_train)
     pred_base = baseline.predict(x_test_s)
 
-    pred_lstm, artefato_lstm = _tentar_lstm(x_train_s, y_train, x_test_s)
+    # Cada município tem a própria escala: a LSTM aprende em unidade
+    # padronizada e as previsões voltam a atendimentos com inverse_transform.
+    pred_lstm, artefato_lstm = _tentar_lstm(
+        np.vstack(xs_train_l), np.vstack(ys_train_l), np.vstack(xs_test_l)
+    )
     usou_lstm = pred_lstm is not None and artefato_lstm not in (None, "tensorflow_ausente")
     if not usou_lstm:
         pred_lstm = pred_base
         motivo = "baseline_ridge (instale tensorflow para ativar a LSTM)"
     else:
+        pred_lstm = np.vstack([
+            sc.inverse_transform(np.asarray(linha, dtype=float).reshape(-1, 1)).ravel()
+            for sc, linha in zip(scalers_mun, pred_lstm)
+        ])
         motivo = "lstm"
 
     def _res(pred) -> dict:

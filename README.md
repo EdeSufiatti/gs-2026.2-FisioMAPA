@@ -41,7 +41,7 @@ A fisioterapia no SUS não está igualmente disponível no território. Municíp
 
 > Em quais municípios do **Paraná** a demanda por fisioterapia no SUS deve pressionar mais a oferta nos próximos 3 meses?
 
-Meta da entrega: **399 municípios (UF 41)**. A PoC sobe primeiro o **Sudoeste Paranaense (37 municípios, mesorregião IBGE 4107)** e depois amplia para o estado.
+Meta da entrega: **399 municípios (UF 41)**. A PoC validou primeiro o **Sudoeste Paranaense (37 municípios, mesorregião IBGE 4107)** e a ingestão noturna de 10/11/2026 já cobriu o estado inteiro, com **12 competências** (setembro de 2025 a agosto de 2026).
 
 Não é prontuário. Não usa dado de paciente. Só **agregados municipais públicos**.
 
@@ -60,22 +60,45 @@ python -m src.pipeline
 streamlit run src/dashboard/app.py
 ```
 
+O dashboard Streamlit responde na **porta 8501** (padrão).
+
 Variáveis principais no `.env` (o arquivo `.env` **não** entra no Git):
 
 | Variável | Função |
 |---|---|
 | `ORACLE_*` | Conexão `oracle.fiap.com.br:1521/ORCL` |
-| `RECORTE` | `sudoeste` (padrão, 37 mun.) ou `parana` (399 mun.) |
-| `SIA_MESES` | Competências SIA oficiais (mínimo **9**: com lookback 3 + horizonte 3, rende 4 janelas por município) |
+| `RECORTE` | `sudoeste` (padrão no código, 37 mun.), `parana` (399 mun. numa tacada), `regioes` (Paraná mesorregião a mesorregião; o overnight força este modo) ou `brasil` (cadastro nacional) |
+| `SIA_MESES` | Competências SIA oficiais. Uso atual: **12** (set/2025 a ago/2026). Mínimo **9**: com lookback 3 + horizonte 3, rende 4 janelas por município |
 
-**Estratégia em duas fases** (`src/ingestao/recorte.py`)
+**Recortes** (`src/ingestao/recorte.py`)
 
 1. `RECORTE=sudoeste` — Sudoeste Paranaense (IBGE **4107**, **37** municípios): valida ingestão → Oracle → treino → dashboard.
-2. `RECORTE=parana` — estado inteiro (**399**): deixar rodando (FTP lento).
+2. `RECORTE=parana` — estado inteiro (**399**) numa tacada (FTP lento).
+3. `RECORTE=regioes` — Paraná inteiro, **mesorregião a mesorregião**, com o Sudoeste por último (já costuma estar no Oracle e só completa o que faltar). É o modo da ingestão noturna.
+4. `RECORTE=brasil` — cadastro de todos os municípios. No Oracle há **5.571** municípios no cadastro IBGE, mas **só o Paraná tem série SIA** (399 municípios, 12 competências).
 
 O FTP do DATASUS só entrega `PAPR`/`PFPR` **estaduais**; filtramos os códigos IBGE do recorte após a agregação e gravamos **só o recorte** no Oracle.
 
-**Não há CSV em nenhuma etapa**: ingestão, tratamento, treino, índice e dashboard leem e gravam só no Oracle FIAP. Não há fluxo de amostra sintética. Microdados `.dbc`/`.dbf` vão para `tempfile.TemporaryDirectory`, são agregados e **apagados na hora** (cada `.dbf` descompactado pode passar de 1 GB — não use cache permanente em disco).
+**Não há CSV em nenhuma etapa**: ingestão, tratamento, treino, índice e dashboard leem e gravam só no Oracle FIAP. Não há fluxo de amostra sintética. Microdados `.dbc`/`.dbf` vão para pasta temporária (`src/ingestao/disco.py` escolhe a unidade com mais espaço, nesta máquina `D:\ReabMapTemp`), são agregados e **apagados na hora** (cada `.dbf` descompactado pode passar de 1 GB — não use cache permanente em disco).
+
+### Ingestão noturna (Paraná, 12 meses)
+
+Para cobrir o estado sem apagar o que já estava no Oracle:
+
+```bash
+python -m src.ingestao.overnight
+```
+
+O módulo força `RECORTE=regioes` em processo (mesmo se o `.env` estiver em `sudoeste`), usa `SIA_MESES=12` e **não** dá `DELETE` em `REABMAP_MUNICIPIO` nem em `REABMAP_SIA_MENSAL`: a gravação SIA é só por inserção. Competências ou linhas que já existem são preservadas. Ao terminar a ingestão, o overnight roda sozinho `limpar` → `treino` → `índice`.
+
+Logs: [`logs/ingestao_parana_overnight.log`](logs/ingestao_parana_overnight.log) e `logs/overnight_stdout.log` (arquivos `*.log` ficam no `.gitignore`).
+
+**Execução de 10/11/2026** (horário de Brasília): início às 01:51, fim às **03:10**. Cada competência levou cerca de 6–7 minutos. Resultado no Oracle:
+
+- 399 municípios do Paraná com 12 competências (set/2025 a ago/2026)
+- 4.788 linhas em `REABMAP_SIA_MENSAL` (4.455 novas, 333 preservadas — as do Sudoeste que já existiam)
+- CNES (fisioterapeutas) atualizado para os 399 municípios
+- Índice recalculado: 399 linhas
 
 Se a ingestão já populou o Oracle e você **não** quer baixar de novo os meses SIA:
 
@@ -85,7 +108,7 @@ python -m src.modelo.treino
 python -m src.indice
 ```
 
-(`python -m src.pipeline` **sempre** chama `baixar.executar()` de novo.)
+(`python -m src.pipeline` **sempre** chama `baixar.executar()` de novo; a gravação, porém, é só por inserção e não apaga competências já salvas.)
 
 ## 3. Fontes oficiais (dados reais)
 
@@ -93,19 +116,19 @@ Tudo que entra no banco é **público, documentado e real**. Não há amostra si
 
 | Fonte | Como acessamos | O que grava | Recorte |
 |---|---|---|---|
-| **IBGE Localidades** | API `…/estados/41/municipios` | Código e nome | Cadastro PR (399); filtro do `RECORTE` na ingestão |
+| **IBGE Localidades** | API `…/estados/41/municipios` (e malha nacional no modo `brasil`) | Código e nome | Cadastro PR (399) ou Brasil (5.571); filtro do `RECORTE` na ingestão |
 | **IBGE SIDRA 6579** | API agregados IBGE | População estimada | Idem |
 | **IBGE SIDRA 9514** | API agregados IBGE (Censo 2022) | `%` com 60 anos ou mais | Idem |
 | **IBGE Malhas** | API malhas UF 41 | Centroide lat/lon | Idem |
-| **DATASUS SIA/SUS** | FTP `ftp.datasus.gov.br` → `PAPR*.dbc` | Atendimentos de fisioterapia (SIGTAP **03.02**), por município e competência | Filtrado ao `RECORTE`; `SIA_MESES` competências |
+| **DATASUS SIA/SUS** | FTP `ftp.datasus.gov.br` → `PAPR*.dbc` | Atendimentos de fisioterapia (SIGTAP **03.02**), por município e competência | Filtrado ao `RECORTE`; `SIA_MESES` competências (12 na carga atual, só PR) |
 | **DATASUS CNES** | FTP → `PFPR*.dbc` | Contagem de fisioterapeutas (CBO família **2236**), sem nome/CPF | Filtrado ao `RECORTE`; competência mais recente |
 
 Regras de interpretação (importantes na banca):
 
-- Estado = **PR** (Paraná). Código IBGE da UF = **41**.
+- Estado da série SIA atual = **PR** (Paraná). Código IBGE da UF = **41**.
 - Prefixo **PA** em `PAPR` = tipo *Produção Ambulatorial* do SIA; **não** é o estado do Pará.
 - Coluna `simulado` no Oracle fica **0** na ingestão oficial (`src/tratamento` recusa linhas simuladas).
-- Código: `src/ingestao/http_ibge.py`, `src/ingestao/datasus_pr.py`, `src/ingestao/baixar.py`, `src/ingestao/recorte.py`.
+- Código: `src/ingestao/http_ibge.py`, `src/ingestao/datasus_pr.py`, `src/ingestao/baixar.py`, `src/ingestao/recorte.py`, `src/ingestao/overnight.py`, `src/ingestao/disco.py`.
 
 ## 4. Oracle FIAP
 
@@ -120,10 +143,10 @@ Persistência **única** da PoC (sem RDS na AWS e sem CSV):
 
 | Objeto | Conteúdo |
 |---|---|
-| `REABMAP_MUNICIPIO` | Cadastro IBGE + oferta CNES |
-| `REABMAP_SIA_MENSAL` | Série SIA mensal (fisioterapia) |
+| `REABMAP_MUNICIPIO` | Cadastro IBGE + oferta CNES (5.571 municípios no cadastro; SIA e índice cobrem os 399 do PR) |
+| `REABMAP_SIA_MENSAL` | Série SIA mensal (fisioterapia): 4.788 linhas (399 mun. × 12 competências) |
 | `REABMAP_PREDICAO` | Previsão dos 3 meses seguintes |
-| `REABMAP_INDICE` | Índice de vazio e prioridade |
+| `REABMAP_INDICE` | Índice de vazio e prioridade (399 linhas, recalculado após a ingestão noturna) |
 | `REABMAP_INGESTAO_LOG` + `REABMAP_LOG_SEQ` | Auditoria das etapas |
 
 Criação: `python -m src.db.criar_schema`.
@@ -134,9 +157,10 @@ Para conferir no SQL Developer:
 SELECT table_name, num_rows FROM user_tables WHERE table_name LIKE 'REABMAP_%';
 SELECT COUNT(*) FROM reabmap_municipio;
 SELECT COUNT(DISTINCT ano_mes) FROM reabmap_sia_mensal;
+SELECT COUNT(*) FROM reabmap_sia_mensal;
 ```
 
-A ingestão SIA grava **competência a competência**: as tabelas deixam de ficar vazias enquanto o FTP ainda baixa os meses seguintes. Em `RECORTE=sudoeste`, a ingestão mantém só os 37 municípios no cadastro.
+A ingestão SIA grava **competência a competência**, só por inserção: linhas já existentes são preservadas e as tabelas deixam de ficar vazias enquanto o FTP ainda baixa os meses seguintes. Não há `DELETE` em `REABMAP_MUNICIPIO` nem em `REABMAP_SIA_MENSAL` na ingestão noturna (nem no `baixar` retomável).
 
 ## 5. Pipeline
 
@@ -146,22 +170,36 @@ python -m src.pipeline
 
 Ordem em `src/pipeline.py`:
 
-1. **Ingestão** (`src.ingestao.baixar`) — IBGE + DATASUS SIA (`PAPR`) + CNES (`PFPR`) → `REABMAP_MUNICIPIO` / `REABMAP_SIA_MENSAL` (recomeça a série SIA do recorte ativo).
-2. **Tratamento** (`src.tratamento.limpar`) — `ler_painel` no Oracle; espera `n_municipios_esperado()` do `RECORTE` (37 ou 399); **recusa** `simulado=true`.
+1. **Ingestão** (`src.ingestao.baixar`) — IBGE + DATASUS SIA (`PAPR`) + CNES (`PFPR`) → `REABMAP_MUNICIPIO` / `REABMAP_SIA_MENSAL` (completa o que falta; não apaga competências já gravadas).
+2. **Tratamento** (`src.tratamento.limpar`) — `ler_painel` no Oracle; espera `n_municipios_esperado()` do `RECORTE` (37, 399 ou 5.571); **recusa** `simulado=true`.
 3. **Treino** (`src.modelo.treino`) — lê o painel **direto do Oracle** (`REABMAP_SIA_MENSAL` + `REABMAP_MUNICIPIO`, sem CSV); lookback 3 / horizonte 3; compara com média móvel; grava `REABMAP_PREDICAO` + `models/metricas.json`.
 4. **Índice** (`src.indice`) — grava `REABMAP_INDICE`.
+
+A ingestão noturna (`python -m src.ingestao.overnight`) segue a mesma cadeia depois do `baixar` em modo `regioes`: limpar → treino → índice, com log em `logs/ingestao_parana_overnight.log`.
 
 ## 6. Modelo e índice de vazio
 
 - Entrada: `ler_painel()` consulta o Oracle FIAP diretamente; nenhum arquivo intermediário
-- Lookback **3** meses → horizonte **3** meses (com 9 competências, 3 janelas de treino + 1 de teste por município)
+- Lookback **3** meses → horizonte **3** meses (com 12 competências há mais janelas de treino/teste por município do que o mínimo de 9)
 - Referência de comparação: **média móvel** dos últimos 3 meses, por MAE e MAPE
 - Ridge como baseline de apoio
-- LSTM só se TensorFlow estiver instalado (`requirements.txt` deixa opcional); senão segue a Ridge
-- MAPE ignora meses com zero atendimentos (evita divisão por zero)
+- LSTM (quando TensorFlow está instalado; `requirements.txt` deixa opcional) usa **StandardScaler por município** na série e `inverse_transform` na previsão, para voltar à escala de atendimentos. Sem TensorFlow, segue a Ridge
+- MAPE ignora meses com zero atendimentos (evita divisão por zero) e **infla em municípios pequenos**; o MAE é a métrica principal para comparar os modelos
 - Métricas em `models/metricas.json`, incluindo `lstm_vence_media_movel_mae`
 
-Índice (0–100; prioridade baixa/média/alta):
+**Correção da escala da LSTM (Sudoeste, 37 municípios):** MAE da LSTM **397,57**, contra 412,01 da média móvel e 421,32 da Ridge.
+
+**Treino de 10/11/2026** (399 municípios do Paraná, lookback 3 / horizonte 3, dados reais do Oracle):
+
+| Modelo | MAE | MAPE |
+|---|---|---|
+| Média móvel | 180,87 | 429,02 |
+| Ridge | 200,46 | 837,32 |
+| LSTM | 209,35 | 488,5 |
+
+Nesta carga estadual a LSTM **não venceu** a média móvel no MAE. Próximos passos: mais histórico, features de CNES e população, e normalização por habitante.
+
+Índice (0–100; prioridade baixa/média/alta), recalculado para os **399** municípios:
 
 `∝ demanda prevista / 10 mil hab. − fisios / 10 mil hab. + 0,5 × % idosos`
 
@@ -171,7 +209,16 @@ Ordem em `src/pipeline.py`:
 streamlit run src/dashboard/app.py
 ```
 
-Lê **somente** o Oracle FIAP (mapa, ranking, série e previsão). Mostra quantos municípios/competências estiverem gravados — **37** na fase sudoeste ou **399** na fase Paraná. Não lê CSV local.
+Responde na **porta 8501**. Lê **somente** o Oracle FIAP (mapa, ranking, série e previsão). Mostra os municípios do filtro ativo — hoje a série SIA cobre os **399** do Paraná. Não lê CSV local.
+
+O que o painel traz:
+
+- Filtros de **Região**, **Estado** e **Cidade** (a visualização e o mapa acompanham a seleção)
+- Competências com **nome do mês** (ex.: jan/2026), não só o código `YYYY-MM`
+- Mês com total abaixo de 30% da mediana marcado como **preliminar** (em 10/11/2026, **ago/2026**, por defasagem de publicação no DATASUS)
+- Demanda observada dos últimos 3 meses usa só as **3 últimas competências completas** (não mistura o mês preliminar)
+- **MAE** da LSTM como métrica principal (o MAPE aparece só como apoio, porque sobe em municípios pequenos)
+- Nota sobre **fisioterapeutas por 10 mil habitantes**: a [Portaria GM/MS 1.631/2015](https://bvsms.saude.gov.br/bvs/saudelegis/gm/2015/prt1631_01_10_2015.html) traz parâmetros indicativos do SUS, **sem** uma razão obrigatória de estoque; o [COFFITO (2015)](https://www.coffito.gov.br/nsite/?p=2602) citou a OMS com 1 fisioterapeuta para cada 1.000 habitantes (10 por 10 mil); a [Fisioterapia em Movimento (2022)](https://www.scielo.br/j/fm/a/nxfcXvVx4bHTsh8vkB3fJkB/?lang=pt) cita 1 para cada 1.500 habitantes (cerca de 6,7 por 10 mil); a OMS, em documento de 2018 sobre reabilitação, afirma que **não há um mínimo universalmente acordado**
 
 ## 8. Arquitetura
 
@@ -186,9 +233,11 @@ flowchart LR
   M --> O
   O --> X[índice]
   X --> O
-  O --> D[dashboard Streamlit]
+  O --> D[dashboard Streamlit :8501]
   D -.-> W[gs.gofisio.com.br]
 ```
+
+A ingestão noturna (`src.ingestao.overnight`) entra no mesmo fluxo, em modo `regioes`, e dispara tratamento, treino e índice ao final.
 
 ## 9. ODS, contrato e estrutura
 
@@ -204,7 +253,7 @@ GS-2026.2-ReabMap/
 ├── .env.example          ← sem senhas; copie para .env (gitignored)
 ├── scripts/oracle/
 ├── src/db/               ← conexão + schema + persistência Oracle
-├── src/ingestao/         ← IBGE + DATASUS + CNES + recorte
+├── src/ingestao/         ← IBGE + DATASUS + CNES + recorte + overnight + disco
 ├── src/tratamento/
 ├── src/modelo/
 ├── src/dashboard/app.py
@@ -213,10 +262,11 @@ GS-2026.2-ReabMap/
 ├── models/               ← metricas.json (+ joblib leve)
 ├── notebooks/
 ├── tests/
+├── logs/                 ← ingestão noturna (*.log no .gitignore)
 └── assets/
 ```
 
-Não existem mais `data/raw` nem `data/processed`: a PoC não gera CSV. Microdados DATASUS ficam só em pasta temporária e são apagados após a agregação.
+Não existem mais `data/raw` nem `data/processed`: a PoC não gera CSV. Microdados DATASUS ficam só em pasta temporária (`D:\ReabMapTemp` nesta execução) e são apagados após a agregação.
 
 ## 10. AWS, testes, limitações e entrega
 
@@ -229,17 +279,18 @@ python -m pytest -q
 **Limitações honestas**
 
 - FTP do DATASUS é lento; cada `PAPR*.dbc` estadual é grande e, descompactado, o `.dbf` pode estourar disco se alguém gravar cache permanente (o código oficial usa só temp e apaga).
-- `python -m src.pipeline` reinsere a ingestão inteira — após Oracle preenchido, prefira limpar + treino + índice.
-- LSTM opcional (sem TensorFlow a baseline Ridge segue).
-- Com só 9 competências, a avaliação usa uma janela de teste por município; mais meses (`SIA_MESES`) dão métrica mais estável.
+- `python -m src.pipeline` reinsere a ingestão, mas sem apagar o que já está no Oracle — após o banco preenchido, prefira limpar + treino + índice, ou o overnight quando for completar meses/regiões.
+- LSTM opcional (sem TensorFlow a baseline Ridge segue). Na carga estadual de 10/11/2026 a LSTM não superou a média móvel no MAE.
+- A competência mais recente pode chegar incompleta (ago/2026 marcado como preliminar no dashboard). Mais meses deixam a métrica mais estável, mas a série ainda é curta.
 - Dupla de integrantes (regra GS pede 3–5 — confirmar com a tutoria).
 
 **LGPD:** sem nome, CPF, prontuário ou geolocalização de pessoa. Segredos só no `.env`.
 
-**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `RECORTE=sudoeste` / `SIA_MESES=9` → `python -m src.pipeline` → `streamlit run src/dashboard/app.py`.
+**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `RECORTE=parana` / `SIA_MESES=12` → `python -m src.pipeline` (ou `python -m src.ingestao.overnight` para o estado região a região, sem apagar o que já existe) → `streamlit run src/dashboard/app.py` (porta 8501).
 
 | Versão | Data | Descrição |
 |---|---|---|
+| 0.2.3 | 10/11/2026 | Ingestão noturna de 12 meses nos 399 mun. do PR; métricas LSTM/média móvel; dashboard com filtros, competências nomeadas e mês preliminar |
 | 0.2.2 | 10/11/2026 | Treino lê direto do Oracle, sem CSV; comparação com média móvel; lookback 3+3 |
 | 0.2.1 | 10/11/2026 | README alinhado ao recorte sudoeste→paraná, lookback 6+3 e Oracle-only |
 | 0.2.0 | 10/11/2026 | Fontes oficiais IBGE/DATASUS/CNES, persistência só Oracle |

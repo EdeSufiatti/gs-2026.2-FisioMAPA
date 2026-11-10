@@ -1,4 +1,4 @@
-"""Leituras HTTP oficiais do IBGE (todas as cidades do Paraná, UF 41, sigla PR)."""
+"""Leituras HTTP oficiais do IBGE (Paraná ou Brasil, conforme RECORTE)."""
 from __future__ import annotations
 
 import gzip
@@ -9,8 +9,24 @@ from collections import defaultdict
 import pandas as pd
 
 UF_IBGE = 41
+UFS_BRASIL = [
+    11, 12, 13, 14, 15, 16, 17, 21, 22, 23, 24, 25, 26, 27,
+    28, 29, 31, 32, 33, 35, 41, 42, 43, 50, 51, 52, 53,
+]
 UA = "ReabMap-FIAP/1.0 (projeto academico)"
 IDADES_60MAIS = "93095,93096,93097,93098,49108,49109,60040,60041,6653"
+
+
+def _recorte_nacional() -> bool:
+    try:
+        from src.ingestao.recorte import recorte_atual
+        return recorte_atual() == "brasil"
+    except Exception:
+        return False
+
+
+def _ufs() -> list[int]:
+    return list(UFS_BRASIL) if _recorte_nacional() else [UF_IBGE]
 
 
 def _get(url: str, timeout: int = 120) -> bytes:
@@ -30,11 +46,14 @@ def _get_json(url: str, timeout: int = 120):
 
 
 def municipios_pr() -> pd.DataFrame:
-    dados = _get_json(
-        f"https://servicodados.ibge.gov.br/api/v1/localidades/estados/{UF_IBGE}/municipios"
-    )
+    if _recorte_nacional():
+        dados = _get_json("https://servicodados.ibge.gov.br/api/v1/localidades/municipios")
+    else:
+        dados = _get_json(
+            f"https://servicodados.ibge.gov.br/api/v1/localidades/estados/{UF_IBGE}/municipios"
+        )
     linhas = [{"codigo_ibge": int(item["id"]), "municipio": item["nome"]} for item in dados]
-    if len(linhas) != 399:
+    if not _recorte_nacional() and len(linhas) != 399:
         raise RuntimeError(f"IBGE deveria devolver 399 municípios do PR; veio {len(linhas)}.")
     return pd.DataFrame(linhas).sort_values("codigo_ibge").reset_index(drop=True)
 
@@ -46,44 +65,46 @@ def _ultimo_periodo(agregado: str) -> str:
 
 def populacao_estimada() -> tuple[pd.DataFrame, str]:
     ano = _ultimo_periodo("6579")
-    url = (
-        f"https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/{ano}"
-        f"/variaveis/9324?localidades=N6[N3[{UF_IBGE}]]"
-    )
-    bloco = _get_json(url)[0]["resultados"][0]["series"]
     linhas = []
-    for serie in bloco:
-        valor = serie["serie"].get(ano)
-        if valor in (None, "...", "-"):
-            continue
-        linhas.append({"codigo_ibge": int(serie["localidade"]["id"]), "populacao": int(valor)})
+    for uf in _ufs():
+        url = (
+            f"https://servicodados.ibge.gov.br/api/v3/agregados/6579/periodos/{ano}"
+            f"/variaveis/9324?localidades=N6[N3[{uf}]]"
+        )
+        bloco = _get_json(url, timeout=180)[0]["resultados"][0]["series"]
+        for serie in bloco:
+            valor = serie["serie"].get(ano)
+            if valor in (None, "...", "-"):
+                continue
+            linhas.append({"codigo_ibge": int(serie["localidade"]["id"]), "populacao": int(valor)})
     return pd.DataFrame(linhas), ano
 
 
 def percentual_idosos_censo() -> pd.DataFrame:
-    url = (
-        "https://servicodados.ibge.gov.br/api/v3/agregados/9514/periodos/2022/variaveis/93"
-        f"?localidades=N6[N3[{UF_IBGE}]]"
-        f"&classificacao=287[{IDADES_60MAIS},100362]|2[6794]|286[113635]"
-    )
-    resultados = _get_json(url)[0]["resultados"]
     idosos: dict[int, float] = defaultdict(float)
     totais: dict[int, float] = {}
-    for bloco in resultados:
-        categoria = next(
-            (c["categoria"] for c in bloco["classificacoes"] if c["id"] == "287"),
-            {},
+    for uf in _ufs():
+        url = (
+            "https://servicodados.ibge.gov.br/api/v3/agregados/9514/periodos/2022/variaveis/93"
+            f"?localidades=N6[N3[{uf}]]"
+            f"&classificacao=287[{IDADES_60MAIS},100362]|2[6794]|286[113635]"
         )
-        chave = next(iter(categoria.keys()))
-        for serie in bloco["series"]:
-            codigo = int(serie["localidade"]["id"])
-            bruto = serie["serie"].get("2022")
-            if bruto in (None, "...", "-"):
-                continue
-            if chave == "100362":
-                totais[codigo] = float(bruto)
-            else:
-                idosos[codigo] += float(bruto)
+        resultados = _get_json(url, timeout=180)[0]["resultados"]
+        for bloco in resultados:
+            categoria = next(
+                (c["categoria"] for c in bloco["classificacoes"] if c["id"] == "287"),
+                {},
+            )
+            chave = next(iter(categoria.keys()))
+            for serie in bloco["series"]:
+                codigo = int(serie["localidade"]["id"])
+                bruto = serie["serie"].get("2022")
+                if bruto in (None, "...", "-"):
+                    continue
+                if chave == "100362":
+                    totais[codigo] = float(bruto)
+                else:
+                    idosos[codigo] += float(bruto)
     linhas = []
     for codigo, total in totais.items():
         if total <= 0:
@@ -130,20 +151,21 @@ def _centroide(geometria: dict) -> tuple[float, float] | None:
 
 
 def coordenadas_municipios() -> pd.DataFrame:
-    url = (
-        f"https://servicodados.ibge.gov.br/api/v3/malhas/estados/{UF_IBGE}"
-        "?formato=application/vnd.geo+json&qualidade=minima&intrarregiao=municipio"
-    )
-    geo = json.loads(_get(url, timeout=180))
     linhas = []
-    for feat in geo.get("features", []):
-        props = feat.get("properties") or {}
-        codigo = props.get("codarea") or props.get("code") or props.get("id")
-        centro = _centroide(feat.get("geometry") or {})
-        if not codigo or not centro:
-            continue
-        lat, lon = centro
-        linhas.append({"codigo_ibge": int(codigo), "lat": round(lat, 6), "lon": round(lon, 6)})
+    for uf in _ufs():
+        url = (
+            f"https://servicodados.ibge.gov.br/api/v3/malhas/estados/{uf}"
+            "?formato=application/vnd.geo+json&qualidade=minima&intrarregiao=municipio"
+        )
+        geo = json.loads(_get(url, timeout=180))
+        for feat in geo.get("features", []):
+            props = feat.get("properties") or {}
+            codigo = props.get("codarea") or props.get("code") or props.get("id")
+            centro = _centroide(feat.get("geometry") or {})
+            if not codigo or not centro:
+                continue
+            lat, lon = centro
+            linhas.append({"codigo_ibge": int(codigo), "lat": round(lat, 6), "lon": round(lon, 6)})
     return pd.DataFrame(linhas)
 
 
@@ -160,10 +182,16 @@ def cadastro_oficial() -> pd.DataFrame:
     painel["fisioterapeutas"] = 0
     painel["fisios_por_10k"] = 0.0
     painel["simulado"] = False
-    painel["fonte"] = (
-        f"IBGE Localidades UF 41; estimativa populacional agregado 6579 ({ano_pop}); "
-        "Censo 2022 SIDRA 9514 (60 anos ou mais); malha IBGE (centroide)"
-    )
-    if len(painel) != 399:
+    if _recorte_nacional():
+        painel["fonte"] = (
+            f"IBGE Localidades (Brasil); estimativa populacional agregado 6579 ({ano_pop}); "
+            "Censo 2022 SIDRA 9514 (60 anos ou mais); malha IBGE (centroide)"
+        )
+    else:
+        painel["fonte"] = (
+            f"IBGE Localidades UF 41; estimativa populacional agregado 6579 ({ano_pop}); "
+            "Censo 2022 SIDRA 9514 (60 anos ou mais); malha IBGE (centroide)"
+        )
+    if not _recorte_nacional() and len(painel) != 399:
         raise RuntimeError(f"Cadastro oficial incompleto: {len(painel)} municípios.")
     return painel
