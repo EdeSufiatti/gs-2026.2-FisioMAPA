@@ -16,11 +16,11 @@ async function parseJson(res: Response): Promise<BoardPayload> {
   }
 }
 
-export async function fetchBoard(refresh = false): Promise<BoardPayload> {
-  const qs = refresh ? '?refresh=1' : ''
+export async function fetchBoard(_refresh = false): Promise<BoardPayload> {
   let res: Response
   try {
-    res = await fetch(`${API_BASE}/api/board${qs}`)
+    // Sem cache na API: cada request remonta o board a partir do Oracle.
+    res = await fetch(`${API_BASE}/api/board`, { cache: 'no-store' })
   } catch {
     throw new Error('API indisponível — rode .\\.venv\\Scripts\\python.exe -m src.api.app')
   }

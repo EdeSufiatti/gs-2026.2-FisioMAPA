@@ -6,13 +6,15 @@ SPA leve em **Vite + React + Leaflet** — viewport único, sem rolagem de pági
 
 Documentação completa na raiz: [README — Iniciar o painel FisioMAPA](../README.md#iniciar-o-painel-fisiomapa).
 
-**Pré-requisitos:** `.venv` ativo na raiz, `src/api/.env` Oracle preenchido, `npm install` já rodado nesta pasta (`web/`). **Não há Streamlit** — só este SPA + FastAPI.
+**Pré-requisitos:** `.venv` ativo na raiz, `src/api/.env` Oracle preenchido, Node.js/npm no PATH. **Não há Streamlit** — só este SPA + FastAPI.
 
 ```powershell
 # Terminal 1 — raiz do repo
 python -m src.api.app
 
-# Terminal 2 — web/
+# Terminal 2 — web/ (npm install só na 1ª vez)
+cd web
+npm install
 npm run dev
 ```
 

@@ -82,16 +82,17 @@ cd web && npm install      # só na primeira vez do frontend
 # Terminal 1 — raiz do repositório, .venv ativo
 python -m src.api.app
 
-# Terminal 2
+# Terminal 2 — web/ (npm install só na 1ª vez; senão o `vite` não existe)
 cd web
+npm install
 npm run dev
 ```
 
-**Um comando no PowerShell (Windows)** — abre a API em outra janela e sobe o Vite no terminal atual (execute na **raiz** do repo, com `.venv` já ativo):
+**Um comando no PowerShell (Windows)** — abre a API em outra janela e sobe o Vite no terminal atual (execute na **raiz** do repo, com `.venv` já ativo; na 1ª vez do front, rode `npm install` em `web/` antes):
 
 ```powershell
 Start-Process powershell -ArgumentList '-NoExit','-Command',"Set-Location '$PWD'; .\.venv\Scripts\Activate.ps1; python -m src.api.app"
-cd web; npm run dev
+cd web; if (-not (Test-Path node_modules)) { npm install }; npm run dev
 ```
 
 **URLs**
@@ -376,7 +377,7 @@ python -m pytest -q
 
 **LGPD:** sem nome, CPF, prontuário ou geolocalização de pessoa. Segredos só no `.env`.
 
-**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `RECORTE=parana` / `SIA_MESES=12` → `python -m src.pipeline` (ou `python -m src.ingestao.overnight` para o estado região a região, sem apagar o que já existe) → `python -m src.api.app` + `cd web && npm run dev` (API **8000**, SPA **5173**).
+**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `cd web && npm install` → `RECORTE=parana` / `SIA_MESES=12` → `python -m src.pipeline` (ou `python -m src.ingestao.overnight` para o estado região a região, sem apagar o que já existe) → `python -m src.api.app` + `cd web && npm run dev` (API **8000**, SPA **5173**).
 
 | Versão | Data | Descrição |
 |---|---|---|

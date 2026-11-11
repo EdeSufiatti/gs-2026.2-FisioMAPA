@@ -22,6 +22,45 @@ import {
 
 const PRIOS = ['alta', 'media', 'baixa'] as const
 const RANK_PAGE = 60
+const THEME_KEY = 'fisiomapa-theme'
+type Theme = 'light' | 'dark'
+
+function readTheme(): Theme {
+  try {
+    return localStorage.getItem(THEME_KEY) === 'dark' ? 'dark' : 'light'
+  } catch {
+    return 'light'
+  }
+}
+
+function applyTheme(theme: Theme) {
+  document.documentElement.setAttribute('data-theme', theme)
+  const meta = document.querySelector('meta[name="theme-color"]')
+  if (meta) meta.setAttribute('content', theme === 'dark' ? '#0f141c' : '#0c7c8c')
+}
+
+function ThemeToggle({
+  theme,
+  onToggle,
+}: {
+  theme: Theme
+  onToggle: () => void
+}) {
+  const dark = theme === 'dark'
+  return (
+    <button
+      type="button"
+      className="theme-toggle"
+      onClick={onToggle}
+      aria-pressed={dark}
+      aria-label={dark ? 'Ativar modo claro' : 'Ativar modo escuro'}
+      title={dark ? 'Modo claro' : 'Modo escuro'}
+    >
+      <span className="theme-toggle-icon" aria-hidden />
+      <span className="theme-toggle-label">{dark ? 'Claro' : 'Escuro'}</span>
+    </button>
+  )
+}
 
 export default function App() {
   const [board, setBoard] = useState<BoardPayload | null>(null)
@@ -35,6 +74,20 @@ export default function App() {
   const [drawer, setDrawer] = useState(true)
   const searchRef = useRef<HTMLInputElement>(null)
   const [rankLimite, setRankLimite] = useState(RANK_PAGE)
+  const [theme, setTheme] = useState<Theme>(() => readTheme())
+
+  useEffect(() => {
+    applyTheme(theme)
+    try {
+      localStorage.setItem(THEME_KEY, theme)
+    } catch {
+      /* ignore quota / private mode */
+    }
+  }, [theme])
+
+  const toggleTheme = useCallback(() => {
+    setTheme((prev) => (prev === 'dark' ? 'light' : 'dark'))
+  }, [])
 
   const load = useCallback(async (refresh = false) => {
     setLoading(true)
@@ -317,6 +370,7 @@ export default function App() {
         <div className="boot-spinner" role="status" aria-label="Carregando" />
         <div className="boot-brand">FisioMAPA</div>
         <p>Conectando ao Oracle FIAP…</p>
+        <ThemeToggle theme={theme} onToggle={toggleTheme} />
       </div>
     )
   }
@@ -327,6 +381,7 @@ export default function App() {
         <div className="boot-brand">FisioMAPA</div>
         <p className="erro">{erro}</p>
         <button type="button" onClick={() => void load(true)}>Tentar de novo</button>
+        <ThemeToggle theme={theme} onToggle={toggleTheme} />
         <p className="hint">Suba a API: <code>.\.venv\Scripts\python.exe -m src.api.app</code> · porta 8000</p>
       </div>
     )
@@ -351,7 +406,10 @@ export default function App() {
     <div className={`board ${drawer ? 'drawer-open' : 'drawer-closed'}`}>
       <header className="topbar">
         <div className="brand-block">
-          <h1 className="brand">FisioMAPA</h1>
+          <div className="brand-row">
+            <h1 className="brand">FisioMAPA</h1>
+            <ThemeToggle theme={theme} onToggle={toggleTheme} />
+          </div>
           <p className="tagline">Vazio de fisioterapia no SUS · Paraná</p>
         </div>
 

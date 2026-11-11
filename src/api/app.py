@@ -5,7 +5,7 @@ import os
 import sys
 from pathlib import Path
 
-from fastapi import FastAPI, HTTPException, Query
+from fastapi import FastAPI, HTTPException
 from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
@@ -23,8 +23,6 @@ app.add_middleware(
     allow_headers=["*"],
 )
 
-_cache: dict | None = None
-
 
 @app.get("/api/health")
 def health():
@@ -32,15 +30,12 @@ def health():
 
 
 @app.get("/api/board")
-def board(refresh: bool = Query(False)):
-    """Payload do command-center. Fatos e mesorregião vêm do Oracle."""
-    global _cache
-    if refresh or _cache is None:
-        try:
-            _cache = montar_board()
-        except Exception as exc:
-            raise HTTPException(status_code=503, detail=f"Falha ao ler Oracle: {exc}") from exc
-    return _cache
+def board():
+    """Payload do command-center — sempre lê o Oracle (sem cache em memória)."""
+    try:
+        return montar_board()
+    except Exception as exc:
+        raise HTTPException(status_code=503, detail=f"Falha ao ler Oracle: {exc}") from exc
 
 
 def _montar_spa() -> None:

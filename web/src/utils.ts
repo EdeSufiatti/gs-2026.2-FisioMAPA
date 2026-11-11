@@ -36,10 +36,10 @@ export function fmtMape(valor: unknown): string {
 }
 
 export function corPrioridade(p: Prioridade): string {
-  if (p === 'alta') return '#b42318'
-  if (p === 'media') return '#b54708'
-  if (p === 'baixa') return '#1a5f4a'
-  return '#5b6b66'
+  if (p === 'alta') return '#d1433a'
+  if (p === 'media') return '#c97816'
+  if (p === 'baixa') return '#1b7a6e'
+  return '#5c6b7a'
 }
 
 /** Busca sem acento / case-insensitive. */

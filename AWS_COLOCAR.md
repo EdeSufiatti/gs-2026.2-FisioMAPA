@@ -51,6 +51,7 @@ Budget **5 USD** em `us-east-1`, alerta 80%. Sem NAT Gateway, sem RDS, sem SageM
 
    ```powershell
    cd web
+   npm install
    $env:VITE_API_URL="https://SEU_APP_RUNNER.awsapprunner.com"
    npm run build
    ```
