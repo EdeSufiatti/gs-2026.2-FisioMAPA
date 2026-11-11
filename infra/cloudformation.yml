@@ -1,44 +1,32 @@
 AWSTemplateFormatVersion: "2010-09-09"
-Description: ReabMap PR — bucket e site estático. Cole este arquivo no CloudFormation (us-east-1) depois que o pipeline local já estiver ok.
+Description: >
+  FisioMAPA — site estático opcional (S3). Dados e previsões ficam no Oracle FIAP.
+  API ao vivo: App Runner/EC2 com infra/Dockerfile (não usa bucket de dados).
 
 Parameters:
   NomeBucket:
     Type: String
-    Default: reabmap-pr-SEU_RM
-    Description: Nome globalmente único do bucket (troque SEU_RM pelo RM 571375, por exemplo).
+    Default: fisiomapa-pr-571375
+    Description: Nome globalmente único do bucket do SPA (só se publicar front separado da API).
 
 Resources:
-  BucketDados:
+  BucketSite:
     Type: AWS::S3::Bucket
     Properties:
-      BucketName: !Ref NomeBucket
+      BucketName: !Sub "${NomeBucket}-site"
       PublicAccessBlockConfiguration:
         BlockPublicAcls: true
         BlockPublicPolicy: true
         IgnorePublicAcls: true
         RestrictPublicBuckets: true
-      VersioningConfiguration:
-        Status: Enabled
-      LifecycleConfiguration:
-        Rules:
-          - Id: expirar-brutos
-            Status: Enabled
-            Prefix: raw/
-            ExpirationInDays: 90
-
-  BucketSite:
-    Type: AWS::S3::Bucket
-    Properties:
-      BucketName: !Sub "${NomeBucket}-site"
       WebsiteConfiguration:
         IndexDocument: index.html
         ErrorDocument: index.html
 
 Outputs:
-  BucketDados:
-    Value: !Ref BucketDados
   BucketSite:
     Value: !Ref BucketSite
-  SiteUrlTemporaria:
+    Description: Upload de web/dist (com VITE_API_URL apontando para a API na AWS).
+  SiteUrlWebsiteHosting:
     Value: !GetAtt BucketSite.WebsiteURL
-    Description: URL temporária. O domínio gs.gofisio.com.br entra com CloudFront + ACM (passo no AWS_COLOCAR.md).
+    Description: URL S3 website (preferir CloudFront + ACM para HTTPS).

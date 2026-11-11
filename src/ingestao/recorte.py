@@ -15,7 +15,8 @@ from functools import lru_cache
 
 import pandas as pd
 
-# Mesorregião Sudoeste Paranaense (IBGE 4107) — códigos oficiais.
+# Mesorregião Sudoeste Paranaense (IBGE 4107) — 37 códigos oficiais.
+# Não confundir com Sudeste Paranaense (IBGE 4109, 21 mun.) nem com a AMSOP (42 mun.).
 CODIGOS_SUDOESTE: frozenset[int] = frozenset({
     4101002,  # Ampére
     4102604,  # Barracão

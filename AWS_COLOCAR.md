@@ -1,60 +1,84 @@
-# Como colar esta PoC na AWS
+# AWS: API + front · Oracle FIAP como único banco
 
-Tudo já roda localmente em Python. Só siga este arquivo depois de `python -m src.pipeline` e do dashboard funcionarem na sua máquina. Não deixe instâncias ligadas. Região sugerida: `us-east-1`.
+> Integração de 11/11/2026: implantação não executada nem validada. Antes de usar
+> os comandos deste documento, revisar as [pendências de segurança e AWS](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md).
 
-## 1. Orçamento (faça primeiro)
+**Domínio de produção:** [fisiomapa.gofisio.com.br](https://fisiomapa.gofisio.com.br) — passos DNS em [`infra/DNS_fisiomapa.gofisio.com.br.md`](infra/DNS_fisiomapa.gofisio.com.br.md). Deploy automatizado: `scripts/deploy_fisiomapa_aws.ps1` + `infra/cloudformation-apprunner.yml`.
 
-1. Abra **AWS Billing → Budgets → Create budget**.
-2. Tipo **Cost budget**, valor **5 USD**, alerta em 80% para o seu e-mail.
-3. Isto evita surpresa. Não use NAT Gateway, SageMaker Endpoint nem RDS: o banco da aplicação é o **Oracle FIAP** (`oracle.fiap.com.br:1521/ORCL`), que já é gratuito para aluno.
+Arquitetura alvo:
 
-## 2. Bucket e site (CloudFormation)
+| Camada | Onde roda | Dados |
+|--------|-----------|--------|
+| **Oracle FIAP** | `oracle.fiap.com.br:1521/ORCL` | `REABMAP_*` (ingestão/treino na sua máquina ou Lambda pontual) |
+| **API + painel** | AWS (recomendado: **App Runner** com `infra/Dockerfile`) | Só leitura Oracle + `models/metricas.json` na imagem |
+| **SPA separado** (opcional) | S3 + CloudFront (`infra/cloudformation.yml`) | Estático; chama API via `VITE_API_URL` |
 
-1. Abra **CloudFormation → Create stack → With new resources**.
-2. Upload do arquivo `infra/cloudformation.yml`.
-3. Em `NomeBucket`, troque `SEU_RM` (ex.: `reabmap-pr-571375`).
-4. Envie a pilha e anote os dois buckets da aba Outputs.
+Não use RDS, bucket de “dados brutos” nem CSV na AWS para o board.
 
-## 3. Subir o modelo
+## 1. Orçamento
 
-Os dados ficam só no Oracle FIAP (tabelas `REABMAP_*`); não há CSV para enviar. No terminal local, com a AWS CLI já autenticada, suba apenas as métricas do modelo:
+Budget **5 USD** em `us-east-1`, alerta 80%. Sem NAT Gateway, sem RDS, sem SageMaker Endpoint.
 
-```bash
-aws s3 cp models/metricas.json s3://reabmap-pr-SEU_RM/models/metricas.json
-```
+## 2. Caminho recomendado — um serviço (API + SPA)
 
-## 4. Lambda de ingestão (equivalente a `src/ingestao/baixar.py`)
+1. Teste local com Docker (usa seu `.env` Oracle):
 
-1. Crie uma função Lambda **Python 3.12**, 256 MB, timeout 2 minutos, sem VPC (VPC cobra NAT).
-2. Cole o conteúdo de `src/ingestao/baixar.py` (microdados em `/tmp`; o resultado vai para o Oracle FIAP).
-3. Variáveis: `S3_BUCKET=reabmap-pr-SEU_RM` e as mesmas `ORACLE_*` do `.env` (prefira o AWS Secrets Manager; a ingestão oficial grava no Oracle FIAP, não em CSV).
-4. No **EventBridge**, crie uma regra `cron(0 11 1 * ? *)` (dia 1 de cada mês, 11:00 UTC) apontando para a Lambda.
-5. Tratamento, treino e índice leem direto do Oracle; rode-os em sequência depois da ingestão.
+   ```powershell
+   docker build -f infra/Dockerfile -t fisiomapa .
+   docker run --rm -p 8000:8000 --env-file src/api/.env fisiomapa
+   ```
 
-O treino **não** fica em endpoint. Rode `python -m src.modelo.treino` na sua máquina (ou num job único e desligado): ele lê do Oracle e grava as previsões em `REABMAP_PREDICAO`.
+   Abra http://localhost:8000 — o painel e `/api/board` vêm do mesmo host.
 
-## 5. Dashboard no domínio `gs.gofisio.com.br`
+2. **Amazon ECR**: crie repositório `fisiomapa`, faça push da imagem.
 
-Dois caminhos, do mais barato ao mais fiel:
+3. **AWS Secrets Manager**: segredo `fisiomapa/oracle` com chaves `ORACLE_HOST`, `ORACLE_PORT`, `ORACLE_SERVICE`, `ORACLE_USER`, `ORACLE_PASSWORD` (valores iguais ao `.env`).
 
-**A. Estático (recomendado na entrega):** deixe o Streamlit gerar as figuras na máquina, exporte um `index.html` simples (ou publique prints + um HTML do mapa Folium) no bucket `…-site`. Crie um certificado **ACM** em `us-east-1` para `gs.gofisio.com.br`, um **CloudFront** com o bucket de origem e um CNAME no DNS do domínio apontando para o CloudFront. ACM e o tráfego de demo cabem no Free Tier.
+4. **App Runner** → Create service → container no ECR → porta **8000** → variáveis de ambiente referenciando o segredo (ou Runtime environment secrets).
 
-**B. App ao vivo:** um `t3.micro` (Free Tier) com o Streamlit, **desligado depois da gravação do vídeo**. Não deixe ligado até 19/11.
+5. **Sem VPC** no App Runner (saída direta à internet para porta **1521** da FIAP).
 
+6. Teste: `https://<seu-app-runner>/api/health` e abra a URL raiz para o SPA.
 
-## 5.1. Publicar usando o Oracle FIAP
+7. **Firewall FIAP**: se a conexão Oracle falhar na AWS, a ingestão/treino continuam no PC; só a **leitura** precisa funcionar na nuvem. Se a FIAP bloquear IP da AWS, use demo com API local ou peça liberação à coordenação.
 
-A ingestão e o consumo usam o banco de aluno, não um RDS na AWS. A Lambda (ou o job na sua máquina) grava em `REABMAP_MUNICIPIO` e `REABMAP_SIA_MENSAL`; o dashboard lê essas tabelas e também `REABMAP_PREDICAO` e `REABMAP_INDICE`.
+### Oracle na AWS (único banco)
 
-1. Coloque `ORACLE_HOST`, `ORACLE_PORT`, `ORACLE_SERVICE`, `ORACLE_USER` e `ORACLE_PASSWORD` no Secrets Manager ou nas variáveis da função/instância.
-2. A função precisa de saída à internet na porta 1521 até `oracle.fiap.com.br`. Sem VPC (sem NAT).
-3. Teste a conexão com `python -m src.db.conexao` antes da demo. Se o firewall da FIAP bloquear o IP da AWS, rode a ingestão na sua máquina e publique o dashboard estático (opção A) — o banco continua sendo o Oracle FIAP, sem CSV.
+- Nenhuma tabela de negócio na AWS.
+- A API chama `montar_board()` → `ler_indice`, `ler_painel`, `ler_predicoes`, log CNES opcional.
+- Ingestão e `python -m src.modelo.treino` **não** precisam rodar na AWS; gravam no mesmo Oracle FIAP.
 
-## 6. O que não colar
+## 3. Caminho alternativo — front no S3, API no App Runner
 
-- SageMaker Endpoint (cobra por hora).
-- Lambda dentro de VPC.
-- Banco RDS (o Oracle da FIAP já cobre a persistência, sem custo de RDS).
-- Dado de paciente do GoFisio.
+1. Build do SPA com URL da API:
 
-Quando a tutoria perguntar o que rodou na AWS, a resposta honesta desta PoC é: o armazenamento, o agendamento da ingestão, o CloudFormation e a publicação no domínio. O treino e a EDA foram feitos em Python local, com os mesmos scripts.
+   ```powershell
+   cd web
+   npm install
+   $env:VITE_API_URL="https://SEU_APP_RUNNER.awsapprunner.com"
+   npm run build
+   ```
+
+2. CloudFormation: upload `infra/cloudformation.yml` → bucket `…-site`.
+
+3. `aws s3 sync web/dist s3://fisiomapa-pr-571375-site/ --delete`
+
+4. CloudFront + ACM para HTTPS (domínio `gs.gofisio.com.br` se aplicável).
+
+## 4. O que **não** fazer
+
+- Bucket S3 como fonte do board (removido do template antigo `BucketDados`).
+- Lambda de ingestão pesada + `/tmp` com 1 GB de `.dbf` sem necessidade (ingestão pode ficar no PC).
+- TensorFlow na imagem da API (use `requirements-api.txt`).
+
+## 5. Checklist entrega GS
+
+- [ ] Oracle populado (399 × 12 SIA, índice, predição).
+- [ ] App Runner (ou EC2 temporário) com imagem `infra/Dockerfile` e segredo Oracle.
+- [ ] URL pública do painel + `/api/health` ok.
+- [ ] Ingestão/treino documentados como processo local contra Oracle FIAP.
+- [ ] Instâncias desligadas após demo / vídeo.
+
+## 6. Resposta honesta à tutoria
+
+“Dados e modelo no **Oracle FIAP**; na AWS rodamos **hospedagem** do FastAPI + React (App Runner e, se quiser, S3/CloudFront). Ingestão e treino LSTM rodam em Python local, gravando no mesmo Oracle.”

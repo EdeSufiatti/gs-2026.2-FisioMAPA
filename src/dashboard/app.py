@@ -1,4 +1,8 @@
-"""Dashboard ReabMap — lê exclusivamente do Oracle FIAP."""
+"""Legado Streamlit preservado para rastreabilidade dos testes do Bloco 3A.
+
+Interface oficial: src/api (FastAPI) e web (React). Este arquivo não é ponto de
+entrada recomendado e não é carregado pela API. Não executar durante auditoria.
+"""
 from __future__ import annotations
 
 import json

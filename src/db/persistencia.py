@@ -24,11 +24,43 @@ def _bool_int(valor) -> int:
     return 1 if bool(valor) else 0
 
 
+def _meso_semente(codigo: int, informado=None) -> str | None:
+    """Rótulo só para gravar a coluna. O board não consulta este mapa."""
+    if informado is not None and not (isinstance(informado, float) and pd.isna(informado)):
+        texto = str(informado).strip()
+        if texto and texto.lower() not in {"none", "nan", "—"}:
+            return texto[:80]
+    from src.ingestao.mesorregioes_pr_map import MESORREGIAO_POR_CODIGO
+
+    nome = MESORREGIAO_POR_CODIGO.get(int(codigo))
+    return None if not nome else str(nome)[:80]
+
+
 def _ler_sql(
     sql: str, cols: list[str], *, converter_simulado: bool = True,
+    mesorregiao_alias: str | None = None,
 ) -> pd.DataFrame:
+    """Executa SELECT sem criar/preencher colunas ou confirmar transações.
+
+    Os leitores com mesorregião consultam o catálogo na mesma conexão. Um
+    esquema anterior à integração retorna NULL, sem inferir a origem do rótulo
+    nem exigir uma migração durante a leitura. A disponibilidade fica em attrs.
+    """
+    if mesorregiao_alias not in {None, "", "m"}:
+        raise ValueError("Alias de mesorregião inválido.")
+    mesorregiao_disponivel = None
     with conectar() as conn:
         with conn.cursor() as cur:
+            if mesorregiao_alias is not None:
+                cur.execute(
+                    "SELECT COUNT(*) FROM user_tab_columns "
+                    "WHERE table_name = 'REABMAP_MUNICIPIO' "
+                    "AND column_name = 'MESORREGIAO'"
+                )
+                mesorregiao_disponivel = int(cur.fetchone()[0]) > 0
+                prefixo = f"{mesorregiao_alias}." if mesorregiao_alias else ""
+                expressao = f"{prefixo}mesorregiao" if mesorregiao_disponivel else "NULL"
+                sql = sql.replace("{mesorregiao}", expressao)
             cur.execute(sql)
             rows = cur.fetchall()
     df = pd.DataFrame(rows, columns=cols)
@@ -42,6 +74,8 @@ def _ler_sql(
             df["simulado"] = pd.Series(
                 [row[indice_simulado] for row in rows], dtype=object,
             )
+    if mesorregiao_alias is not None:
+        df.attrs["mesorregiao_disponivel"] = mesorregiao_disponivel
     return df
 
 
@@ -62,7 +96,11 @@ def registrar_log(etapa: str, status: str, n_linhas: int | None = None, observac
 
 
 def gravar_municipios(df: pd.DataFrame) -> int:
-    """Upsert do cadastro municipal sem apagar SIA/previsão/índice."""
+    """Upsert do cadastro municipal sem apagar SIA/previsão/índice.
+
+    MESORREGIAO só entra se a coluna ainda estiver vazia (NVL). Não sobrescreve
+    rótulo já gravado e não apaga outras linhas.
+    """
     garantir_schema()
     agora = datetime.now()
     sql = """
@@ -77,21 +115,23 @@ def gravar_municipios(df: pd.DataFrame) -> int:
             pct_idosos = :pct_idosos,
             fisioterapeutas = :fisioterapeutas,
             fisios_por_10k = :fisios_por_10k,
+            mesorregiao = NVL(t.mesorregiao, :mesorregiao),
             fonte = :fonte,
             simulado = :simulado,
             atualizado_em = :atualizado_em
         WHEN NOT MATCHED THEN INSERT (
             codigo_ibge, municipio, lat, lon, populacao, pct_idosos,
-            fisioterapeutas, fisios_por_10k, fonte, simulado, atualizado_em
+            fisioterapeutas, fisios_por_10k, mesorregiao, fonte, simulado, atualizado_em
         ) VALUES (
             :codigo_ibge, :municipio, :lat, :lon, :populacao, :pct_idosos,
-            :fisioterapeutas, :fisios_por_10k, :fonte, :simulado, :atualizado_em
+            :fisioterapeutas, :fisios_por_10k, :mesorregiao, :fonte, :simulado, :atualizado_em
         )
     """
     binds = []
     for rec in df.to_dict("records"):
+        codigo = int(rec["codigo_ibge"])
         binds.append({
-            "codigo_ibge": int(rec["codigo_ibge"]),
+            "codigo_ibge": codigo,
             "municipio": str(rec["municipio"])[:80],
             "lat": None if pd.isna(rec.get("lat")) else float(rec["lat"]),
             "lon": None if pd.isna(rec.get("lon")) else float(rec["lon"]),
@@ -99,6 +139,7 @@ def gravar_municipios(df: pd.DataFrame) -> int:
             "pct_idosos": None if pd.isna(rec.get("pct_idosos")) else float(rec["pct_idosos"]),
             "fisioterapeutas": 0 if pd.isna(rec.get("fisioterapeutas")) else int(rec["fisioterapeutas"]),
             "fisios_por_10k": None if pd.isna(rec.get("fisios_por_10k")) else float(rec["fisios_por_10k"]),
+            "mesorregiao": _meso_semente(codigo, rec.get("mesorregiao")),
             "fonte": str(rec.get("fonte") or "")[:240],
             "simulado": _bool_int(rec.get("simulado", False)),
             "atualizado_em": agora,
@@ -193,18 +234,25 @@ def _gravar_sia_lote(df: pd.DataFrame, competencias: list[str]) -> int:
     return len(binds)
 
 
-def ler_municipios() -> pd.DataFrame:
+def ler_municipios(*, preservar_flags: bool = False) -> pd.DataFrame:
+    """Lê cadastro e mesorregião opcional sem migração ou preenchimento.
+
+    A API pede flags brutas para validar inclusive valores nulos/fracionários.
+    O padrão preserva a conversão booleana dos consumidores anteriores.
+    """
     return _ler_sql(
         """
         SELECT codigo_ibge, municipio, lat, lon, populacao, pct_idosos,
-               fisioterapeutas, fisios_por_10k, fonte, simulado
+               fisioterapeutas, fisios_por_10k, {mesorregiao} AS mesorregiao, fonte, simulado
         FROM reabmap_municipio
         ORDER BY municipio
         """,
         [
             "codigo_ibge", "municipio", "lat", "lon", "populacao", "pct_idosos",
-            "fisioterapeutas", "fisios_por_10k", "fonte", "simulado",
+            "fisioterapeutas", "fisios_por_10k", "mesorregiao", "fonte", "simulado",
         ],
+        converter_simulado=not preservar_flags,
+        mesorregiao_alias="",
     )
 
 
@@ -253,7 +301,8 @@ def contar_sia() -> int:
             return int(cur.fetchone()[0])
 
 
-def ler_predicoes() -> pd.DataFrame:
+def ler_predicoes(*, preservar_flags: bool = False) -> pd.DataFrame:
+    """Lê previsões; a opção de flags brutas permite validação na API."""
     return _ler_sql(
         """
         SELECT codigo_ibge, municipio, ano_mes, previsto, previsto_baseline, simulado
@@ -261,15 +310,17 @@ def ler_predicoes() -> pd.DataFrame:
         ORDER BY codigo_ibge, ano_mes
         """,
         ["codigo_ibge", "municipio", "ano_mes", "previsto", "previsto_baseline", "simulado"],
+        converter_simulado=not preservar_flags,
     )
 
 
-def ler_indice() -> pd.DataFrame:
+def ler_indice(*, preservar_flags: bool = False) -> pd.DataFrame:
+    """Lê índice e atributos municipais; mesorregião ausente permanece NULL."""
     return _ler_sql(
         """
         SELECT i.codigo_ibge, i.municipio, i.demanda_3m, i.demanda_por_10k,
                i.fisios_por_10k, i.pct_idosos, i.indice_vazio, i.prioridade, i.simulado,
-               m.lat, m.lon
+               m.lat, m.lon, m.populacao, m.fisioterapeutas, {mesorregiao} AS mesorregiao
         FROM reabmap_indice i
         LEFT JOIN reabmap_municipio m ON m.codigo_ibge = i.codigo_ibge
         ORDER BY i.indice_vazio DESC
@@ -277,8 +328,10 @@ def ler_indice() -> pd.DataFrame:
         [
             "codigo_ibge", "municipio", "demanda_3m", "demanda_por_10k",
             "fisios_por_10k", "pct_idosos", "indice_vazio", "prioridade", "simulado",
-            "lat", "lon",
+            "lat", "lon", "populacao", "fisioterapeutas", "mesorregiao",
         ],
+        converter_simulado=not preservar_flags,
+        mesorregiao_alias="m",
     )
 
 

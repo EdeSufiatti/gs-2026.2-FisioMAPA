@@ -1,0 +1,7 @@
+# Dependências mínimas do container da API (sem TensorFlow / ingestão DATASUS).
+fastapi>=0.115
+uvicorn[standard]>=0.30
+oracledb>=2.0
+pandas>=2.0
+numpy>=1.26
+python-dotenv>=1.0

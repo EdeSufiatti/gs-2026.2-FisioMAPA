@@ -11,7 +11,7 @@
 
 | Integrantes | Registro acadêmico | Frente |
 |---|---|---|
-| Edemir Sufiatti | RM571375 | Pipeline, Oracle FIAP, dashboard e publicação |
+| Edemir Sufiatti | RM571375 | Pipeline, Oracle FIAP, API/SPA e publicação |
 | Georgia Mendes Rocha | RM573281 | CRISP-DM, EDA e rede neural (em conjunto com Edemir) |
 
 Tutora: Nicolly Cândida Rodrigues de Souza · Coordenador: André Godoi Chiovato
@@ -24,11 +24,12 @@ Tutora: Nicolly Cândida Rodrigues de Souza · Coordenador: André Godoi Chiovat
 
 - [1. Problema e pergunta](#1-problema-e-pergunta)
 - [2. Como rodar](#2-como-rodar)
+  - [**Iniciar o painel FisioMAPA**](#iniciar-o-painel-fisiomapa)
 - [3. Fontes oficiais (dados reais)](#3-fontes-oficiais-dados-reais)
 - [4. Oracle FIAP](#4-oracle-fiap)
 - [5. Pipeline](#5-pipeline)
 - [6. Modelo e índice de vazio](#6-modelo-e-índice-de-vazio)
-- [7. Dashboard](#7-dashboard)
+- [7. Interface (FisioMAPA)](#7-interface-fisiomapa)
 - [8. Arquitetura](#8-arquitetura)
 - [9. ODS, contrato e estrutura](#9-ods-contrato-e-estrutura)
 - [10. AWS, testes, limitações e entrega](#10-aws-testes-limitações-e-entrega)
@@ -43,6 +44,8 @@ A fisioterapia no SUS não está igualmente disponível no território. Municíp
 
 Meta da entrega: **399 municípios (UF 41)**. A PoC validou primeiro o **Sudoeste Paranaense (37 municípios, mesorregião IBGE 4107)** e a ingestão noturna de 10/11/2026 já cobriu o estado inteiro, com **12 competências** (setembro de 2025 a agosto de 2026).
 
+> **Sudoeste ≠ Sudeste; 37 ≠ 42.** O FisioMAPA usa **mesorregião IBGE**: Sudoeste Paranaense = **37** mun. (código 4107); Sudeste Paranaense = **21** mun. (4109). O número **42** refere-se à **AMSOP** (associação de municípios), definição distinta — não é o recorte do FisioMAPA.
+
 Não é prontuário. Não usa dado de paciente. Só **agregados municipais públicos**.
 
 ## 2. Como rodar
@@ -52,34 +55,89 @@ python -m venv .venv
 .venv\Scripts\activate
 python -m pip install -r requirements.txt
 copy .env.example .env
-# preencha ORACLE_USER e ORACLE_PASSWORD (RM e senha do portal FIAP)
+copy src\api\.env.example src\api\.env
+# ORACLE_USER e ORACLE_PASSWORD em src\api\.env (RM e senha do portal FIAP)
 
 python -m src.db.conexao
 python -m src.db.criar_schema
-python -m src.pipeline
-streamlit run src/dashboard/app.py
+python -m src.pipeline   # opcional se o Oracle já estiver populado
+cd web && npm install      # só na primeira vez do frontend
 ```
 
-O dashboard Streamlit responde na **porta 8501** (padrão).
+### Iniciar o painel FisioMAPA
 
-Variáveis principais no `.env` (o arquivo `.env` **não** entra no Git):
+> **Interface oficial:** SPA **FisioMAPA** ([`web/`](web/README.md)) — Vite + React + Leaflet na porta **5173**, com API FastAPI na **8000**. O Streamlit em `src/dashboard` é legado arquivado para rastreabilidade e testes do Bloco 3A; não é a interface oficial. Consulte [o registro do legado](src/dashboard/README_LEGADO.md).
 
-| Variável | Função |
+> **Integração controlada de 11/11/2026:** API condicionada à validação local do painel; cobertura e procedência oficiais continuam pendentes em VAL-01. Os números históricos deste README foram recebidos da `origin/main` e não foram conferidos no Oracle nesta integração. As [decisões de conciliação](docs/INTEGRACAO_MAIN_2026-11-11.md) e as [pendências AWS/segurança](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md) devem ser revisadas antes de executar serviços ou implantação.
+
+**Pré-requisitos antes de subir o painel**
+
+| Item | O que fazer |
 |---|---|
-| `ORACLE_*` | Conexão `oracle.fiap.com.br:1521/ORCL` |
+| Python | `.venv` ativo e `pip install -r requirements.txt` |
+| Oracle | `src/api/.env` com `ORACLE_*` (copie de `src/api/.env.example`) |
+| Frontend | Uma vez: `cd web && npm install` |
+
+**Dois terminais (Windows ou qualquer SO)**
+
+```powershell
+# Terminal 1 — raiz do repositório, .venv ativo
+python -m src.api.app
+
+# Terminal 2 — web/ (npm install só na 1ª vez; senão o `vite` não existe)
+cd web
+npm install
+npm run dev
+```
+
+**Um comando no PowerShell (Windows)** — abre a API em outra janela e sobe o Vite no terminal atual (execute na **raiz** do repo, com `.venv` já ativo; na 1ª vez do front, rode `npm install` em `web/` antes):
+
+```powershell
+Start-Process powershell -ArgumentList '-NoExit','-Command',"Set-Location '$PWD'; .\.venv\Scripts\Activate.ps1; python -m src.api.app"
+cd web; if (-not (Test-Path node_modules)) { npm install }; npm run dev
+```
+
+**URLs**
+
+| O quê | Endereço |
+|---|---|
+| **Painel** | http://127.0.0.1:5173 |
+| **Board JSON** | http://127.0.0.1:8000/api/board |
+| Health da API | http://127.0.0.1:8000/api/health |
+
+O Vite faz proxy de `/api` → `127.0.0.1:8000`.
+
+**Opcional — build estático + snapshot (demo offline / S3)**
+
+```bash
+python scripts/export_snapshot.py    # grava web/public/data/snapshot.json
+cd web && npm run build                # saída em web/dist
+```
+
+Detalhes: [`web/README.md`](web/README.md) e [`AWS_COLOCAR.md`](AWS_COLOCAR.md).
+
+Variáveis de ambiente (arquivos **não** entram no Git):
+
+| Arquivo | Variáveis |
+|---|---|
+| `src/api/.env` | `ORACLE_*` — conexão FIAP (API, ingestão e treino via `conectar()`) |
+| `.env` (raiz) | `RECORTE`, `SIA_MESES`, `INGEST_*`, `MODELS_DIR` |
+
+| Variável (raiz) | Função |
+|---|---|
 | `RECORTE` | `sudoeste` (padrão no código, 37 mun.), `parana` (399 mun. numa tacada), `regioes` (Paraná mesorregião a mesorregião; o overnight força este modo) ou `brasil` (cadastro nacional) |
 | `SIA_MESES` | Competências SIA oficiais. Uso atual: **12** (set/2025 a ago/2026). Mínimo **9**: com lookback 3 + horizonte 3, rende 4 janelas por município |
 
 **Recortes** (`src/ingestao/recorte.py`)
 
-1. `RECORTE=sudoeste` — Sudoeste Paranaense (IBGE **4107**, **37** municípios): valida ingestão → Oracle → treino → dashboard.
+1. `RECORTE=sudoeste` — Sudoeste Paranaense (IBGE **4107**, **37** municípios): valida ingestão → Oracle → treino → interface.
 2. `RECORTE=parana` — estado inteiro (**399**) numa tacada (FTP lento).
 3. `RECORTE=regioes` — Paraná inteiro, **mesorregião a mesorregião**, com o Sudoeste por último (já costuma estar no Oracle e só completa o que faltar). É o modo da ingestão noturna.
 4. `RECORTE=brasil` — cadastro de todos os municípios. No Oracle há **5.571** municípios no cadastro IBGE, mas **só o Paraná tem série SIA** (399 municípios, 12 competências).
 
 O FTP do DATASUS só entrega `PAPR`/`PFPR` **estaduais**; filtramos os códigos IBGE do recorte após a agregação e gravamos **só o recorte** no Oracle.
 
-**Não há CSV em nenhuma etapa**: ingestão, tratamento, treino, índice e dashboard leem e gravam só no Oracle FIAP. Não há fluxo de amostra sintética. Microdados `.dbc`/`.dbf` vão para pasta temporária (`src/ingestao/disco.py` escolhe a unidade com mais espaço, nesta máquina `D:\ReabMapTemp`), são agregados e **apagados na hora** (cada `.dbf` descompactado pode passar de 1 GB — não use cache permanente em disco).
+**Não há CSV em nenhuma etapa**: ingestão, tratamento, treino, índice e a API leem e gravam só no Oracle FIAP. Não há fluxo de amostra sintética. Microdados `.dbc`/`.dbf` vão para pasta temporária (`src/ingestao/disco.py` escolhe a unidade com mais espaço, nesta máquina `D:\ReabMapTemp`), são agregados e **apagados na hora** (cada `.dbf` descompactado pode passar de 1 GB — não use cache permanente em disco).
 
 ### Ingestão noturna (Paraná, 12 meses)
 
@@ -89,7 +147,7 @@ Para cobrir o estado sem apagar o que já estava no Oracle:
 python -m src.ingestao.overnight
 ```
 
-O módulo força `RECORTE=regioes` em processo (mesmo se o `.env` estiver em `sudoeste`), usa `SIA_MESES=12` e **não** dá `DELETE` em `REABMAP_MUNICIPIO` nem em `REABMAP_SIA_MENSAL`: a gravação SIA é só por inserção. Competências ou linhas que já existem são preservadas. Ao terminar a ingestão, o overnight roda sozinho `limpar` → `treino` → `índice`.
+O módulo força `RECORTE=regioes` em processo e usa `SIA_MESES=12`. A persistência auditada valida o lote SIA inteiro antes de qualquer publicação, preserva linhas idênticas e bloqueia revisões não autorizadas, inclusive de metadados. Não exclui históricos ausentes na coleta. O overnight ainda encadeia `limpar` → `treino` → `índice`; não é um comando de auditoria e não foi executado na integração.
 
 Logs: [`logs/ingestao_parana_overnight.log`](logs/ingestao_parana_overnight.log) e `logs/overnight_stdout.log` (arquivos `*.log` ficam no `.gitignore`).
 
@@ -108,7 +166,7 @@ python -m src.modelo.treino
 python -m src.indice
 ```
 
-(`python -m src.pipeline` **sempre** chama `baixar.executar()` de novo; a gravação, porém, é só por inserção e não apaga competências já salvas.)
+(`python -m src.pipeline` chama `baixar.executar()` novamente; a seleção de competências, os limites de arquivos e a política de revisões devem ser definidos explicitamente. Reprocessamento não implica autorização para sobrescrever dados.)
 
 ## 3. Fontes oficiais (dados reais)
 
@@ -160,7 +218,7 @@ SELECT COUNT(DISTINCT ano_mes) FROM reabmap_sia_mensal;
 SELECT COUNT(*) FROM reabmap_sia_mensal;
 ```
 
-A ingestão SIA grava **competência a competência**, só por inserção: linhas já existentes são preservadas e as tabelas deixam de ficar vazias enquanto o FTP ainda baixa os meses seguintes. Não há `DELETE` em `REABMAP_MUNICIPIO` nem em `REABMAP_SIA_MENSAL` na ingestão noturna (nem no `baixar` retomável).
+A ingestão auditada valida todas as competências selecionadas e envia um lote único para persistência. Falhas tardias, sobreposições e revisões pendentes bloqueiam a publicação integral; registros ausentes não são inventados nem viram zero. Revisões exigem aprovação explícita e comparação com o plano preparado. Produção aprovada (`PA_QTDAPR`) e município de residência (`PA_MUNPCN`) não usam campos alternativos silenciosamente. Leituras da API não criam tabelas, adicionam colunas ou preenchem históricos. A mesorregião ausente no schema não dispara migração automática.
 
 ## 5. Pipeline
 
@@ -170,7 +228,7 @@ python -m src.pipeline
 
 Ordem em `src/pipeline.py`:
 
-1. **Ingestão** (`src.ingestao.baixar`) — IBGE + DATASUS SIA (`PAPR`) + CNES (`PFPR`) → `REABMAP_MUNICIPIO` / `REABMAP_SIA_MENSAL` (completa o que falta; não apaga competências já gravadas).
+1. **Ingestão** (`src.ingestao.baixar`) — IBGE + DATASUS SIA (`PAPR`) + CNES (`PFPR`) → `REABMAP_MUNICIPIO` / `REABMAP_SIA_MENSAL`, sob validação, controle de revisões e preservação dos históricos.
 2. **Tratamento** (`src.tratamento.limpar`) — `ler_painel` no Oracle; espera `n_municipios_esperado()` do `RECORTE` (37, 399 ou 5.571); **recusa** `simulado=true`.
 3. **Treino** (`src.modelo.treino`) — lê o painel **direto do Oracle** (`REABMAP_SIA_MENSAL` + `REABMAP_MUNICIPIO`, sem CSV); lookback 3 / horizonte 3; compara com média móvel; grava `REABMAP_PREDICAO` + `models/metricas.json`.
 4. **Índice** (`src.indice`) — grava `REABMAP_INDICE`.
@@ -199,24 +257,57 @@ A ingestão noturna (`python -m src.ingestao.overnight`) segue a mesma cadeia de
 
 Nesta carga estadual a LSTM **não venceu** a média móvel no MAE. Próximos passos: mais histórico, features de CNES e população, e normalização por habitante.
 
-Índice (0–100; prioridade baixa/média/alta), recalculado para os **399** municípios:
+### Índice de vazio (cálculo)
 
-`∝ demanda prevista / 10 mil hab. − fisios / 10 mil hab. + 0,5 × % idosos`
+Implementação: [`src/indice.py`](src/indice.py) (`python -m src.indice`). Saída em `REABMAP_INDICE` (um registro por município do recorte).
 
-## 7. Dashboard
+O índice é um **proxy relativo** (0–100), não meta clínica do SUS: compara municípios **entre si** na mesma rodada de cálculo. Valores altos indicam combinação de **demanda prevista alta por habitante**, **oferta CNES baixa por habitante** e **população envelhecida** (peso menor).
 
-```bash
-streamlit run src/dashboard/app.py
-```
+**Entradas por município**
 
-Responde na **porta 8501**. Lê **somente** o Oracle FIAP (mapa, ranking, série e previsão). Mostra os municípios do filtro ativo — hoje a série SIA cobre os **399** do Paraná. Não lê CSV local.
+| Campo | Origem |
+|--------|--------|
+| `demanda_3m` | Soma dos 3 meses **previstos** em `REABMAP_PREDICAO` |
+| `populacao`, `fisioterapeutas`, `fisios_por_10k`, `pct_idosos` | `REABMAP_MUNICIPIO` (IBGE + CNES na ingestão) |
+
+**Passos**
+
+1. `demanda_por_10k = (demanda_3m ÷ população) × 10.000` (população mínima 1 para evitar divisão por zero).
+2. Para todos os municípios da rodada, padronização **z-score** (média e desvio populacional, `ddof=0`):
+   - `bruto = z(demanda_por_10k) − z(fisios_por_10k) + 0,5 × z(pct_idosos)`
+   - Na prática: `fisios_por_10k` e `pct_idosos` ausentes entram como 0 antes do `z`.
+3. **Min–max** entre o menor e o maior `bruto` da rodada:
+   `indice_vazio = (bruto − min) ÷ (max − min) × 100`, arredondado em **1 casa**.
+   Se todos os `bruto` forem iguais, `indice_vazio = 50`.
+4. **Prioridade** (`pd.cut`): `baixa` &lt; 33, `media` 33–66, `alta` &gt; 66.
+
+Intuição em uma linha: **mais demanda prevista por 10 mil**, **menos fisios por 10 mil** e **mais idosos** → índice sobe após a normalização.
+
+**Painel FisioMAPA e API (`/api/board`):**
+
+| O quê | Origem no board |
+|--------|------------------|
+| `indice_vazio`, `prioridade`, `demanda_3m`, `demanda_por_10k` | `REABMAP_INDICE` (demanda = soma das 3 previsões **na época** de `src.indice`) |
+| Barras tracejadas e `predicoes[]` | `REABMAP_PREDICAO` (leitura direta, atual) |
+| `fisioterapeutas`, `populacao` | `REABMAP_MUNICIPIO` |
+| `fisios_por_10k` no JSON do board | **Recálculo na API** só para exibição: `fisioterapeutas ÷ população × 10.000` com o cadastro atual. **Não** vem de `REABMAP_PREDICAO`. |
+
+A parte de **demanda** do índice sempre nasce das previsões (tabela de predição), gravada no índice quando você roda `python -m src.indice`. Já a taxa de **oferta** (`fisios_por_10k`) no índice foi calculada com o CNES daquela rodada; o painel pode mostrar uma taxa CNES+IBGE mais nova sem mudar o `indice_vazio` até recalcular o índice.
+
+**Recálculo:** após novo treino ou mudança relevante em CNES/população, pipeline → `python -m src.indice` (também na ingestão noturna).
+
+## 7. Interface (FisioMAPA)
+
+Para subir localmente: [**Iniciar o painel FisioMAPA**](#iniciar-o-painel-fisiomapa) (seção 2).
+
+A API lê **somente** o Oracle FIAP (mapa, ranking, série e previsão). Mostra os municípios do filtro ativo — hoje a série SIA cobre os **399** do Paraná. Não lê CSV local. Detalhes do board: [`web/README.md`](web/README.md).
 
 O que o painel traz:
 
 - Filtros de **Região**, **Estado** e **Cidade** (a visualização e o mapa acompanham a seleção)
 - Competências com **nome do mês** (ex.: jan/2026), não só o código `YYYY-MM`
 - Mês com total abaixo de 30% da mediana marcado como **preliminar** (em 10/11/2026, **ago/2026**, por defasagem de publicação no DATASUS)
-- Demanda observada dos últimos 3 meses usa só as **3 últimas competências completas** (não mistura o mês preliminar)
+- A demanda observada usa as últimas competências numericamente validadas; volume baixo ou presença dos 399 municípios não comprovam completude oficial. A API publica diagnóstico separado e não classifica competências por uma heurística de volume.
 - **MAE** da LSTM como métrica principal (o MAPE aparece só como apoio, porque sobe em municípios pequenos)
 - Nota sobre **fisioterapeutas por 10 mil habitantes**: a [Portaria GM/MS 1.631/2015](https://bvsms.saude.gov.br/bvs/saudelegis/gm/2015/prt1631_01_10_2015.html) traz parâmetros indicativos do SUS, **sem** uma razão obrigatória de estoque; o [COFFITO (2015)](https://www.coffito.gov.br/nsite/?p=2602) citou a OMS com 1 fisioterapeuta para cada 1.000 habitantes (10 por 10 mil); a [Fisioterapia em Movimento (2022)](https://www.scielo.br/j/fm/a/nxfcXvVx4bHTsh8vkB3fJkB/?lang=pt) cita 1 para cada 1.500 habitantes (cerca de 6,7 por 10 mil); a OMS, em documento de 2018 sobre reabilitação, afirma que **não há um mínimo universalmente acordado**
 
@@ -233,8 +324,9 @@ flowchart LR
   M --> O
   O --> X[índice]
   X --> O
-  O --> D[dashboard Streamlit :8501]
-  D -.-> W[gs.gofisio.com.br]
+  O --> A2[src/api FastAPI :8000]
+  A2 --> W[web SPA :5173 / S3]
+  W -.-> G[gs.gofisio.com.br]
 ```
 
 A ingestão noturna (`src.ingestao.overnight`) entra no mesmo fluxo, em modo `regioes`, e dispara tratamento, treino e índice ao final.
@@ -256,8 +348,9 @@ GS-2026.2-ReabMap/
 ├── src/ingestao/         ← IBGE + DATASUS + CNES + recorte + overnight + disco
 ├── src/tratamento/
 ├── src/modelo/
-├── src/dashboard/app.py
+├── src/api/               ← FastAPI (board JSON)
 ├── src/indice.py
+├── web/                   ← Vite + React + Leaflet
 ├── src/pipeline.py
 ├── models/               ← metricas.json (+ joblib leve)
 ├── notebooks/
@@ -273,7 +366,9 @@ Não existem mais `data/raw` nem `data/processed`: a PoC não gera CSV. Microdad
 Publicação: [`AWS_COLOCAR.md`](AWS_COLOCAR.md). Banco da aplicação = Oracle FIAP (não RDS).
 
 ```bash
-python -m pytest -q
+python -m unittest discover -s tests -p 'test_painel*.py' -v
+python -m unittest discover -s tests -p 'test_sia*.py' -v
+python -m unittest discover -s tests -p 'test_cnes*.py' -v
 ```
 
 **Limitações honestas**
@@ -281,12 +376,12 @@ python -m pytest -q
 - FTP do DATASUS é lento; cada `PAPR*.dbc` estadual é grande e, descompactado, o `.dbf` pode estourar disco se alguém gravar cache permanente (o código oficial usa só temp e apaga).
 - `python -m src.pipeline` reinsere a ingestão, mas sem apagar o que já está no Oracle — após o banco preenchido, prefira limpar + treino + índice, ou o overnight quando for completar meses/regiões.
 - LSTM opcional (sem TensorFlow a baseline Ridge segue). Na carga estadual de 10/11/2026 a LSTM não superou a média móvel no MAE.
-- A competência mais recente pode chegar incompleta (ago/2026 marcado como preliminar no dashboard). Mais meses deixam a métrica mais estável, mas a série ainda é curta.
+- Competências recentes podem ser revisadas ou incompletas; essa condição exige evidência da fonte. O painel não a deduz apenas do volume. A capacidade local de 36 meses não comprova a disponibilidade de 36 meses oficiais.
 - Dupla de integrantes (regra GS pede 3–5 — confirmar com a tutoria).
 
 **LGPD:** sem nome, CPF, prontuário ou geolocalização de pessoa. Segredos só no `.env`.
 
-**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `RECORTE=parana` / `SIA_MESES=12` → `python -m src.pipeline` (ou `python -m src.ingestao.overnight` para o estado região a região, sem apagar o que já existe) → `streamlit run src/dashboard/app.py` (porta 8501).
+**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `cd web && npm install` → `RECORTE=parana` / `SIA_MESES=12` → `python -m src.pipeline` (ou `python -m src.ingestao.overnight` para o estado região a região, sem apagar o que já existe) → `python -m src.api.app` + `cd web && npm run dev` (API **8000**, SPA **5173**).
 
 | Versão | Data | Descrição |
 |---|---|---|

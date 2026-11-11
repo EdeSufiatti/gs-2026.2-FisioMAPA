@@ -1,5 +1,6 @@
 # Segredos e ambiente
 .env
+src/api/.env
 .venv/
 venv/
 __pycache__/
@@ -39,4 +40,4 @@ data/cache/**
 # Logs locais
 data/pipeline.log
 *.log
-
+/logs/

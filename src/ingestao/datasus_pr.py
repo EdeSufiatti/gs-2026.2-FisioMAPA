@@ -12,7 +12,9 @@ IMPORTANTE (disco):
 from __future__ import annotations
 
 import re
+import sys
 import tempfile
+import time
 import urllib.request
 from ftplib import FTP
 from pathlib import Path
@@ -83,16 +85,60 @@ def _meses_recentes(nomes: list[str], prefixo: str, n: int) -> list[str]:
     return escolhidos
 
 
+def _fmt_mb(n: int | float) -> str:
+    return f"{n / (1024 * 1024):.1f} MB"
+
+
+def _barra_progresso(recebido: int, total: int | None, nome: str, final: bool = False) -> None:
+    if total and total > 0:
+        pct = min(100.0, 100.0 * recebido / total)
+        msg = f"\rBaixando {nome}… {_fmt_mb(recebido)}/{_fmt_mb(total)} ({pct:5.1f}%)"
+    else:
+        msg = f"\rBaixando {nome}… {_fmt_mb(recebido)}"
+    if final:
+        sys.stdout.write(msg + "\n")
+    else:
+        sys.stdout.write(msg.ljust(72))
+    sys.stdout.flush()
+
+
+def _callback_progresso(arq, total: int | None, nome: str):
+    """Callback de escrita com progresso no terminal (FTP/HTTP)."""
+    estado = {"recebido": 0, "ultimo": 0.0, "ultimo_pct": -1}
+
+    def escrever(bloco: bytes) -> None:
+        arq.write(bloco)
+        estado["recebido"] += len(bloco)
+        agora = time.monotonic()
+        pct = int(100 * estado["recebido"] / total) if total and total > 0 else None
+        # Atualiza a cada ~0.4s ou a cada 1% (ou no fim implícito pelo caller).
+        if agora - estado["ultimo"] < 0.4 and pct is not None and pct == estado["ultimo_pct"]:
+            return
+        estado["ultimo"] = agora
+        if pct is not None:
+            estado["ultimo_pct"] = pct
+        _barra_progresso(estado["recebido"], total, nome)
+
+    return escrever, estado
+
+
 def _baixar_para(diretorio: str, nome: str, destino: Path) -> Path:
     """Baixa um .dbc oficial para `destino` (deve ser caminho temporário)."""
-    print(f"Baixando {nome} (temporário)…", flush=True)
     tmp = destino.with_suffix(destino.suffix + ".part")
     try:
         ftp = _ftp()
         try:
             ftp.cwd(diretorio)
+            total: int | None = None
+            try:
+                total = ftp.size(nome)
+            except Exception:
+                total = None
             with tmp.open("wb") as arq:
-                ftp.retrbinary(f"RETR {nome}", arq.write, blocksize=1024 * 512)
+                escrever, estado = _callback_progresso(arq, total, nome)
+                _barra_progresso(0, total, nome)
+                ftp.retrbinary(f"RETR {nome}", escrever, blocksize=1024 * 512)
+                _barra_progresso(estado["recebido"], total or estado["recebido"], nome, final=True)
         finally:
             try:
                 ftp.quit()
@@ -102,17 +148,22 @@ def _baixar_para(diretorio: str, nome: str, destino: Path) -> Path:
         print(f"OK {nome} ({destino.stat().st_size} bytes)", flush=True)
         return destino
     except Exception as ftp_exc:
-        print(f"FTP falhou ({ftp_exc}); tentando HTTP…", flush=True)
+        print(f"\nFTP falhou ({ftp_exc}); tentando HTTP…", flush=True)
         for base in (HTTP_BASE, "https://ftp.datasus.gov.br"):
             url = f"{base}{diretorio}/{nome}"
             req = urllib.request.Request(url, headers={"User-Agent": UA})
             try:
                 with urllib.request.urlopen(req, timeout=600) as resp, tmp.open("wb") as arq:
+                    hdr = resp.headers.get("Content-Length")
+                    total = int(hdr) if hdr and hdr.isdigit() else None
+                    escrever, estado = _callback_progresso(arq, total, nome)
+                    _barra_progresso(0, total, nome)
                     while True:
                         bloco = resp.read(1024 * 512)
                         if not bloco:
                             break
-                        arq.write(bloco)
+                        escrever(bloco)
+                    _barra_progresso(estado["recebido"], total or estado["recebido"], nome, final=True)
                 tmp.replace(destino)
                 print(f"OK HTTP {nome} ({destino.stat().st_size} bytes)", flush=True)
                 return destino
