@@ -14,13 +14,13 @@ from __future__ import annotations
 import re
 import tempfile
 import urllib.request
-from collections import defaultdict
 from ftplib import FTP
 from pathlib import Path
 
 import pandas as pd
 
 from src.ingestao.cnes_contagem import resumir_registros_cnes
+from src.ingestao.sia_qualidade import competencia_do_nome_sia, resumir_registros_sia
 
 FTP_HOST = "ftp.datasus.gov.br"
 HTTP_BASE = "http://ftp.datasus.gov.br"
@@ -36,11 +36,11 @@ UFS_SIGLA = [
 
 
 def ano_mes_do_sia(nome: str) -> str | None:
-    """Extrai AAAA-MM do nome PA{UF}{AA}{MM}[letra].dbc."""
-    m = re.search(r"PA[A-Z]{2}(\d{2})(\d{2})", nome, re.I)
-    if not m:
+    """Extrai AAAA-MM apenas de um nome SIA completo com mês válido."""
+    try:
+        return competencia_do_nome_sia(nome)
+    except ValueError:
         return None
-    return f"{2000 + int(m.group(1))}-{m.group(2)}"
 
 
 def _ftp() -> FTP:
@@ -139,50 +139,34 @@ def _dbc_para_dbf_temp(dbc: Path, pasta: Path) -> Path:
 
 
 def _agregar_sia_streaming(dbf: Path, nome: str, mapa: dict[str, int]) -> pd.DataFrame:
-    """Lê o DBF em streaming e agrega só SIGTAP 03.02 — não carrega o arquivo inteiro em RAM."""
+    """Valida e agrega produção aprovada por residência, sem imputar registros."""
+    competencia_arquivo = competencia_do_nome_sia(nome)
     from dbfread import DBF
 
     tabela = DBF(str(dbf), encoding="iso-8859-1", load=False)
     campos = {c.upper(): c for c in tabela.field_names}
     proc = campos.get("PA_PROC_ID")
-    qtd = campos.get("PA_QTDAPR") or campos.get("PA_QTDPRO")
-    mun = campos.get("PA_MUNPCN") or campos.get("PA_UFMUN")
+    # Produção realizada e município do estabelecimento não são substitutos
+    # automáticos de produção aprovada e município de residência.
+    qtd = campos.get("PA_QTDAPR")
+    mun = campos.get("PA_MUNPCN")
     cmp_col = campos.get("PA_CMP")
-    if not proc or not qtd or not mun:
-        raise RuntimeError(f"{nome} sem colunas SIA-PA: {tabela.field_names}")
-
-    ano_mes_arquivo = ano_mes_do_sia(nome)
-    somas: dict[tuple[int, str], float] = defaultdict(float)
-
-    for row in tabela:
-        codigo_proc = str(row.get(proc) or "")
-        if not codigo_proc.startswith(SIGTAP_FISIO):
-            continue
-        codigo = _ibge7(row.get(mun), mapa)
-        if codigo is None:
-            continue
-        if cmp_col and row.get(cmp_col) is not None:
-            cmp = re.sub(r"\D", "", str(row.get(cmp_col)))[:6]
-            if len(cmp) == 6:
-                ano_mes = f"{cmp[:4]}-{cmp[4:6]}"
-            else:
-                ano_mes = ano_mes_arquivo or "0000-00"
-        else:
-            ano_mes = ano_mes_arquivo or "0000-00"
-        try:
-            valor = float(row.get(qtd) or 0)
-        except (TypeError, ValueError):
-            valor = 0.0
-        if valor > 0:
-            somas[(int(codigo), ano_mes)] += valor
-
-    if not somas:
-        return pd.DataFrame(columns=["codigo_ibge", "ano_mes", "atendimentos"])
-    linhas = [
-        {"codigo_ibge": k[0], "ano_mes": k[1], "atendimentos": int(round(v))}
-        for k, v in somas.items()
-    ]
-    return pd.DataFrame(linhas)
+    if not proc or not qtd or not mun or not cmp_col:
+        raise RuntimeError(
+            f"{nome} exige PA_PROC_ID, PA_QTDAPR, PA_MUNPCN e PA_CMP: {tabela.field_names}"
+        )
+    resumo = resumir_registros_sia(
+        tabela, mapa, competencia_arquivo=competencia_arquivo, nome_arquivo=nome,
+        campo_procedimento=proc, campo_quantidade=qtd, campo_municipio=mun,
+        campo_competencia=cmp_col,
+    )
+    agreg = pd.DataFrame(resumo.linhas, columns=[
+        "codigo_ibge", "ano_mes", "atendimentos", "fonte", "qualidade", "registros_observados",
+    ])
+    agreg["simulado"] = False
+    agreg.attrs["arquivo"] = nome
+    agreg.attrs["auditoria_sia"] = dict(resumo.contadores)
+    return agreg
 
 
 def _temp_dir_ingestao() -> Path:
@@ -196,6 +180,7 @@ def _temp_dir_ingestao() -> Path:
 
 def processar_sia_arquivo(nome: str, mapa: dict[str, int]) -> pd.DataFrame:
     """Baixa 1 PAPR, agrega fisioterapia, apaga arquivos locais e devolve só o agregado."""
+    competencia_do_nome_sia(nome)  # Rejeitar nome/competência antes de qualquer I/O.
     try:
         from src.ingestao.disco import aguardar_espaco
 

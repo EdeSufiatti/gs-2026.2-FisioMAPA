@@ -7,6 +7,15 @@ import pandas as pd
 
 from src.db.conexao import conectar
 from src.db.criar_schema import garantir_schema
+from src.db.sia_revisao import (
+    ACOES_PENDENTES,
+    COLUNAS_PLANO,
+    COLUNAS_SIA,
+    RevisaoSIAPendenteError,
+    planejar_revisao_sia,
+    preparar_sia_competencia,
+)
+from src.ingestao.sia_qualidade import validar_competencia
 
 
 def _bool_int(valor) -> int:
@@ -92,51 +101,85 @@ def gravar_municipios(df: pd.DataFrame) -> int:
 
 
 def gravar_sia(df: pd.DataFrame) -> int:
-    """Insere competências SIA sem apagar o que já existe (encaminha para insert-only)."""
-    total = 0
-    if df is None or df.empty:
+    """Planeja todas as competências antes de inserir o lote em transação única.
+
+    Recebe o snapshot original, inclusive linhas de qualidade ``ausente``.
+    A origem e a classificação também são comparadas, sem alterar o histórico.
+    """
+    if df is None:
         return 0
-    for ano_mes in sorted(df["ano_mes"].astype(str).unique()):
-        total += gravar_sia_competencia(df, str(ano_mes))
-    return total
+    if not isinstance(df, pd.DataFrame):
+        raise ValueError("Dados SIA devem ser um DataFrame.")
+    if df.empty:
+        return 0
+    if "ano_mes" not in df.columns:
+        raise ValueError("Coluna SIA obrigatória ausente: ano_mes.")
+    competencias = sorted({validar_competencia(am) for am in df["ano_mes"]})
+    return _gravar_sia_lote(df, competencias)
 
 
 def gravar_sia_competencia(df: pd.DataFrame, ano_mes: str) -> int:
-    """Insere só pares (município, mês) que ainda não existem. Não apaga nem sobrescreve."""
-    garantir_schema()
+    """Delega uma competência ao mesmo planejamento atômico usado em ``gravar_sia``.
+
+    Ausências não são persistidas, mas participam da comparação com o histórico.
+    Não executa DDL, UPDATE, DELETE ou soma de pares duplicados.
+    """
+    validar_competencia(ano_mes)
+    return _gravar_sia_lote(df, [ano_mes])
+
+
+def _gravar_sia_lote(df: pd.DataFrame, competencias: list[str]) -> int:
+    # Valida todas as linhas antes de abrir uma conexão. Os snapshots originais
+    # continuam disponíveis para que ausência não desapareça do plano de revisão.
+    preparados = {am: preparar_sia_competencia(df, am) for am in competencias}
+    snapshots = {am: df.loc[df["ano_mes"] == am] for am in competencias if not df.empty}
+    if not any(not snapshot.empty for snapshot in snapshots.values()):
+        return 0
     agora = datetime.now()
-    fonte_padrao = "DATASUS SIA/SUS PA, SIGTAP 03.02"
-    subset = df[df["ano_mes"].astype(str) == str(ano_mes)].copy()
-    subset["codigo_ibge"] = subset["codigo_ibge"].astype(int)
-    subset = subset.groupby("codigo_ibge", as_index=False)["atendimentos"].sum()
-    candidatos = []
-    for rec in subset.to_dict("records"):
-        candidatos.append([
-            int(rec["codigo_ibge"]),
-            str(ano_mes),
-            int(rec["atendimentos"]),
-            fonte_padrao[:240],
-            0,
-            agora,
-        ])
     with conectar() as conn:
-        with conn.cursor() as cur:
-            cur.execute(
-                "SELECT codigo_ibge FROM reabmap_sia_mensal WHERE ano_mes = :1",
-                [str(ano_mes)],
-            )
-            existentes = {int(r[0]) for r in cur.fetchall()}
-            binds = [b for b in candidatos if b[0] not in existentes]
+        try:
+            conn.autocommit = False
+            with conn.cursor() as cur:
+                planos = []
+                for ano_mes, snapshot in snapshots.items():
+                    cur.execute(
+                        "SELECT codigo_ibge, ano_mes, atendimentos, fonte, simulado "
+                        "FROM reabmap_sia_mensal WHERE ano_mes = :1",
+                        [ano_mes],
+                    )
+                    existentes = pd.DataFrame(cur.fetchall(), columns=COLUNAS_SIA)
+                    planos.append(planejar_revisao_sia(snapshot, existentes, ano_mes))
+                plano = pd.concat(planos, ignore_index=True) if planos else pd.DataFrame(columns=COLUNAS_PLANO)
+                if plano["acao"].isin(ACOES_PENDENTES).any():
+                    raise RevisaoSIAPendenteError(plano)
+                novos = set(zip(
+                    plano.loc[plano["acao"] == "novo", "codigo_ibge"],
+                    plano.loc[plano["acao"] == "novo", "ano_mes"],
+                ))
+                binds = [
+                    [
+                        int(rec["codigo_ibge"]), ano_mes, int(rec["atendimentos"]),
+                        rec["fonte"], int(rec["simulado"]), agora,
+                    ]
+                    for ano_mes, subset in preparados.items()
+                    for rec in subset.to_dict("records")
+                    if (rec["codigo_ibge"], ano_mes) in novos
+                ]
+                # Só há escrita depois de todos os SELECTs e de todo o plano.
+                if binds:
+                    cur.executemany(
+                        """
+                        INSERT INTO reabmap_sia_mensal
+                        (codigo_ibge, ano_mes, atendimentos, fonte, simulado, atualizado_em)
+                        VALUES (:1, :2, :3, :4, :5, :6)
+                        """,
+                        binds,
+                    )
             if binds:
-                cur.executemany(
-                    """
-                    INSERT INTO reabmap_sia_mensal
-                    (codigo_ibge, ano_mes, atendimentos, fonte, simulado, atualizado_em)
-                    VALUES (:1, :2, :3, :4, :5, :6)
-                    """,
-                    binds,
-                )
-        conn.commit()
+                conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
     return len(binds)
 
 
