@@ -9,51 +9,55 @@ import folium
 import pandas as pd
 import plotly.graph_objects as go
 import streamlit as st
+from branca.element import MacroElement, Template
 from streamlit_folium import st_folium
 
 _RAIZ = Path(__file__).resolve().parents[2]
 if str(_RAIZ) not in sys.path:
     sys.path.insert(0, str(_RAIZ))
 
+from src.api.dados import enriquecer
 from src.caminhos import MODELS_DIR
-from src.ingestao.recorte import CODIGOS_SUDOESTE
+from src.ingestao.recorte import TOTAL_MUNICIPIOS_PR
 
-st.set_page_config(page_title="ReabMap", layout="wide")
+st.set_page_config(
+    page_title="FisioMAPA · Vazio de fisioterapia",
+    page_icon=":material/map:",
+    layout="wide",
+)
 
-UFS = {
-    11: ("RO", "Rondônia", "Norte"),
-    12: ("AC", "Acre", "Norte"),
-    13: ("AM", "Amazonas", "Norte"),
-    14: ("RR", "Roraima", "Norte"),
-    15: ("PA", "Pará", "Norte"),
-    16: ("AP", "Amapá", "Norte"),
-    17: ("TO", "Tocantins", "Norte"),
-    21: ("MA", "Maranhão", "Nordeste"),
-    22: ("PI", "Piauí", "Nordeste"),
-    23: ("CE", "Ceará", "Nordeste"),
-    24: ("RN", "Rio Grande do Norte", "Nordeste"),
-    25: ("PB", "Paraíba", "Nordeste"),
-    26: ("PE", "Pernambuco", "Nordeste"),
-    27: ("AL", "Alagoas", "Nordeste"),
-    28: ("SE", "Sergipe", "Nordeste"),
-    29: ("BA", "Bahia", "Nordeste"),
-    31: ("MG", "Minas Gerais", "Sudeste"),
-    32: ("ES", "Espírito Santo", "Sudeste"),
-    33: ("RJ", "Rio de Janeiro", "Sudeste"),
-    35: ("SP", "São Paulo", "Sudeste"),
-    41: ("PR", "Paraná", "Sul"),
-    42: ("SC", "Santa Catarina", "Sul"),
-    43: ("RS", "Rio Grande do Sul", "Sul"),
-    50: ("MS", "Mato Grosso do Sul", "Centro-Oeste"),
-    51: ("MT", "Mato Grosso", "Centro-Oeste"),
-    52: ("GO", "Goiás", "Centro-Oeste"),
-    53: ("DF", "Distrito Federal", "Centro-Oeste"),
-}
 MESES_PT = {
     1: "jan", 2: "fev", 3: "mar", 4: "abr", 5: "mai", 6: "jun",
     7: "jul", 8: "ago", 9: "set", 10: "out", 11: "nov", 12: "dez",
 }
-SUDOESTE = {int(c) for c in CODIGOS_SUDOESTE}
+META_PR = TOTAL_MUNICIPIOS_PR
+
+LEGENDA_MAPA = Template("""
+{% macro html(this, kwargs) %}
+<div style="
+  position: fixed; bottom: 28px; left: 28px; z-index: 9999;
+  background: rgba(255,255,255,0.94); padding: 10px 12px; border-radius: 6px;
+  border: 1px solid #c5d4cd; font-family: sans-serif; font-size: 12px;
+  color: #1c2b27; box-shadow: 0 1px 4px rgba(0,0,0,0.12); max-width: 230px;">
+  <div style="font-weight: 600; margin-bottom: 6px;">Índice de vazio (0–100)</div>
+  <div style="display:flex; align-items:center; gap:8px; margin:3px 0;">
+    <span style="width:12px;height:12px;border-radius:50%;background:#b42318;display:inline-block;"></span>
+    Alta (≥ 66) — maior pressão
+  </div>
+  <div style="display:flex; align-items:center; gap:8px; margin:3px 0;">
+    <span style="width:12px;height:12px;border-radius:50%;background:#b54708;display:inline-block;"></span>
+    Média (33–66)
+  </div>
+  <div style="display:flex; align-items:center; gap:8px; margin:3px 0;">
+    <span style="width:12px;height:12px;border-radius:50%;background:#1a5f4a;display:inline-block;"></span>
+    Baixa (&lt; 33)
+  </div>
+  <div style="margin-top:6px;color:#475467;line-height:1.35;">
+    Maior índice = maior vazio relativo de fisioterapia no recorte.
+  </div>
+</div>
+{% endmacro %}
+""")
 
 
 def rotulo_mes(ano_mes: str) -> str:
@@ -66,27 +70,32 @@ def rotulo_mes(ano_mes: str) -> str:
         return str(ano_mes)
 
 
-def geo_de_codigo(codigo) -> tuple[str, str, str, str]:
+def fmt_int(valor) -> str:
     try:
-        codigo_i = int(codigo)
-        uf_id = int(str(codigo_i)[:2])
+        return f"{int(round(float(valor))):,}".replace(",", ".")
     except (TypeError, ValueError):
-        return ("—", "—", "—", "—")
-    sigla, estado, regiao = UFS.get(uf_id, ("—", "—", "—"))
-    meso = "Sudoeste Paranaense" if codigo_i in SUDOESTE else "—"
-    return sigla, estado, regiao, meso
+        return "—"
 
 
-def enriquecer(df: pd.DataFrame) -> pd.DataFrame:
-    if df is None or df.empty or "codigo_ibge" not in df.columns:
-        return df
-    extra = df["codigo_ibge"].map(geo_de_codigo)
-    out = df.copy()
-    out["uf"] = extra.map(lambda x: x[0])
-    out["estado"] = extra.map(lambda x: x[1])
-    out["regiao"] = extra.map(lambda x: x[2])
-    out["mesorregiao"] = extra.map(lambda x: x[3])
-    return out
+def fmt_num(valor, casas: int = 1) -> str:
+    try:
+        return f"{float(valor):,.{casas}f}".replace(",", "X").replace(".", ",").replace("X", ".")
+    except (TypeError, ValueError):
+        return "—"
+
+
+def fmt_mae(valor) -> str:
+    try:
+        return f"{float(valor):.0f}"
+    except (TypeError, ValueError):
+        return "—"
+
+
+def fmt_mape(valor) -> str:
+    try:
+        return f"{float(valor):.1f}%"
+    except (TypeError, ValueError):
+        return "—"
 
 
 def competencias_status(painel: pd.DataFrame) -> tuple[list[str], set[str], list[str], pd.Series]:
@@ -101,6 +110,20 @@ def competencias_status(painel: pd.DataFrame) -> tuple[list[str], set[str], list
     return meses, preliminares, completas, totais
 
 
+def cor_prioridade(prioridade: str) -> str:
+    return {"alta": "#b42318", "media": "#b54708", "baixa": "#1a5f4a"}.get(str(prioridade), "#475467")
+
+
+def carregar_metricas() -> dict:
+    metricas_p = MODELS_DIR / "metricas.json"
+    if not metricas_p.exists():
+        return {}
+    try:
+        return json.loads(metricas_p.read_text(encoding="utf-8"))
+    except (OSError, json.JSONDecodeError):
+        return {}
+
+
 @st.cache_data(ttl=120, show_spinner="Lendo Oracle FIAP…")
 def _carregar():
     from src.db.persistencia import ler_indice, ler_painel, ler_predicoes
@@ -111,24 +134,53 @@ def _carregar():
     return indice, pred, painel
 
 
-st.title("ReabMap")
+# ── Cabeçalho ──────────────────────────────────────────────────────────────
+st.title("FisioMAPA")
 st.caption(
-    "Vazio de reabilitação no SUS — demanda de fisioterapia (SIA/SUS) e oferta (CNES), "
-    "com previsão LSTM dos próximos 3 meses. Origem: Oracle FIAP (IBGE + DATASUS)."
+    "Mapa do vazio de fisioterapia no SUS no Paraná — demanda (SIA/SUS) versus oferta (CNES), "
+    "com previsão dos próximos 3 meses. Dados agregados no Oracle FIAP."
 )
+st.info(
+    "Board principal (viewport único, responsivo): SPA em `web/` — "
+    "`python -m src.api.app` + `cd web && npm run dev` → http://localhost:5173. "
+    "Este Streamlit fica como exploração secundária."
+)
+
 
 try:
     indice, pred, painel = _carregar()
 except Exception as exc:
     st.error(f"Falha ao ler o Oracle FIAP: {exc}")
-    st.info("Configure o `.env` e rode a ingestão/treino.")
+    st.info("Configure o `.env` e rode a ingestão/treino. Nada é inventado no dashboard.")
     st.stop()
 
-if indice.empty or painel.empty:
-    st.warning("Oracle sem índice ou painel SIA ainda. A ingestão/treino precisa ter rodado.")
+if indice.empty and painel.empty:
+    st.warning(
+        "Oracle ainda sem índice e sem painel SIA. "
+        f"Meta do projeto: {META_PR} municípios do Paraná. Rode a ingestão e o pipeline."
+    )
     st.stop()
 
-meses, preliminares, completas, totais_mes = competencias_status(painel)
+n_mun_indice = int(indice["codigo_ibge"].nunique()) if not indice.empty else 0
+n_mun_sia = int(painel["codigo_ibge"].nunique()) if not painel.empty else 0
+cobertura = max(n_mun_indice, n_mun_sia)
+
+if cobertura < META_PR:
+    st.warning(
+        f"Cobertura parcial: **{cobertura}** de **{META_PR}** municípios do Paraná no Oracle. "
+        "A ingestão noturna pode ainda estar em andamento — KPIs e ranking refletem só o que já foi gravado."
+    )
+elif n_mun_indice < META_PR and not painel.empty:
+    st.info(
+        f"SIA com {n_mun_sia} municípios, mas o índice de vazio tem {n_mun_indice}. "
+        "Rode o treino/índice para atualizar o mapa de prioridade."
+    )
+
+if indice.empty:
+    st.warning("Sem `REABMAP_INDICE` ainda. O mapa de vazio e o ranking ficam indisponíveis.")
+    st.stop()
+
+meses, preliminares, completas, totais_mes = competencias_status(painel) if not painel.empty else ([], set(), [], pd.Series(dtype=float))
 meses_obs_3 = completas[-3:] if completas else meses[-3:]
 obs_3 = (
     painel[painel["ano_mes"].astype(str).isin(meses_obs_3)]
@@ -139,212 +191,414 @@ obs_3 = (
 )
 indice = indice.copy()
 indice["demanda_obs_3m"] = indice["codigo_ibge"].map(obs_3).fillna(0)
+if "fisioterapeutas" not in indice.columns:
+    indice["fisioterapeutas"] = pd.NA
+if "populacao" not in indice.columns:
+    indice["populacao"] = pd.NA
 
-metricas_p = MODELS_DIR / "metricas.json"
-metricas = json.loads(metricas_p.read_text(encoding="utf-8")) if metricas_p.exists() else {}
+metricas = carregar_metricas()
 modelo_raw = str(metricas.get("modelo_principal", "—"))
 if modelo_raw.strip().lower() == "lstm":
-    modelo_label = "LSTM"
+    modelo_label = "LSTM (TensorFlow)"
 elif "baseline" in modelo_raw.lower() or "ridge" in modelo_raw.lower():
     modelo_label = "Baseline Ridge"
 else:
-    modelo_label = modelo_raw
+    modelo_label = modelo_raw or "—"
 met_lstm = metricas.get("lstm_ou_equivalente") or {}
 met_mm = metricas.get("media_movel") or {}
+met_ridge = metricas.get("baseline_ridge") or {}
+lstm_vence = bool(metricas.get("lstm_vence_media_movel_mae", False))
 
-st.sidebar.header("Filtros")
-regioes = sorted(indice["regiao"].dropna().unique())
-regiao_sel = st.sidebar.selectbox("Região", ["Todas"] + regioes)
-base = indice if regiao_sel == "Todas" else indice[indice["regiao"] == regiao_sel]
-estados = sorted(base["estado"].dropna().unique())
-estado_sel = st.sidebar.selectbox("Estado", ["Todos"] + estados)
-base = base if estado_sel == "Todos" else base[base["estado"] == estado_sel]
-cidades = sorted(base["municipio"].dropna().unique())
-cidade_sel = st.sidebar.selectbox("Cidade", ["Todas"] + cidades)
-visivel = base if cidade_sel == "Todas" else base[base["municipio"] == cidade_sel]
+# ── Filtros ────────────────────────────────────────────────────────────────
+with st.sidebar:
+    st.header("Filtros")
+    st.caption("Recorte aplicado a KPIs, mapa, ranking e gráficos.")
+
+    mesos = sorted(m for m in indice["mesorregiao"].dropna().unique() if m and m != "—")
+    meso_sel = st.multiselect("Mesorregião", mesos, default=[], placeholder="Todas")
+    busca = st.text_input("Buscar município", placeholder="Ex.: Francisco Beltrão")
+    faixa = st.slider("Faixa do índice de vazio", 0.0, 100.0, (0.0, 100.0), 1.0)
+    prio_opcoes = ["alta", "media", "baixa"]
+    prio_sel = st.pills(
+        "Prioridade",
+        prio_opcoes,
+        selection_mode="multi",
+        default=prio_opcoes,
+    )
+    st.divider()
+    st.caption(f"Meta PR: {META_PR} municípios · Oracle agora: {cobertura}")
+
+base = indice.copy()
+if meso_sel:
+    base = base[base["mesorregiao"].isin(meso_sel)]
+if busca.strip():
+    q = busca.strip().casefold()
+    base = base[base["municipio"].astype(str).str.casefold().str.contains(q, na=False)]
+base = base[
+    (base["indice_vazio"] >= faixa[0]) & (base["indice_vazio"] <= faixa[1])
+]
+if prio_sel:
+    base = base[base["prioridade"].astype(str).isin(prio_sel)]
+else:
+    base = base.iloc[0:0]
+
+visivel = base.sort_values("indice_vazio", ascending=False)
 
 if visivel.empty:
-    st.warning("Nenhum município neste filtro.")
+    st.warning("Nenhum município neste filtro. Afrouxe mesorregião, busca, faixa ou prioridade.")
     st.stop()
+
+codigos_vis = set(visivel["codigo_ibge"].astype(int))
+painel_vis = painel[painel["codigo_ibge"].isin(codigos_vis)] if not painel.empty else painel
+pred_vis = pred[pred["codigo_ibge"].isin(codigos_vis)] if not pred.empty else pred
+
+if bool(indice.get("simulado", pd.Series([False])).all()) and len(indice):
+    st.error("Dados marcados como simulados — esta PoC exige ingestão oficial.")
 
 rotulos_comp = [rotulo_mes(m) + (" · preliminar" if m in preliminares else "") for m in meses]
 st.success(
     f"{visivel['codigo_ibge'].nunique()} municípios no filtro · "
-    f"{len(meses)} competências SIA: {', '.join(rotulos_comp)} · modelo {modelo_label}"
+    f"{len(meses)} competências SIA"
+    + (f": {', '.join(rotulos_comp)}" if meses else "")
+    + f" · modelo principal: {modelo_label}"
 )
 
 if preliminares:
     nomes_p = ", ".join(rotulo_mes(m) for m in sorted(preliminares))
     st.warning(
-        f"A competência {nomes_p} chegou com volume muito abaixo das demais "
-        f"(provável publicação incompleta no DATASUS). "
-        f"A demanda observada dos últimos 3 meses usa {', '.join(rotulo_mes(m) for m in meses_obs_3)}."
+        f"Competência(s) com volume muito abaixo da mediana ({nomes_p}) — "
+        "provável publicação incompleta no DATASUS. "
+        f"Demanda observada dos últimos 3 meses usa {', '.join(rotulo_mes(m) for m in meses_obs_3)}."
     )
 
-if bool(indice.get("simulado", pd.Series([False])).all()) and len(indice):
-    st.error("Dados marcados como simulados — esta PoC exige ingestão oficial.")
+# ── KPIs ────────────────────────────────────────────────────────────────────
+total_sia = float(painel_vis["atendimentos"].sum()) if not painel_vis.empty else 0.0
+total_fisios = float(pd.to_numeric(visivel["fisioterapeutas"], errors="coerce").fillna(0).sum())
+mediana_idx = float(visivel["indice_vazio"].median())
+media_idx = float(visivel["indice_vazio"].mean())
+n_alta = int((visivel["prioridade"].astype(str) == "alta").sum())
+top_gaps = visivel.head(3)["municipio"].tolist()
 
-mae = met_lstm.get("mae")
-mae_mm = met_mm.get("mae")
-c1, c2, c3, c4 = st.columns(4)
-c1.metric("Municípios", f"{visivel['codigo_ibge'].nunique()}")
-c2.metric("Prioridade alta", int((visivel["prioridade"] == "alta").sum()))
-c3.metric("MAE da LSTM", f"{mae:.0f}" if isinstance(mae, (int, float)) else "—")
-c4.metric("Modelo", modelo_label)
-if isinstance(mae, (int, float)) and isinstance(mae_mm, (int, float)):
+spark_sia = [int(totais_mes.get(m, 0)) for m in meses] if len(meses) else None
+
+with st.container(horizontal=True):
+    st.metric(
+        "Municípios no filtro",
+        f"{visivel['codigo_ibge'].nunique()}",
+        delta=f"{cobertura}/{META_PR} no Oracle",
+        border=True,
+    )
+    st.metric(
+        "Procedimentos SIA",
+        fmt_int(total_sia),
+        delta=f"{len(meses)} competências" if meses else None,
+        border=True,
+        chart_data=spark_sia,
+        chart_type="bar",
+    )
+    st.metric(
+        "Fisioterapeutas (CNES)",
+        fmt_int(total_fisios),
+        border=True,
+    )
+    st.metric(
+        "Índice (mediana / média)",
+        f"{fmt_num(mediana_idx)} / {fmt_num(media_idx)}",
+        delta=f"{n_alta} prioridade alta",
+        border=True,
+    )
+
+if top_gaps:
+    st.caption("Maiores vazios no filtro: " + " · ".join(top_gaps))
+
+# ── Abas principais ─────────────────────────────────────────────────────────
+tab_mapa, tab_ranking, tab_serie, tab_modelo, tab_metodo = st.tabs([
+    ":material/map: Mapa",
+    ":material/table: Ranking",
+    ":material/show_chart: Série temporal",
+    ":material/psychology: Modelo",
+    ":material/menu_book: Metodologia",
+])
+
+with tab_mapa:
+    st.subheader("Onde a fisioterapia deve faltar mais")
     st.caption(
-        f"MAE da média móvel: {mae_mm:.0f}. O MAPE ({met_lstm.get('mape', '—')}%) "
-        "fica alto em municípios pequenos; o MAE compara melhor os modelos."
+        "Círculos no OpenStreetMap. Cor = prioridade do índice de vazio; "
+        "tamanho cresce com o índice. Clique no ponto para detalhes."
     )
+    pontos = visivel.dropna(subset=["lat", "lon"])
+    if pontos.empty:
+        centro, zoom = [-24.7, -51.5], 6
+    elif meso_sel and len(meso_sel) == 1 and "Sudoeste" in meso_sel[0]:
+        centro, zoom = [-26.0, -53.1], 8
+    elif (
+        pontos["lat"].between(-27.2, -25.3).all()
+        and pontos["lon"].between(-54.2, -51.8).all()
+    ):
+        centro, zoom = [-26.0, -53.1], 8
+    elif pontos["uf"].nunique() == 1:
+        centro, zoom = [float(pontos["lat"].mean()), float(pontos["lon"].mean())], 7
+    else:
+        centro, zoom = [float(pontos["lat"].mean()), float(pontos["lon"].mean())], 5
 
-st.subheader("Produção SIA por competência")
-st.caption(
-    "Cada barra é um mês oficial do SIA/SUS (subgrupo SIGTAP 03.02). "
-    "A barra laranja está preliminar. A linha pontilhada é a previsão LSTM do recorte visível."
-)
-fig_comp = go.Figure()
-painel_vis = painel[painel["codigo_ibge"].isin(visivel["codigo_ibge"])]
-cores = ["#e67e22" if m in preliminares else "#1f6feb" for m in meses]
-fig_comp.add_trace(go.Bar(
-    x=[rotulo_mes(m) for m in meses],
-    y=[int(painel_vis[painel_vis["ano_mes"].astype(str) == m]["atendimentos"].sum()) for m in meses],
-    marker_color=cores,
-    name="Observado (SIA)",
-))
-if not pred.empty:
-    pred_vis = pred[pred["codigo_ibge"].isin(visivel["codigo_ibge"])]
-    if not pred_vis.empty:
-        fut = pred_vis.groupby("ano_mes")["previsto"].sum().sort_index()
-        fig_comp.add_trace(go.Scatter(
-            x=[rotulo_mes(m) for m in fut.index.astype(str)],
-            y=fut.values,
-            name="Previsto (LSTM, 3 meses)",
-            mode="lines+markers",
-            line=dict(dash="dash", color="#7d3c98"),
-        ))
-fig_comp.update_layout(
-    margin=dict(l=10, r=10, t=10, b=10), height=280,
-    legend=dict(orientation="h"), yaxis_title="Atendimentos",
-)
-st.plotly_chart(fig_comp, width="stretch")
-
-st.subheader("Onde a fisioterapia deve faltar mais")
-pontos = visivel.dropna(subset=["lat", "lon"])
-if pontos.empty:
-    centro, zoom = [-24.7, -51.5], 6
-elif (
-    pontos["lat"].between(-27.2, -25.3).all()
-    and pontos["lon"].between(-54.2, -51.8).all()
-):
-    centro, zoom = [-26.0, -53.1], 8
-elif pontos["uf"].nunique() == 1:
-    centro, zoom = [float(pontos["lat"].mean()), float(pontos["lon"].mean())], 7
-else:
-    centro, zoom = [float(pontos["lat"].mean()), float(pontos["lon"].mean())], 5
-
-mapa = folium.Map(location=centro, zoom_start=zoom, tiles="OpenStreetMap")
-cores_prio = {"alta": "#c0392b", "media": "#e67e22", "baixa": "#1e8449"}
-for _, row in pontos.iterrows():
-    folium.CircleMarker(
-        location=[float(row["lat"]), float(row["lon"])],
-        radius=4 + float(row["indice_vazio"]) / 25,
-        color=cores_prio.get(str(row["prioridade"]), "#555"),
-        fill=True,
-        fill_opacity=0.75,
-        popup=folium.Popup(
+    mapa = folium.Map(location=centro, zoom_start=zoom, tiles="OpenStreetMap")
+    for _, row in pontos.iterrows():
+        idx = float(row["indice_vazio"])
+        popup_html = (
             f"<b>{row['municipio']}</b> ({row.get('uf', '')})<br>"
-            f"Índice de vazio: {row['indice_vazio']}<br>"
-            f"Fisios/10 mil: {row.get('fisios_por_10k', '—')}<br>"
-            f"Demanda prevista (3m): {row['demanda_3m']:.0f}<br>"
-            f"Demanda observada ({', '.join(rotulo_mes(m) for m in meses_obs_3)}): "
-            f"{row['demanda_obs_3m']:.0f}",
-            max_width=320,
-        ),
-    ).add_to(mapa)
-if pontos.empty:
-    st.warning("Sem coordenadas (lat/lon) para plotar no mapa.")
-st_folium(mapa, width=None, height=480, key=f"mapa-{regiao_sel}-{estado_sel}-{cidade_sel}")
+            f"Mesorregião: {row.get('mesorregiao', '—')}<br>"
+            f"Índice de vazio: <b>{fmt_num(idx)}</b> ({row.get('prioridade', '—')})<br>"
+            f"Fisios/10 mil: {fmt_num(row.get('fisios_por_10k'), 2)} "
+            f"({fmt_int(row.get('fisioterapeutas'))} profissionais)<br>"
+            f"Demanda prevista (3m): {fmt_int(row.get('demanda_3m'))}<br>"
+            f"Demanda observada ({', '.join(rotulo_mes(m) for m in meses_obs_3) or '—'}): "
+            f"{fmt_int(row.get('demanda_obs_3m'))}<br>"
+            f"% idosos: {fmt_num(100 * float(row['pct_idosos']) if pd.notna(row.get('pct_idosos')) else None, 1)}%"
+        )
+        folium.CircleMarker(
+            location=[float(row["lat"]), float(row["lon"])],
+            radius=4 + idx / 20,
+            color=cor_prioridade(str(row.get("prioridade"))),
+            fill=True,
+            fill_opacity=0.78,
+            popup=folium.Popup(popup_html, max_width=340),
+            tooltip=f"{row['municipio']} · índice {fmt_num(idx)}",
+        ).add_to(mapa)
+    legenda = MacroElement()
+    legenda._template = LEGENDA_MAPA
+    mapa.get_root().add_child(legenda)
 
-esq, dir_ = st.columns((1, 1))
-with esq:
-    st.subheader("Ranking")
+    if pontos.empty:
+        st.warning("Sem coordenadas (lat/lon) para plotar no mapa neste filtro.")
+    mapa_key = (
+        f"mapa-{'-'.join(meso_sel) or 'todas'}-{busca}-{faixa[0]}-{faixa[1]}-"
+        f"{'-'.join(prio_sel or [])}"
+    )
+    st_folium(mapa, width=None, height=520, key=mapa_key)
+
+with tab_ranking:
+    st.subheader("Ranking de vazio (pior primeiro)")
     mostra = visivel[[
         "municipio", "uf", "mesorregiao", "indice_vazio", "prioridade",
-        "demanda_obs_3m", "demanda_3m", "fisios_por_10k", "pct_idosos",
-    ]].rename(columns={
+        "fisios_por_10k", "fisioterapeutas", "demanda_obs_3m", "demanda_3m",
+        "demanda_por_10k", "pct_idosos", "populacao",
+    ]].copy()
+    mostra["pct_idosos"] = pd.to_numeric(mostra["pct_idosos"], errors="coerce") * 100
+    mostra = mostra.rename(columns={
         "municipio": "Município",
         "uf": "UF",
         "mesorregiao": "Mesorregião",
-        "indice_vazio": "Índice de vazio",
+        "indice_vazio": "Índice",
         "prioridade": "Prioridade",
-        "demanda_obs_3m": "Demanda observada (3 meses completos)",
-        "demanda_3m": "Demanda prevista (3 meses)",
-        "fisios_por_10k": "Fisios / 10 mil hab.",
+        "fisios_por_10k": "Fisios / 10 mil",
+        "fisioterapeutas": "Fisios (CNES)",
+        "demanda_obs_3m": "Demanda obs. 3m",
+        "demanda_3m": "Demanda prev. 3m",
+        "demanda_por_10k": "Demanda prev. / 10 mil",
         "pct_idosos": "% idosos",
+        "populacao": "População",
     })
-    st.dataframe(mostra, hide_index=True, width="stretch")
-    st.caption(
-        "O índice combina demanda prevista por 10 mil hab., oferta de fisios por 10 mil hab. "
-        "e percentual de idosos (valores mais altos = maior prioridade relativa no recorte)."
+    st.dataframe(
+        mostra,
+        hide_index=True,
+        width="stretch",
+        column_config={
+            "Índice": st.column_config.ProgressColumn(
+                "Índice",
+                min_value=0,
+                max_value=100,
+                format="%.1f",
+            ),
+            "Fisios / 10 mil": st.column_config.NumberColumn(format="%.2f"),
+            "Fisios (CNES)": st.column_config.NumberColumn(format="%d"),
+            "Demanda obs. 3m": st.column_config.NumberColumn(format="%d"),
+            "Demanda prev. 3m": st.column_config.NumberColumn(format="%.0f"),
+            "Demanda prev. / 10 mil": st.column_config.NumberColumn(format="%.1f"),
+            "% idosos": st.column_config.NumberColumn(format="%.1f"),
+            "População": st.column_config.NumberColumn(format="%d"),
+        },
     )
-with dir_:
-    st.subheader("Série e previsão")
-    opcoes = sorted(visivel["municipio"].dropna().unique())
-    padrao = cidade_sel if cidade_sel in opcoes else opcoes[0]
-    municipio = st.selectbox("Município no gráfico", opcoes, index=opcoes.index(padrao))
-    hist = painel[painel["municipio"] == municipio].sort_values("ano_mes")
-    fut = pred[pred["municipio"] == municipio].sort_values("ano_mes") if not pred.empty else pred
-    fig = go.Figure()
-    fig.add_trace(go.Scatter(
-        x=[rotulo_mes(m) for m in hist["ano_mes"].astype(str)],
-        y=hist["atendimentos"],
-        name="Observado (SIA)",
-        mode="lines+markers",
-    ))
-    if not fut.empty:
-        fig.add_trace(go.Scatter(
-            x=[rotulo_mes(m) for m in fut["ano_mes"].astype(str)],
-            y=fut["previsto"],
-            name="Previsto LSTM (próximos 3 meses)",
-            mode="lines+markers",
-            line=dict(dash="dash"),
+    st.caption(
+        "Índice 0–100 = maior vazio relativo no recorte (demanda prevista/10 mil ↑, "
+        "oferta de fisios/10 mil ↓, peso de idosos). Ordenado do pior para o melhor."
+    )
+
+with tab_serie:
+    st.subheader("Produção SIA por competência")
+    if painel_vis.empty or not meses:
+        st.info("Sem série mensal em `REABMAP_SIA_MENSAL` para este filtro.")
+    else:
+        st.caption(
+            "Barras = produção oficial SIA/SUS (SIGTAP 03.02) no filtro. "
+            "Laranja = competência preliminar. Linha tracejada = previsão do modelo principal."
+        )
+        fig_comp = go.Figure()
+        y_obs = [
+            int(painel_vis[painel_vis["ano_mes"].astype(str) == m]["atendimentos"].sum())
+            for m in meses
+        ]
+        cores = ["#b54708" if m in preliminares else "#175cd3" for m in meses]
+        fig_comp.add_trace(go.Bar(
+            x=[rotulo_mes(m) for m in meses],
+            y=y_obs,
+            marker_color=cores,
+            name="Observado (SIA)",
         ))
-        if "previsto_baseline" in fut.columns:
+        if not pred_vis.empty:
+            fut = pred_vis.groupby("ano_mes")["previsto"].sum().sort_index()
+            fig_comp.add_trace(go.Scatter(
+                x=[rotulo_mes(m) for m in fut.index.astype(str)],
+                y=fut.values,
+                name=f"Previsto ({modelo_label})",
+                mode="lines+markers",
+                line=dict(dash="dash", color="#1a5f4a"),
+            ))
+        fig_comp.update_layout(
+            margin=dict(l=10, r=10, t=10, b=10),
+            height=320,
+            legend=dict(orientation="h"),
+            yaxis_title="Atendimentos",
+            plot_bgcolor="#f5f7f6",
+            paper_bgcolor="#f5f7f6",
+        )
+        st.plotly_chart(fig_comp, width="stretch")
+
+    st.subheader("Série de um município")
+    opcoes = sorted(visivel["municipio"].dropna().unique())
+    municipio = st.selectbox("Município", opcoes, index=0)
+    hist = (
+        painel[painel["municipio"] == municipio].sort_values("ano_mes")
+        if not painel.empty else pd.DataFrame()
+    )
+    fut = (
+        pred[pred["municipio"] == municipio].sort_values("ano_mes")
+        if not pred.empty else pd.DataFrame()
+    )
+    if hist.empty and fut.empty:
+        st.info("Sem série para este município.")
+    else:
+        fig = go.Figure()
+        if not hist.empty:
+            fig.add_trace(go.Scatter(
+                x=[rotulo_mes(m) for m in hist["ano_mes"].astype(str)],
+                y=hist["atendimentos"],
+                name="Observado (SIA)",
+                mode="lines+markers",
+                line=dict(color="#175cd3"),
+            ))
+        if not fut.empty:
             fig.add_trace(go.Scatter(
                 x=[rotulo_mes(m) for m in fut["ano_mes"].astype(str)],
-                y=fut["previsto_baseline"],
-                name="Baseline (Ridge)",
-                mode="lines",
-                line=dict(dash="dot"),
+                y=fut["previsto"],
+                name=f"Previsto ({modelo_label})",
+                mode="lines+markers",
+                line=dict(dash="dash", color="#1a5f4a"),
             ))
-    fig.update_layout(
-        margin=dict(l=10, r=10, t=10, b=10), height=360,
-        legend=dict(orientation="h"), yaxis_title="Atendimentos",
-    )
-    st.plotly_chart(fig, width="stretch")
+            if "previsto_baseline" in fut.columns:
+                fig.add_trace(go.Scatter(
+                    x=[rotulo_mes(m) for m in fut["ano_mes"].astype(str)],
+                    y=fut["previsto_baseline"],
+                    name="Baseline Ridge",
+                    mode="lines",
+                    line=dict(dash="dot", color="#475467"),
+                ))
+        fig.update_layout(
+            margin=dict(l=10, r=10, t=10, b=10),
+            height=360,
+            legend=dict(orientation="h"),
+            yaxis_title="Atendimentos",
+            plot_bgcolor="#f5f7f6",
+            paper_bgcolor="#f5f7f6",
+        )
+        st.plotly_chart(fig, width="stretch")
+        st.caption(
+            f"Competências observadas: {', '.join(rotulo_mes(m) for m in meses) or '—'}. "
+            "A previsão começa após o último mês com dado SIA."
+        )
+
+with tab_modelo:
+    st.subheader("Comparação honesta dos modelos")
     st.caption(
-        f"Competências observadas: {', '.join(rotulo_mes(m) for m in meses)}. "
-        "A previsão começa após o último mês com dado SIA."
+        "Métricas em holdout municipal (`models/metricas.json`). "
+        "O modelo principal alimenta o índice, mas MAE menor vence na comparação."
     )
+    c1, c2, c3 = st.columns(3, border=True)
+    with c1:
+        st.markdown("**LSTM (TensorFlow)**")
+        st.metric("MAE", fmt_mae(met_lstm.get("mae")))
+        st.metric("MAPE", fmt_mape(met_lstm.get("mape")))
+        if modelo_raw.strip().lower() == "lstm":
+            st.badge("Modelo principal", icon=":material/star:", color="green")
+    with c2:
+        st.markdown("**Média móvel**")
+        st.metric("MAE", fmt_mae(met_mm.get("mae")))
+        st.metric("MAPE", fmt_mape(met_mm.get("mape")))
+        if lstm_vence:
+            st.badge("LSTM melhor em MAE", icon=":material/check:", color="green")
+        else:
+            st.badge("Melhor MAE neste run", icon=":material/trending_down:", color="orange")
+    with c3:
+        st.markdown("**Baseline Ridge**")
+        st.metric("MAE", fmt_mae(met_ridge.get("mae")))
+        st.metric("MAPE", fmt_mape(met_ridge.get("mape")))
 
-with st.expander("Como ler fisios por 10 mil habitantes e o índice"):
+    if met_lstm or met_mm or met_ridge:
+        if not lstm_vence and modelo_raw.strip().lower() == "lstm":
+            st.warning(
+                "Neste treino a **média móvel tem MAE menor** que a LSTM "
+                f"({fmt_mae(met_mm.get('mae'))} vs {fmt_mae(met_lstm.get('mae'))}). "
+                "A LSTM permanece como modelo principal do pipeline (flag "
+                "`lstm_vence_media_movel_mae=false`), mas o dashboard não esconde isso."
+            )
+        elif lstm_vence:
+            st.success("Neste treino a LSTM venceu a média móvel em MAE.")
+        st.caption(
+            f"Municípios no teste: {metricas.get('n_municipios_teste', '—')} · "
+            f"lookback {metricas.get('lookback', '—')} · horizonte {metricas.get('horizonte', '—')}. "
+            "MAPE infla em municípios pequenos; use MAE para comparar."
+        )
+    else:
+        st.info("Arquivo `models/metricas.json` ausente — rode o treino para ver MAE/MAPE.")
+
+    if pred.empty:
+        st.warning("Sem linhas em `REABMAP_PREDICAO`. O mapa de demanda prevista fica limitado.")
+
+with tab_metodo:
     st.markdown(
-        """
-Não existe um parâmetro único e obrigatório do Ministério da Saúde para fisioterapeutas
-por 10 mil habitantes. A [Portaria GM/MS 1.631/2015](https://bvsms.saude.gov.br/bvs/saudelegis/gm/2015/prt1631_01_10_2015.html)
-traz critérios indicativos de programação do SUS, sem essa razão de estoque.
+        f"""
+**Pergunta.** Em quais municípios do Paraná a demanda por fisioterapia no SUS deve
+pressionar mais a oferta nos próximos 3 meses?
 
-Referências usadas no Brasil:
-- O [COFFITO (2015)](https://www.coffito.gov.br/nsite/?p=2602) citou a OMS com **1 fisioterapeuta para cada 1.000 habitantes** (10 por 10 mil).
-- Estudos como o da [Fisioterapia em Movimento (2022)](https://www.scielo.br/j/fm/a/nxfcXvVx4bHTsh8vkB3fJkB/?lang=pt) citam **1 para cada 1.500 habitantes** (cerca de 6,7 por 10 mil).
-- A OMS, em documento de 2018 sobre reabilitação, afirma que **não há um mínimo universalmente acordado**.
+**Índice de vazio (0–100).** Combina, no recorte atual: demanda prevista por 10 mil hab.,
+oferta de fisioterapeutas por 10 mil hab. e percentual de idosos. Valor mais alto =
+maior vazio relativo de atendimento.
 
-O número do painel vem do CNES (CBO 2236) dividido pela população IBGE, vezes 10 mil.
+**Fontes (só agregados públicos)**
+- **DATASUS SIA/SUS** — produção ambulatorial aprovada, subgrupo SIGTAP 03.02 (fisioterapia)
+- **CNES** — estoque de profissionais CBO família 2236 (sem identificação)
+- **IBGE** — população, envelhecimento, coordenadas e mesorregiões
+
+**Persistência.** Oracle FIAP (`REABMAP_*`). Sem microdado de paciente. Meta: **{META_PR}**
+municípios (UF 41). Cobertura atual no Oracle: **{cobertura}**.
+
+**Leitura de fisios/10 mil.** Não há parâmetro único obrigatório do MS. Referências
+citadas no Brasil: COFFITO/OMS (~10/10 mil) e literatura (~6,7/10 mil). O painel mostra
+o estoque CNES dividido pela população IBGE.
 """
     )
+    with st.expander("Referências normativas e de literatura"):
+        st.markdown(
+            """
+- [Portaria GM/MS 1.631/2015](https://bvsms.saude.gov.br/bvs/saudelegis/gm/2015/prt1631_01_10_2015.html) —
+  critérios indicativos de programação do SUS (sem razão única de estoque de fisios).
+- [COFFITO (2015)](https://www.coffito.gov.br/nsite/?p=2602) — menção à OMS de 1 fisio / 1.000 hab.
+- [Fisioterapia em Movimento (2022)](https://www.scielo.br/j/fm/a/nxfcXvVx4bHTsh8vkB3fJkB/?lang=pt) —
+  cerca de 1 / 1.500 hab.
+"""
+        )
 
-st.markdown(
-    "Fontes: **IBGE**, **DATASUS SIA/SUS** e **CNES**. "
-    "Persistência: **Oracle FIAP**. Sem microdado de paciente. "
-    "ODS 3 (meta 3.8) e ODS 10 · FIAP GS 2026.2 · domínio GoFisio."
+st.divider()
+st.caption(
+    "Fontes: IBGE · DATASUS SIA/SUS · CNES · Oracle FIAP · ODS 3 (meta 3.8) e ODS 10 · "
+    "FIAP GS 2026.2 · domínio GoFisio · ReabMap PR"
 )

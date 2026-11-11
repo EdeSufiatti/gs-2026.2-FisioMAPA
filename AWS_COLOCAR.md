@@ -37,9 +37,9 @@ O treino **não** fica em endpoint. Rode `python -m src.modelo.treino` na sua m�
 
 Dois caminhos, do mais barato ao mais fiel:
 
-**A. Estático (recomendado na entrega):** deixe o Streamlit gerar as figuras na máquina, exporte um `index.html` simples (ou publique prints + um HTML do mapa Folium) no bucket `…-site`. Crie um certificado **ACM** em `us-east-1` para `gs.gofisio.com.br`, um **CloudFront** com o bucket de origem e um CNAME no DNS do domínio apontando para o CloudFront. ACM e o tráfego de demo cabem no Free Tier.
+**A. Estático (recomendado na entrega):** build do SPA em `web/` (`npm run build`) + `python scripts/export_snapshot.py` (grava `web/public/data/snapshot.json`). Publique o conteúdo de `web/dist` no bucket `…-site`. Sem servidor Python na AWS. Crie certificado **ACM** em `us-east-1` para `gs.gofisio.com.br`, **CloudFront** na origem do bucket e CNAME no DNS. ACM e o tráfego de demo cabem no Free Tier.
 
-**B. App ao vivo:** um `t3.micro` (Free Tier) com o Streamlit, **desligado depois da gravação do vídeo**. Não deixe ligado até 19/11.
+**B. App ao vivo (demo local/Oracle):** API `python -m src.api.app` + `cd web && npm run dev` (ou um `t3.micro` Free Tier com a API, **desligado depois do vídeo**). Streamlit na 8501 é só fallback. Não deixe instância ligada até 19/11.
 
 
 ## 5.1. Publicar usando o Oracle FIAP

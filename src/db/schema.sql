@@ -23,6 +23,7 @@ CREATE TABLE reabmap_municipio (
     pct_idosos       NUMBER(8,6),
     fisioterapeutas  NUMBER(8),
     fisios_por_10k   NUMBER(10,2),
+    mesorregiao      VARCHAR2(80),
     fonte            VARCHAR2(240),
     simulado         NUMBER(1)      DEFAULT 0 NOT NULL,
     atualizado_em    DATE           DEFAULT SYSDATE
@@ -32,6 +33,7 @@ COMMENT ON TABLE reabmap_municipio IS 'Cadastro dos 399 municípios do Paraná. 
 COMMENT ON COLUMN reabmap_municipio.codigo_ibge IS 'Código IBGE de 7 dígitos do município.';
 COMMENT ON COLUMN reabmap_municipio.pct_idosos IS 'Proporção de residentes com 60 anos ou mais (Censo 2022, tabela 9514).';
 COMMENT ON COLUMN reabmap_municipio.fisioterapeutas IS 'Contagem de profissionais da família CBO 2236 no município. Sem identificação.';
+COMMENT ON COLUMN reabmap_municipio.mesorregiao IS 'Nome da mesorregião IBGE. Rótulo territorial por codigo_ibge; os indicadores do board não são calculados aqui.';
 COMMENT ON COLUMN reabmap_municipio.simulado IS '0 = dado oficial; 1 = amostra ilustrativa.';
 
 -- Produção ambulatorial de fisioterapia (SIA/SUS, subgrupo SIGTAP 03.02)

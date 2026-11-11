@@ -15,6 +15,68 @@ def _bool_int(valor) -> int:
     return 1 if bool(valor) else 0
 
 
+_MESO_OK = False
+
+
+def _meso_semente(codigo: int, informado=None) -> str | None:
+    """Rótulo só para gravar a coluna. O board não consulta este mapa."""
+    if informado is not None and not (isinstance(informado, float) and pd.isna(informado)):
+        texto = str(informado).strip()
+        if texto and texto.lower() not in {"none", "nan", "—"}:
+            return texto[:80]
+    from src.ingestao.mesorregioes_pr_map import MESORREGIAO_POR_CODIGO
+
+    nome = MESORREGIAO_POR_CODIGO.get(int(codigo))
+    return None if not nome else str(nome)[:80]
+
+
+def garantir_mesorregiao() -> int:
+    """ADD MESORREGIAO se faltar e preenche só onde está NULL. Sem DELETE."""
+    global _MESO_OK
+    if _MESO_OK:
+        return 0
+    with conectar() as conn:
+        with conn.cursor() as cur:
+            cur.execute(
+                """
+                SELECT COUNT(*) FROM user_tab_columns
+                WHERE table_name = 'REABMAP_MUNICIPIO'
+                  AND column_name = 'MESORREGIAO'
+                """
+            )
+            if int(cur.fetchone()[0]) == 0:
+                cur.execute("ALTER TABLE reabmap_municipio ADD (mesorregiao VARCHAR2(80))")
+                cur.execute(
+                    "COMMENT ON COLUMN reabmap_municipio.mesorregiao IS "
+                    "'Nome da mesorregião IBGE. Rótulo por codigo_ibge; indicadores ficam nas demais colunas.'"
+                )
+            cur.execute(
+                """
+                SELECT codigo_ibge FROM reabmap_municipio
+                WHERE mesorregiao IS NULL
+                  AND codigo_ibge BETWEEN 4100000 AND 4199999
+                """
+            )
+            nulos = {int(r[0]) for r in cur.fetchall()}
+            binds = []
+            for codigo in sorted(nulos):
+                nome = _meso_semente(codigo)
+                if nome:
+                    binds.append([nome, codigo])
+            if binds:
+                cur.executemany(
+                    """
+                    UPDATE reabmap_municipio
+                    SET mesorregiao = :1
+                    WHERE codigo_ibge = :2 AND mesorregiao IS NULL
+                    """,
+                    binds,
+                )
+        conn.commit()
+    _MESO_OK = True
+    return len(binds)
+
+
 def _ler_sql(sql: str, cols: list[str]) -> pd.DataFrame:
     with conectar() as conn:
         with conn.cursor() as cur:
@@ -43,8 +105,13 @@ def registrar_log(etapa: str, status: str, n_linhas: int | None = None, observac
 
 
 def gravar_municipios(df: pd.DataFrame) -> int:
-    """Upsert do cadastro municipal sem apagar SIA/previsão/índice."""
+    """Upsert do cadastro municipal sem apagar SIA/previsão/índice.
+
+    MESORREGIAO só entra se a coluna ainda estiver vazia (NVL). Não sobrescreve
+    rótulo já gravado e não apaga outras linhas.
+    """
     garantir_schema()
+    garantir_mesorregiao()
     agora = datetime.now()
     sql = """
         MERGE INTO reabmap_municipio t
@@ -58,21 +125,23 @@ def gravar_municipios(df: pd.DataFrame) -> int:
             pct_idosos = :pct_idosos,
             fisioterapeutas = :fisioterapeutas,
             fisios_por_10k = :fisios_por_10k,
+            mesorregiao = NVL(t.mesorregiao, :mesorregiao),
             fonte = :fonte,
             simulado = :simulado,
             atualizado_em = :atualizado_em
         WHEN NOT MATCHED THEN INSERT (
             codigo_ibge, municipio, lat, lon, populacao, pct_idosos,
-            fisioterapeutas, fisios_por_10k, fonte, simulado, atualizado_em
+            fisioterapeutas, fisios_por_10k, mesorregiao, fonte, simulado, atualizado_em
         ) VALUES (
             :codigo_ibge, :municipio, :lat, :lon, :populacao, :pct_idosos,
-            :fisioterapeutas, :fisios_por_10k, :fonte, :simulado, :atualizado_em
+            :fisioterapeutas, :fisios_por_10k, :mesorregiao, :fonte, :simulado, :atualizado_em
         )
     """
     binds = []
     for rec in df.to_dict("records"):
+        codigo = int(rec["codigo_ibge"])
         binds.append({
-            "codigo_ibge": int(rec["codigo_ibge"]),
+            "codigo_ibge": codigo,
             "municipio": str(rec["municipio"])[:80],
             "lat": None if pd.isna(rec.get("lat")) else float(rec["lat"]),
             "lon": None if pd.isna(rec.get("lon")) else float(rec["lon"]),
@@ -80,6 +149,7 @@ def gravar_municipios(df: pd.DataFrame) -> int:
             "pct_idosos": None if pd.isna(rec.get("pct_idosos")) else float(rec["pct_idosos"]),
             "fisioterapeutas": 0 if pd.isna(rec.get("fisioterapeutas")) else int(rec["fisioterapeutas"]),
             "fisios_por_10k": None if pd.isna(rec.get("fisios_por_10k")) else float(rec["fisios_por_10k"]),
+            "mesorregiao": _meso_semente(codigo, rec.get("mesorregiao")),
             "fonte": str(rec.get("fonte") or "")[:240],
             "simulado": _bool_int(rec.get("simulado", False)),
             "atualizado_em": agora,
@@ -141,16 +211,17 @@ def gravar_sia_competencia(df: pd.DataFrame, ano_mes: str) -> int:
 
 
 def ler_municipios() -> pd.DataFrame:
+    garantir_mesorregiao()
     return _ler_sql(
         """
         SELECT codigo_ibge, municipio, lat, lon, populacao, pct_idosos,
-               fisioterapeutas, fisios_por_10k, fonte, simulado
+               fisioterapeutas, fisios_por_10k, mesorregiao, fonte, simulado
         FROM reabmap_municipio
         ORDER BY municipio
         """,
         [
             "codigo_ibge", "municipio", "lat", "lon", "populacao", "pct_idosos",
-            "fisioterapeutas", "fisios_por_10k", "fonte", "simulado",
+            "fisioterapeutas", "fisios_por_10k", "mesorregiao", "fonte", "simulado",
         ],
     )
 
@@ -167,11 +238,12 @@ def ler_sia() -> pd.DataFrame:
 
 
 def ler_painel() -> pd.DataFrame:
+    garantir_mesorregiao()
     return _ler_sql(
         """
         SELECT s.codigo_ibge, m.municipio, s.ano_mes, s.atendimentos,
                m.lat, m.lon, m.populacao, m.pct_idosos, m.fisioterapeutas,
-               m.fisios_por_10k, s.simulado
+               m.fisios_por_10k, m.mesorregiao, s.simulado
         FROM reabmap_sia_mensal s
         JOIN reabmap_municipio m ON m.codigo_ibge = s.codigo_ibge
         ORDER BY s.codigo_ibge, s.ano_mes
@@ -179,7 +251,7 @@ def ler_painel() -> pd.DataFrame:
         [
             "codigo_ibge", "municipio", "ano_mes", "atendimentos",
             "lat", "lon", "populacao", "pct_idosos", "fisioterapeutas",
-            "fisios_por_10k", "simulado",
+            "fisios_por_10k", "mesorregiao", "simulado",
         ],
     )
 
@@ -210,11 +282,12 @@ def ler_predicoes() -> pd.DataFrame:
 
 
 def ler_indice() -> pd.DataFrame:
+    garantir_mesorregiao()
     return _ler_sql(
         """
         SELECT i.codigo_ibge, i.municipio, i.demanda_3m, i.demanda_por_10k,
                i.fisios_por_10k, i.pct_idosos, i.indice_vazio, i.prioridade, i.simulado,
-               m.lat, m.lon
+               m.lat, m.lon, m.populacao, m.fisioterapeutas, m.mesorregiao
         FROM reabmap_indice i
         LEFT JOIN reabmap_municipio m ON m.codigo_ibge = i.codigo_ibge
         ORDER BY i.indice_vazio DESC
@@ -222,7 +295,7 @@ def ler_indice() -> pd.DataFrame:
         [
             "codigo_ibge", "municipio", "demanda_3m", "demanda_por_10k",
             "fisios_por_10k", "pct_idosos", "indice_vazio", "prioridade", "simulado",
-            "lat", "lon",
+            "lat", "lon", "populacao", "fisioterapeutas", "mesorregiao",
         ],
     )
 

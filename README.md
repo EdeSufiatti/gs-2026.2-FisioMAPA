@@ -43,6 +43,8 @@ A fisioterapia no SUS não está igualmente disponível no território. Municíp
 
 Meta da entrega: **399 municípios (UF 41)**. A PoC validou primeiro o **Sudoeste Paranaense (37 municípios, mesorregião IBGE 4107)** e a ingestão noturna de 10/11/2026 já cobriu o estado inteiro, com **12 competências** (setembro de 2025 a agosto de 2026).
 
+> **Sudoeste ≠ Sudeste; 37 ≠ 42.** O dashboard usa **mesorregião IBGE**: Sudoeste Paranaense = **37** mun. (código 4107); Sudeste Paranaense = **21** mun. (4109). O número **42** refere-se à **AMSOP** (associação de municípios), definição distinta — não é o recorte do FisioMAPA.
+
 Não é prontuário. Não usa dado de paciente. Só **agregados municipais públicos**.
 
 ## 2. Como rodar
@@ -57,10 +59,17 @@ copy .env.example .env
 python -m src.db.conexao
 python -m src.db.criar_schema
 python -m src.pipeline
+# Board principal (viewport único): API + SPA
+python -m src.api.app
+# em outro terminal:
+cd web && npm install && npm run dev
+# → http://localhost:5173  (API em :8000)
+
+# Fallback de exploração
 streamlit run src/dashboard/app.py
 ```
 
-O dashboard Streamlit responde na **porta 8501** (padrão).
+O **board principal** é o SPA em [`web/`](web/README.md) (Vite + React + Leaflet, porta **5173**, API FastAPI em **8000**). O Streamlit na porta **8501** permanece como exploração secundária.
 
 Variáveis principais no `.env` (o arquivo `.env` **não** entra no Git):
 

@@ -1,0 +1,28 @@
+import type { BoardPayload } from './types'
+
+async function parseJson(res: Response): Promise<BoardPayload> {
+  const ctype = await res.text()
+  const trimmed = ctype.trimStart()
+  if (trimmed.startsWith('<')) {
+    throw new Error('API devolveu HTML em vez de JSON — suba a API na porta 8000')
+  }
+  try {
+    return JSON.parse(ctype) as BoardPayload
+  } catch {
+    throw new Error('Resposta inválida da API (não é JSON)')
+  }
+}
+
+export async function fetchBoard(refresh = false): Promise<BoardPayload> {
+  const qs = refresh ? '?refresh=1' : ''
+  let res: Response
+  try {
+    res = await fetch(`/api/board${qs}`)
+  } catch {
+    throw new Error('API indisponível — rode .\\.venv\\Scripts\\python.exe -m src.api.app')
+  }
+  if (!res.ok) {
+    throw new Error('A API não leu o Oracle. O board não usa snapshot.')
+  }
+  return parseJson(res)
+}
