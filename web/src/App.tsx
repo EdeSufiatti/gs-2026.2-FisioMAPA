@@ -1,3 +1,4 @@
+import './App.css'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { fetchBoard } from './api'
 import { CompareBars } from './components/CompareBars'

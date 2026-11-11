@@ -1,6 +1,6 @@
 # Como colar esta PoC na AWS
 
-Tudo já roda localmente em Python. Só siga este arquivo depois de `python -m src.pipeline` e do dashboard funcionarem na sua máquina. Não deixe instâncias ligadas. Região sugerida: `us-east-1`.
+Tudo já roda localmente em Python. Só siga este arquivo depois de `python -m src.pipeline` e da interface (API + SPA) funcionarem na sua máquina. Não deixe instâncias ligadas. Região sugerida: `us-east-1`.
 
 ## 1. Orçamento (faça primeiro)
 
@@ -33,22 +33,22 @@ aws s3 cp models/metricas.json s3://reabmap-pr-SEU_RM/models/metricas.json
 
 O treino **não** fica em endpoint. Rode `python -m src.modelo.treino` na sua máquina (ou num job único e desligado): ele lê do Oracle e grava as previsões em `REABMAP_PREDICAO`.
 
-## 5. Dashboard no domínio `gs.gofisio.com.br`
+## 5. FisioMAPA no domínio `gs.gofisio.com.br`
 
 Dois caminhos, do mais barato ao mais fiel:
 
 **A. Estático (recomendado na entrega):** build do SPA em `web/` (`npm run build`) + `python scripts/export_snapshot.py` (grava `web/public/data/snapshot.json`). Publique o conteúdo de `web/dist` no bucket `…-site`. Sem servidor Python na AWS. Crie certificado **ACM** em `us-east-1` para `gs.gofisio.com.br`, **CloudFront** na origem do bucket e CNAME no DNS. ACM e o tráfego de demo cabem no Free Tier.
 
-**B. App ao vivo (demo local/Oracle):** API `python -m src.api.app` + `cd web && npm run dev` (ou um `t3.micro` Free Tier com a API, **desligado depois do vídeo**). Streamlit na 8501 é só fallback. Não deixe instância ligada até 19/11.
+**B. App ao vivo (demo local/Oracle):** API `python -m src.api.app` + `cd web && npm run dev` (ou um `t3.micro` Free Tier com a API, **desligado depois do vídeo**). Não deixe instância ligada até 19/11.
 
 
 ## 5.1. Publicar usando o Oracle FIAP
 
-A ingestão e o consumo usam o banco de aluno, não um RDS na AWS. A Lambda (ou o job na sua máquina) grava em `REABMAP_MUNICIPIO` e `REABMAP_SIA_MENSAL`; o dashboard lê essas tabelas e também `REABMAP_PREDICAO` e `REABMAP_INDICE`.
+A ingestão e o consumo usam o banco de aluno, não um RDS na AWS. A Lambda (ou o job na sua máquina) grava em `REABMAP_MUNICIPIO` e `REABMAP_SIA_MENSAL`; a API/SPA lê essas tabelas e também `REABMAP_PREDICAO` e `REABMAP_INDICE`.
 
 1. Coloque `ORACLE_HOST`, `ORACLE_PORT`, `ORACLE_SERVICE`, `ORACLE_USER` e `ORACLE_PASSWORD` no Secrets Manager ou nas variáveis da função/instância.
 2. A função precisa de saída à internet na porta 1521 até `oracle.fiap.com.br`. Sem VPC (sem NAT).
-3. Teste a conexão com `python -m src.db.conexao` antes da demo. Se o firewall da FIAP bloquear o IP da AWS, rode a ingestão na sua máquina e publique o dashboard estático (opção A) — o banco continua sendo o Oracle FIAP, sem CSV.
+3. Teste a conexão com `python -m src.db.conexao` antes da demo. Se o firewall da FIAP bloquear o IP da AWS, rode a ingestão na sua máquina e publique o SPA estático (opção A) — o banco continua sendo o Oracle FIAP, sem CSV.
 
 ## 6. O que não colar
 

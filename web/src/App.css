@@ -1,0 +1,75 @@
+/* Camada visual do board — tokens em index.css */
+
+.pill:not(.on):hover {
+  border-color: var(--line-strong);
+  background: var(--brand-soft);
+  color: var(--muted-strong);
+}
+
+.field input::placeholder {
+  color: color-mix(in srgb, var(--muted) 70%, white);
+}
+
+.field input:focus-visible,
+.field select:focus-visible,
+.pill:focus-visible,
+.rank-row:focus-visible,
+.ghost:focus-visible {
+  outline: 2px solid color-mix(in srgb, var(--brand) 45%, white);
+  outline-offset: 2px;
+}
+
+.kpi {
+  transition: border-color 0.15s ease, box-shadow 0.15s ease;
+}
+
+.kpi:hover {
+  border-color: var(--line-strong);
+  box-shadow: var(--shadow-sm), 0 12px 32px rgba(26, 46, 40, 0.06);
+}
+
+.mun-detail {
+  gap: 0.35rem;
+}
+
+.mun-detail.is-compact {
+  gap: 0.28rem;
+}
+
+.mun-block {
+  padding: 0.35rem 0.5rem;
+  background: color-mix(in srgb, var(--brand-soft) 35%, white);
+}
+
+.mun-lead {
+  padding: 0.35rem 0.5rem;
+  background: #fff;
+}
+
+.map-shell {
+  background: #e8eeeb;
+}
+
+.mun-popup.leaflet-popup .leaflet-popup-content-wrapper,
+.map-detail-float {
+  background: var(--panel);
+}
+
+.spark-val,
+.spark-lbl {
+  font-size: var(--text-xs);
+}
+
+.compare-cap strong {
+  font-size: var(--text-xs);
+}
+
+.compare-cap span,
+.compare-lbl,
+.compare-val {
+  font-size: var(--text-xs);
+}
+
+.compare-val {
+  font-size: var(--text-sm);
+}

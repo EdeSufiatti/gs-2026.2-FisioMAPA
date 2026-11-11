@@ -38,7 +38,7 @@ def executar() -> dict:
         "indice_linhas": int(len(vazio)),
         "metricas": metricas,
         "banco": "oracle.fiap.com.br",
-        "dashboard": "streamlit run src/dashboard/app.py",
+        "ui": "python -m src.api.app  # + cd web && npm run dev → :5173",
     }
     print(json.dumps(resumo, ensure_ascii=False, indent=2))
     return resumo

@@ -1,10 +1,6 @@
 # FisioMAPA Web (command-center)
 
-SPA leve em **Vite + React + Leaflet** — viewport único, sem rolagem de página, pensado para laptop (1366×768) e desktop. Consome a API FastAPI que lê o Oracle FIAP (mesmas tabelas `REABMAP_*` do dashboard Streamlit).
-
-## Por que não Streamlit
-
-Streamlit empurra layout vertical e reruns; encaixar um board sem scroll em várias resoluções fica frágil. Este frontend é estático e barato de publicar em **S3 + CloudFront**.
+SPA leve em **Vite + React + Leaflet** — viewport único, sem rolagem de página, pensado para laptop (1366×768) e desktop. Consome a API FastAPI que lê o Oracle FIAP (tabelas `REABMAP_*`).
 
 ## Subir local
 
@@ -41,7 +37,3 @@ Grava `web/public/data/snapshot.json`. O frontend usa a API se estiver no ar; se
 | `1` / `2` / `3` | Alterna prioridade alta / média / baixa |
 | `r` | Abre/recolhe ranking |
 | `Esc` | Limpa município selecionado |
-
-## Streamlit
-
-Continua em `src/dashboard/app.py` (porta 8501) como fallback de exploração. O board principal para demo/viewport é este SPA.

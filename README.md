@@ -11,7 +11,7 @@
 
 | Integrantes | Registro acadêmico | Frente |
 |---|---|---|
-| Edemir Sufiatti | RM571375 | Pipeline, Oracle FIAP, dashboard e publicação |
+| Edemir Sufiatti | RM571375 | Pipeline, Oracle FIAP, API/SPA e publicação |
 | Georgia Mendes Rocha | RM573281 | CRISP-DM, EDA e rede neural (em conjunto com Edemir) |
 
 Tutora: Nicolly Cândida Rodrigues de Souza · Coordenador: André Godoi Chiovato
@@ -28,7 +28,7 @@ Tutora: Nicolly Cândida Rodrigues de Souza · Coordenador: André Godoi Chiovat
 - [4. Oracle FIAP](#4-oracle-fiap)
 - [5. Pipeline](#5-pipeline)
 - [6. Modelo e índice de vazio](#6-modelo-e-índice-de-vazio)
-- [7. Dashboard](#7-dashboard)
+- [7. Interface (FisioMAPA)](#7-interface-fisiomapa)
 - [8. Arquitetura](#8-arquitetura)
 - [9. ODS, contrato e estrutura](#9-ods-contrato-e-estrutura)
 - [10. AWS, testes, limitações e entrega](#10-aws-testes-limitações-e-entrega)
@@ -43,7 +43,7 @@ A fisioterapia no SUS não está igualmente disponível no território. Municíp
 
 Meta da entrega: **399 municípios (UF 41)**. A PoC validou primeiro o **Sudoeste Paranaense (37 municípios, mesorregião IBGE 4107)** e a ingestão noturna de 10/11/2026 já cobriu o estado inteiro, com **12 competências** (setembro de 2025 a agosto de 2026).
 
-> **Sudoeste ≠ Sudeste; 37 ≠ 42.** O dashboard usa **mesorregião IBGE**: Sudoeste Paranaense = **37** mun. (código 4107); Sudeste Paranaense = **21** mun. (4109). O número **42** refere-se à **AMSOP** (associação de municípios), definição distinta — não é o recorte do FisioMAPA.
+> **Sudoeste ≠ Sudeste; 37 ≠ 42.** O FisioMAPA usa **mesorregião IBGE**: Sudoeste Paranaense = **37** mun. (código 4107); Sudeste Paranaense = **21** mun. (4109). O número **42** refere-se à **AMSOP** (associação de municípios), definição distinta — não é o recorte do FisioMAPA.
 
 Não é prontuário. Não usa dado de paciente. Só **agregados municipais públicos**.
 
@@ -59,17 +59,14 @@ copy .env.example .env
 python -m src.db.conexao
 python -m src.db.criar_schema
 python -m src.pipeline
-# Board principal (viewport único): API + SPA
+# Interface (viewport único): API + SPA
 python -m src.api.app
 # em outro terminal:
 cd web && npm install && npm run dev
 # → http://localhost:5173  (API em :8000)
-
-# Fallback de exploração
-streamlit run src/dashboard/app.py
 ```
 
-O **board principal** é o SPA em [`web/`](web/README.md) (Vite + React + Leaflet, porta **5173**, API FastAPI em **8000**). O Streamlit na porta **8501** permanece como exploração secundária.
+A interface é o SPA **FisioMAPA** em [`web/`](web/README.md) (Vite + React + Leaflet, porta **5173**) com API FastAPI em **8000** (`python -m src.api.app`).
 
 Variáveis principais no `.env` (o arquivo `.env` **não** entra no Git):
 
@@ -81,14 +78,14 @@ Variáveis principais no `.env` (o arquivo `.env` **não** entra no Git):
 
 **Recortes** (`src/ingestao/recorte.py`)
 
-1. `RECORTE=sudoeste` — Sudoeste Paranaense (IBGE **4107**, **37** municípios): valida ingestão → Oracle → treino → dashboard.
+1. `RECORTE=sudoeste` — Sudoeste Paranaense (IBGE **4107**, **37** municípios): valida ingestão → Oracle → treino → interface.
 2. `RECORTE=parana` — estado inteiro (**399**) numa tacada (FTP lento).
 3. `RECORTE=regioes` — Paraná inteiro, **mesorregião a mesorregião**, com o Sudoeste por último (já costuma estar no Oracle e só completa o que faltar). É o modo da ingestão noturna.
 4. `RECORTE=brasil` — cadastro de todos os municípios. No Oracle há **5.571** municípios no cadastro IBGE, mas **só o Paraná tem série SIA** (399 municípios, 12 competências).
 
 O FTP do DATASUS só entrega `PAPR`/`PFPR` **estaduais**; filtramos os códigos IBGE do recorte após a agregação e gravamos **só o recorte** no Oracle.
 
-**Não há CSV em nenhuma etapa**: ingestão, tratamento, treino, índice e dashboard leem e gravam só no Oracle FIAP. Não há fluxo de amostra sintética. Microdados `.dbc`/`.dbf` vão para pasta temporária (`src/ingestao/disco.py` escolhe a unidade com mais espaço, nesta máquina `D:\ReabMapTemp`), são agregados e **apagados na hora** (cada `.dbf` descompactado pode passar de 1 GB — não use cache permanente em disco).
+**Não há CSV em nenhuma etapa**: ingestão, tratamento, treino, índice e a API leem e gravam só no Oracle FIAP. Não há fluxo de amostra sintética. Microdados `.dbc`/`.dbf` vão para pasta temporária (`src/ingestao/disco.py` escolhe a unidade com mais espaço, nesta máquina `D:\ReabMapTemp`), são agregados e **apagados na hora** (cada `.dbf` descompactado pode passar de 1 GB — não use cache permanente em disco).
 
 ### Ingestão noturna (Paraná, 12 meses)
 
@@ -212,13 +209,17 @@ Nesta carga estadual a LSTM **não venceu** a média móvel no MAE. Próximos pa
 
 `∝ demanda prevista / 10 mil hab. − fisios / 10 mil hab. + 0,5 × % idosos`
 
-## 7. Dashboard
+## 7. Interface (FisioMAPA)
 
 ```bash
-streamlit run src/dashboard/app.py
+# Terminal 1 — API (porta 8000)
+python -m src.api.app
+
+# Terminal 2 — SPA (porta 5173)
+cd web && npm install && npm run dev
 ```
 
-Responde na **porta 8501**. Lê **somente** o Oracle FIAP (mapa, ranking, série e previsão). Mostra os municípios do filtro ativo — hoje a série SIA cobre os **399** do Paraná. Não lê CSV local.
+A API lê **somente** o Oracle FIAP (mapa, ranking, série e previsão). Mostra os municípios do filtro ativo — hoje a série SIA cobre os **399** do Paraná. Não lê CSV local. Detalhes do board: [`web/README.md`](web/README.md).
 
 O que o painel traz:
 
@@ -242,8 +243,9 @@ flowchart LR
   M --> O
   O --> X[índice]
   X --> O
-  O --> D[dashboard Streamlit :8501]
-  D -.-> W[gs.gofisio.com.br]
+  O --> A2[src/api FastAPI :8000]
+  A2 --> W[web SPA :5173 / S3]
+  W -.-> G[gs.gofisio.com.br]
 ```
 
 A ingestão noturna (`src.ingestao.overnight`) entra no mesmo fluxo, em modo `regioes`, e dispara tratamento, treino e índice ao final.
@@ -265,8 +267,9 @@ GS-2026.2-ReabMap/
 ├── src/ingestao/         ← IBGE + DATASUS + CNES + recorte + overnight + disco
 ├── src/tratamento/
 ├── src/modelo/
-├── src/dashboard/app.py
+├── src/api/               ← FastAPI (board JSON)
 ├── src/indice.py
+├── web/                   ← Vite + React + Leaflet
 ├── src/pipeline.py
 ├── models/               ← metricas.json (+ joblib leve)
 ├── notebooks/
@@ -290,12 +293,12 @@ python -m pytest -q
 - FTP do DATASUS é lento; cada `PAPR*.dbc` estadual é grande e, descompactado, o `.dbf` pode estourar disco se alguém gravar cache permanente (o código oficial usa só temp e apaga).
 - `python -m src.pipeline` reinsere a ingestão, mas sem apagar o que já está no Oracle — após o banco preenchido, prefira limpar + treino + índice, ou o overnight quando for completar meses/regiões.
 - LSTM opcional (sem TensorFlow a baseline Ridge segue). Na carga estadual de 10/11/2026 a LSTM não superou a média móvel no MAE.
-- A competência mais recente pode chegar incompleta (ago/2026 marcado como preliminar no dashboard). Mais meses deixam a métrica mais estável, mas a série ainda é curta.
+- A competência mais recente pode chegar incompleta (ago/2026 marcado como preliminar no FisioMAPA). Mais meses deixam a métrica mais estável, mas a série ainda é curta.
 - Dupla de integrantes (regra GS pede 3–5 — confirmar com a tutoria).
 
 **LGPD:** sem nome, CPF, prontuário ou geolocalização de pessoa. Segredos só no `.env`.
 
-**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `RECORTE=parana` / `SIA_MESES=12` → `python -m src.pipeline` (ou `python -m src.ingestao.overnight` para o estado região a região, sem apagar o que já existe) → `streamlit run src/dashboard/app.py` (porta 8501).
+**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `RECORTE=parana` / `SIA_MESES=12` → `python -m src.pipeline` (ou `python -m src.ingestao.overnight` para o estado região a região, sem apagar o que já existe) → `python -m src.api.app` + `cd web && npm run dev` (API **8000**, SPA **5173**).
 
 | Versão | Data | Descrição |
 |---|---|---|
