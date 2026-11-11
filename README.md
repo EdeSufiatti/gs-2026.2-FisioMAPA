@@ -237,13 +237,24 @@ A ingestão noturna (`python -m src.ingestao.overnight`) segue a mesma cadeia de
 
 ## 6. Modelo e índice de vazio
 
+> **Bloco 3B — correção local de metodologia temporal (11/11/2026):** a
+> implementação atual reserva as últimas 3 competências exclusivamente para
+> validação, ajusta scalers apenas no período de treino e **reajusta os modelos
+> com todo o histórico observado** para prever os três meses seguintes.
+> `src.modelo.validacao_temporal.avaliar_e_prever()` permite testes sintéticos
+> sem Oracle ou escrita. **Os resultados numéricos abaixo e o arquivo
+> `models/metricas.json` são anteriores a essa correção e não demonstram
+> desempenho do código atualizado.** Não houve reprocessamento oficial,
+> validação VAL-01 nem treino LSTM real nesta auditoria.
+> Detalhes: `docs/AUDITORIA_ML_BLOCO3B.md`.
+
 - Entrada: `ler_painel()` consulta o Oracle FIAP diretamente; nenhum arquivo intermediário
-- Lookback **3** meses → horizonte **3** meses (com 12 competências há mais janelas de treino/teste por município do que o mínimo de 9)
+- Lookback **3** meses → horizonte **3** meses; mínimo **9 competências contínuas**. Com 36 competências são 28 janelas de treino retrospectivo por município e uma janela de avaliação (últimos 3 meses).
 - Referência de comparação: **média móvel** dos últimos 3 meses, por MAE e MAPE
 - Ridge como baseline de apoio
-- LSTM (quando TensorFlow está instalado; `requirements.txt` deixa opcional) usa **StandardScaler por município** na série e `inverse_transform` na previsão, para voltar à escala de atendimentos. Sem TensorFlow, segue a Ridge
+- LSTM (quando TensorFlow estiver disponível) utiliza scaler por município ajustado só no histórico de treino na avaliação; no reajuste final usa toda a série observada. Sem TensorFlow, a Ridge é declarada explicitamente como modelo principal (não é reportada como LSTM).
 - MAPE ignora meses com zero atendimentos (evita divisão por zero) e **infla em municípios pequenos**; o MAE é a métrica principal para comparar os modelos
-- Métricas em `models/metricas.json`, incluindo `lstm_vence_media_movel_mae`
+- Métricas em `models/metricas.json`, incluindo períodos efetivos de treino, teste e previsão; `lstm_vence_media_movel_mae` fica `null` quando a LSTM não é executada. O arquivo versionado ainda contém resultados antigos até novo treino autorizado.
 
 **Correção da escala da LSTM (Sudoeste, 37 municípios):** MAE da LSTM **397,57**, contra 412,01 da média móvel e 421,32 da Ridge.
 
