@@ -279,16 +279,17 @@ export default function App() {
 
   if (loading && !board) {
     return (
-      <div className="boot">
+      <div className="boot boot-card">
+        <div className="boot-spinner" role="status" aria-label="Carregando" />
         <div className="boot-brand">FisioMAPA</div>
-        <p>Lendo Oracle FIAP…</p>
+        <p>Conectando ao Oracle FIAP…</p>
       </div>
     )
   }
 
   if (erro && !board) {
     return (
-      <div className="boot">
+      <div className="boot boot-card">
         <div className="boot-brand">FisioMAPA</div>
         <p className="erro">{erro}</p>
         <button type="button" onClick={() => void load(true)}>Tentar de novo</button>
@@ -458,9 +459,13 @@ export default function App() {
               <p className="series-scope" title={escopoTitle}>
                 {escopoSerie}
               </p>
-              <p className="series-unit">
-                Unidade da barra: atendimentos (procedimentos SIA). Cheia = série real observada. Tracejada = previsão do modelo.
-              </p>
+              <details className="series-help">
+                <summary>O que mostram as barras</summary>
+                <p>
+                  Cada valor é <strong>atendimentos</strong> (procedimentos SIA). Barra cheia = produção
+                  observada no município ou no filtro. Barra tracejada = previsão do modelo (próximos 3 meses).
+                </p>
+              </details>
             </div>
             {filtroVazio || !comparacao ? (
               <p className="series-empty">Sem série — filtro sem municípios.</p>

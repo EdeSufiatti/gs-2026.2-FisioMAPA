@@ -44,9 +44,16 @@ function PontoMapa({
         {' · '}
         {fmtNum(idx)} ({m.prioridade || '—'})
       </Tooltip>
-      <Popup className="mun-popup" minWidth={250} maxWidth={300} autoPan>
+      <Popup
+        className="mun-popup"
+        minWidth={292}
+        maxWidth={320}
+        autoPan
+        autoPanPadding={[48, 48]}
+        keepInView
+      >
         <MunDetail
-          compact
+          variant="popup"
           m={m}
           mesesObsRotulo={mesesObsRotulo}
           predicoes={previsoes}

@@ -61,6 +61,15 @@ export function CompareBars({
           </span>
         </div>
       </div>
+      {delta != null && (
+        <p
+          className={`compare-delta ${delta >= 0 ? 'up' : 'down'}`}
+          title="Diferença entre a soma prevista e a soma observada nos últimos meses"
+        >
+          Δ {delta >= 0 ? '+' : ''}
+          {fmtAtend(delta)} atend.
+        </p>
+      )}
     </figure>
   )
 }

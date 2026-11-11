@@ -24,6 +24,7 @@ Tutora: Nicolly Cândida Rodrigues de Souza · Coordenador: André Godoi Chiovat
 
 - [1. Problema e pergunta](#1-problema-e-pergunta)
 - [2. Como rodar](#2-como-rodar)
+  - [**Iniciar o painel FisioMAPA**](#iniciar-o-painel-fisiomapa)
 - [3. Fontes oficiais (dados reais)](#3-fontes-oficiais-dados-reais)
 - [4. Oracle FIAP](#4-oracle-fiap)
 - [5. Pipeline](#5-pipeline)
@@ -58,15 +59,58 @@ copy .env.example .env
 
 python -m src.db.conexao
 python -m src.db.criar_schema
-python -m src.pipeline
-# Interface (viewport único): API + SPA
-python -m src.api.app
-# em outro terminal:
-cd web && npm install && npm run dev
-# → http://localhost:5173  (API em :8000)
+python -m src.pipeline   # opcional se o Oracle já estiver populado
+cd web && npm install      # só na primeira vez do frontend
 ```
 
-A interface é o SPA **FisioMAPA** em [`web/`](web/README.md) (Vite + React + Leaflet, porta **5173**) com API FastAPI em **8000** (`python -m src.api.app`).
+### Iniciar o painel FisioMAPA
+
+> **Interface oficial:** SPA **FisioMAPA** ([`web/`](web/README.md)) — Vite + React + Leaflet na porta **5173**, com API FastAPI na **8000**. **Não há Streamlit** (removido); o painel é só API + SPA.
+
+**Pré-requisitos antes de subir o painel**
+
+| Item | O que fazer |
+|---|---|
+| Python | `.venv` ativo e `pip install -r requirements.txt` |
+| Oracle | `.env` com `ORACLE_USER` e `ORACLE_PASSWORD` (copie de `.env.example`) |
+| Frontend | Uma vez: `cd web && npm install` |
+
+**Dois terminais (Windows ou qualquer SO)**
+
+```powershell
+# Terminal 1 — raiz do repositório, .venv ativo
+python -m src.api.app
+
+# Terminal 2
+cd web
+npm run dev
+```
+
+**Um comando no PowerShell (Windows)** — abre a API em outra janela e sobe o Vite no terminal atual (execute na **raiz** do repo, com `.venv` já ativo):
+
+```powershell
+Start-Process powershell -ArgumentList '-NoExit','-Command',"Set-Location '$PWD'; .\.venv\Scripts\Activate.ps1; python -m src.api.app"
+cd web; npm run dev
+```
+
+**URLs**
+
+| O quê | Endereço |
+|---|---|
+| **Painel** | http://127.0.0.1:5173 |
+| **Board JSON** | http://127.0.0.1:8000/api/board |
+| Health da API | http://127.0.0.1:8000/api/health |
+
+O Vite faz proxy de `/api` → `127.0.0.1:8000`.
+
+**Opcional — build estático + snapshot (demo offline / S3)**
+
+```bash
+python scripts/export_snapshot.py    # grava web/public/data/snapshot.json
+cd web && npm run build                # saída em web/dist
+```
+
+Detalhes: [`web/README.md`](web/README.md) e [`AWS_COLOCAR.md`](AWS_COLOCAR.md).
 
 Variáveis principais no `.env` (o arquivo `.env` **não** entra no Git):
 
@@ -211,13 +255,7 @@ Nesta carga estadual a LSTM **não venceu** a média móvel no MAE. Próximos pa
 
 ## 7. Interface (FisioMAPA)
 
-```bash
-# Terminal 1 — API (porta 8000)
-python -m src.api.app
-
-# Terminal 2 — SPA (porta 5173)
-cd web && npm install && npm run dev
-```
+Para subir localmente: [**Iniciar o painel FisioMAPA**](#iniciar-o-painel-fisiomapa) (seção 2).
 
 A API lê **somente** o Oracle FIAP (mapa, ranking, série e previsão). Mostra os municípios do filtro ativo — hoje a série SIA cobre os **399** do Paraná. Não lê CSV local. Detalhes do board: [`web/README.md`](web/README.md).
 

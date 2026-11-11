@@ -18,12 +18,13 @@ export function MunDetail({
   m,
   mesesObsRotulo = [],
   predicoes = [],
-  compact = false,
+  variant = 'sidebar',
 }: {
   m: Municipio
   mesesObsRotulo?: string[]
   predicoes?: Predicao[]
-  compact?: boolean
+  /** sidebar = painel ranking; popup = card no mapa Leaflet */
+  variant?: 'sidebar' | 'popup'
 }) {
   const uf = m.uf || 'PR'
   const prio = String(m.prioridade || '')
@@ -44,9 +45,13 @@ export function MunDetail({
         : `média de ${info.meses.length} meses previstos`
   const nFisios = Number(m.fisioterapeutas)
   const temFisios = Number.isFinite(nFisios)
+  const pop = Number(m.populacao)
+  const temPop = Number.isFinite(pop) && pop > 0
+
+  const popup = variant === 'popup'
 
   return (
-    <div className={`mun-detail${compact ? ' is-compact' : ''}`}>
+    <div className={`mun-detail${popup ? ' is-popup' : ' is-sidebar'}`}>
       <div className="mun-detail-title">
         <strong>{m.municipio}</strong>
         <span>({uf})</span>
@@ -66,10 +71,27 @@ export function MunDetail({
           {temFisios && nFisios === 1 ? ' fisioterapeuta' : ' fisioterapeutas'} nesta cidade (cadastro CNES)
         </p>
         <p className="mun-oferta-frase">
-          <b>{Number.isFinite(Number(m.fisios_por_10k)) ? fmtNum(m.fisios_por_10k, 2) : '—'}</b>
-          {' por 10 mil habitantes — '}
-          {vereditoVazio(prio)} (índice {fmtNum(m.indice_vazio)}, prioridade {rotuloPrioridade(prio)})
+          {temPop ? (
+            <>
+              <b>{fmtInt(pop)}</b> habitantes (população IBGE)
+            </>
+          ) : (
+            <>População: — (IBGE)</>
+          )}
         </p>
+        {popup ? (
+          <p className="mun-oferta-frase mun-oferta-taxa">
+            <b>{Number.isFinite(Number(m.fisios_por_10k)) ? fmtNum(m.fisios_por_10k, 2) : '—'}</b>
+            {' por 10 mil habitantes'}
+            <span className={`mun-veredito ${prio}`}>{vereditoVazio(prio)}</span>
+          </p>
+        ) : (
+          <p className="mun-oferta-frase">
+            <b>{Number.isFinite(Number(m.fisios_por_10k)) ? fmtNum(m.fisios_por_10k, 2) : '—'}</b>
+            {' por 10 mil habitantes — '}
+            {vereditoVazio(prio)} (índice {fmtNum(m.indice_vazio)}, prioridade {rotuloPrioridade(prio)})
+          </p>
+        )}
       </section>
 
       <section className="mun-block demanda">

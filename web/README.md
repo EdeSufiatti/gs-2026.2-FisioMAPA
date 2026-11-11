@@ -4,22 +4,25 @@ SPA leve em **Vite + React + Leaflet** — viewport único, sem rolagem de pági
 
 ## Subir local
 
-No projeto (raiz), com `.venv` ativo e `.env` Oracle preenchido:
+Documentação completa na raiz: [README — Iniciar o painel FisioMAPA](../README.md#iniciar-o-painel-fisiomapa).
 
-```bash
-# Terminal 1 — API (porta 8000)
+**Pré-requisitos:** `.venv` ativo na raiz, `.env` Oracle preenchido, `npm install` já rodado nesta pasta (`web/`). **Não há Streamlit** — só este SPA + FastAPI.
+
+```powershell
+# Terminal 1 — raiz do repo
 python -m src.api.app
 
-# Terminal 2 — frontend
-cd web
-npm install
+# Terminal 2 — web/
 npm run dev
 ```
 
-Abra **http://localhost:5173** (proxy `/api` → `8000`).
+| URL | Uso |
+|---|---|
+| http://127.0.0.1:5173 | Painel |
+| http://127.0.0.1:8000/api/board | Board JSON |
+| http://127.0.0.1:8000/api/health | Health |
 
-Health check: http://127.0.0.1:8000/api/health  
-Board JSON: http://127.0.0.1:8000/api/board
+Proxy do dev server: `/api` → porta **8000**.
 
 ## Snapshot estático (AWS / offline)
 
