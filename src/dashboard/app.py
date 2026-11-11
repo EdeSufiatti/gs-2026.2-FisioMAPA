@@ -16,6 +16,7 @@ if str(_RAIZ) not in sys.path:
     sys.path.insert(0, str(_RAIZ))
 
 from src.caminhos import MODELS_DIR
+from src.dashboard.apresentacao import preparar_ranking
 from src.ingestao.recorte import CODIGOS_SUDOESTE
 
 st.set_page_config(page_title="ReabMap", layout="wide")
@@ -268,20 +269,7 @@ st_folium(mapa, width=None, height=480, key=f"mapa-{regiao_sel}-{estado_sel}-{ci
 esq, dir_ = st.columns((1, 1))
 with esq:
     st.subheader("Ranking")
-    mostra = visivel[[
-        "municipio", "uf", "mesorregiao", "indice_vazio", "prioridade",
-        "demanda_obs_3m", "demanda_3m", "fisios_por_10k", "pct_idosos",
-    ]].rename(columns={
-        "municipio": "Município",
-        "uf": "UF",
-        "mesorregiao": "Mesorregião",
-        "indice_vazio": "Índice de vazio",
-        "prioridade": "Prioridade",
-        "demanda_obs_3m": "Demanda observada (3 meses completos)",
-        "demanda_3m": "Demanda prevista (3 meses)",
-        "fisios_por_10k": "Fisios / 10 mil hab.",
-        "pct_idosos": "% idosos",
-    })
+    mostra = preparar_ranking(visivel)
     st.dataframe(mostra, hide_index=True, width="stretch")
     st.caption(
         "O índice combina demanda prevista por 10 mil hab., oferta de fisios por 10 mil hab. "

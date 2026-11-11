@@ -1,36 +1,55 @@
-"""Monta o painel analítico a partir do Oracle (sem CSV)."""
+"""Adaptador de leitura/preparação do painel, sem operações de escrita.
+
+Para testes ou auditoria local, forneça um DataFrame ou um leitor injetado.
+A leitura real do Oracle só ocorre quando explicitamente chamada sem entrada.
+"""
 from __future__ import annotations
+
+from collections.abc import Callable, Iterable
 
 import pandas as pd
 
-from src.db.persistencia import ler_painel, registrar_log
-from src.ingestao.recorte import descricao_recorte, n_municipios_esperado
+from src.tratamento.painel import preparar_painel
 
 
-def executar() -> pd.DataFrame:
-    painel = ler_painel()
-    if painel.empty:
-        raise RuntimeError(
-            "Oracle sem dados SIA/município. Rode `python -m src.ingestao.baixar` primeiro."
+def executar(
+    painel: pd.DataFrame | None = None,
+    *,
+    leitor: Callable[[], pd.DataFrame] | None = None,
+    codigos_esperados: Iterable[int] | None = None,
+    competencias_esperadas: Iterable[str] | None = None,
+    minimo_municipios: int | None = None,
+) -> pd.DataFrame:
+    """Entrega apenas painel válido; não registra logs no Oracle.
+
+    Sem referência municipal explícita, usa a guarda do recorte legado. O
+    Sudoeste tem lista local de códigos; PR/BR dispõem apenas de mínimo numérico,
+    que não comprova identidade dos municípios, período ou completude oficial.
+    """
+    if painel is not None and leitor is not None:
+        raise ValueError("Informe painel ou leitor, sem duas fontes concorrentes.")
+    if painel is None:
+        if leitor is None:
+            # Importação tardia: importar tratamento não carrega .env/conexão.
+            from src.db.persistencia import ler_painel
+
+            leitor = ler_painel
+        painel = leitor()
+    # O caminho legado carrega a configuração da conexão somente ao ler.
+    # Resolver o recorte depois disso preserva RECORTE definido apenas em .env.
+    if codigos_esperados is None and minimo_municipios is None:
+        from src.ingestao.recorte import (
+            CODIGOS_SUDOESTE, n_municipios_esperado, recorte_atual,
         )
-    esperado = n_municipios_esperado()
-    n = int(painel["codigo_ibge"].nunique())
-    if n < esperado:
-        # Permite painel parcial enquanto a ingestão ainda corre, mas avisa.
-        print(
-            f"Aviso: painel com {n} municípios; recorte atual espera {esperado} ({descricao_recorte()}).",
-            flush=True,
-        )
-    if bool(painel["simulado"].any()):
-        raise RuntimeError("Há linhas simuladas no Oracle. Esta PoC exige dados oficiais.")
 
-    painel["ano_mes"] = pd.to_datetime(painel["ano_mes"]).dt.to_period("M").astype(str)
-    painel["atendimentos"] = (
-        pd.to_numeric(painel["atendimentos"], errors="coerce").fillna(0).clip(lower=0).astype(int)
+        minimo_municipios = n_municipios_esperado()
+        if recorte_atual() == "sudoeste":
+            codigos_esperados = CODIGOS_SUDOESTE
+    return preparar_painel(
+        painel, codigos_esperados=codigos_esperados,
+        competencias_esperadas=competencias_esperadas,
+        minimo_municipios=minimo_municipios,
     )
-    painel = painel.sort_values(["codigo_ibge", "ano_mes"]).reset_index(drop=True)
-    registrar_log("tratamento", "ok", len(painel), descricao_recorte())
-    return painel
 
 
 if __name__ == "__main__":

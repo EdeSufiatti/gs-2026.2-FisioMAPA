@@ -24,14 +24,24 @@ def _bool_int(valor) -> int:
     return 1 if bool(valor) else 0
 
 
-def _ler_sql(sql: str, cols: list[str]) -> pd.DataFrame:
+def _ler_sql(
+    sql: str, cols: list[str], *, converter_simulado: bool = True,
+) -> pd.DataFrame:
     with conectar() as conn:
         with conn.cursor() as cur:
             cur.execute(sql)
             rows = cur.fetchall()
     df = pd.DataFrame(rows, columns=cols)
     if "simulado" in df.columns and not df.empty:
-        df["simulado"] = df["simulado"].astype(int).astype(bool)
+        if converter_simulado:
+            df["simulado"] = df["simulado"].astype(int).astype(bool)
+        else:
+            # A auditoria precisa distinguir 0/1 de flags inválidas e nulas.
+            # dtype object evita que None seja convertido em NaN pela inferência.
+            indice_simulado = cols.index("simulado")
+            df["simulado"] = pd.Series(
+                [row[indice_simulado] for row in rows], dtype=object,
+            )
     return df
 
 
@@ -210,13 +220,14 @@ def ler_sia() -> pd.DataFrame:
 
 
 def ler_painel() -> pd.DataFrame:
+    """Lê cada linha SIA, inclusive sem cadastro, preservando a flag para validar."""
     return _ler_sql(
         """
         SELECT s.codigo_ibge, m.municipio, s.ano_mes, s.atendimentos,
                m.lat, m.lon, m.populacao, m.pct_idosos, m.fisioterapeutas,
                m.fisios_por_10k, s.simulado
         FROM reabmap_sia_mensal s
-        JOIN reabmap_municipio m ON m.codigo_ibge = s.codigo_ibge
+        LEFT JOIN reabmap_municipio m ON m.codigo_ibge = s.codigo_ibge
         ORDER BY s.codigo_ibge, s.ano_mes
         """,
         [
@@ -224,6 +235,7 @@ def ler_painel() -> pd.DataFrame:
             "lat", "lon", "populacao", "pct_idosos", "fisioterapeutas",
             "fisios_por_10k", "simulado",
         ],
+        converter_simulado=False,
     )
 
 

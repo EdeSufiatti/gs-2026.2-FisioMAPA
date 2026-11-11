@@ -159,3 +159,147 @@ nos testes de software.
   consumidores para conduzir a auditoria.
 
 Todo o Bloco 1 permanece preservado.
+
+## Checklist VAL-01 — preparação do Bloco 3A (10/11/2026)
+
+Esta seção complementa o plano sem substituir seus registros anteriores.
+**VAL-01 permanece pendente de validação com dados reais.** O aceite local da
+preparação do painel verifica comportamento do software; não comprova a origem,
+a disponibilidade ou a qualidade empírica do acervo do Oracle. Nenhuma consulta
+ao Oracle foi autorizada ou executada neste Bloco 3A.
+
+### Preparação e verificação local
+
+- [x] Separar a preparação e a auditoria do painel das operações de escrita:
+  `src/tratamento/painel.py` recebe um DataFrame e produz diagnóstico local;
+  `src/tratamento/limpar.py` não registra logs no Oracle durante o tratamento.
+- [x] Preservar zeros armazenados e bloquear quantidades ausentes ou inválidas,
+  sem `fillna(0)`, recorte de negativos, soma de duplicatas ou exclusão silenciosa.
+  Um zero armazenado permanece dependente de comprovação de origem e método.
+- [x] Diagnosticar duplicidades município/competência, lacunas mensais,
+  competências inválidas e cobertura por competência, com referências explícitas
+  de municípios e período quando disponíveis; a contagem municipal isolada não
+  certifica completude oficial.
+- [x] Manter no resultado da leitura os registros SIA sem correspondência no
+  cadastro municipal, para que sejam diagnosticados e bloqueiem a preparação.
+- [x] Separar validade estrutural de procedência oficial no diagnóstico:
+  `SIMULADO=0`, uma fonte textual ou o êxito dos testes não comprovam origem
+  DATASUS/CNES/IBGE.
+- [x] Preparar regressões locais com entradas sintéticas, abrangendo o contrato
+  do painel, zeros, ausências, quantidades inválidas, cobertura, continuidade,
+  duplicidades e divergências cadastrais. Evidência reproduzível, sem banco,
+  ingestão ou treinamento:
+
+  ```powershell
+  python -m unittest discover -s tests -p 'test_painel*.py' -v
+  ```
+
+  Consultar no `REGISTRO_MELHORIAS_GEORGIA.md` o resultado executado e a contagem
+  final desta rodada; os resultados validam apenas os cenários de software.
+- [x] Confirmar por teste local explícito a preparação de janelas de 1 a 36 meses,
+  inclusive escala de 399 municípios × 36 meses, lacunas nas bordas e um mês
+  inteiramente ausente. Evidência: `python -m unittest discover -s tests -p
+  'test_painel_historico.py' -v`, com **11 aprovados, 0 falhas, 0 erros**.
+  Esse aceite técnico não comprova disponibilidade de 36 meses reais.
+
+### Validação com dados oficiais e decisões pendentes
+
+- [ ] Revisar este plano e obter autorização explícita antes de qualquer
+  conexão/consulta de leitura ao Oracle. Nesta etapa não executar o SQL,
+  pipeline, ingestão, treinamento ou qualquer gravação no banco.
+- [ ] Definir o recorte e o calendário oficial esperado, com lista versionada de
+  municípios IBGE e competências SIA/CNES; não inferir o calendário oficial
+  somente dos meses observados no acervo.
+- [ ] Inventariar a disponibilidade real da série pretendida, de até 36 meses,
+  explicitando início/fim, meses presentes e ausentes por município. Eventual
+  coleta adicional exige autorização futura; não presumir que a série já exista
+  nem realizar downloads neste bloco.
+- [ ] Executar, após autorização, somente os SELECTs previstos neste plano e
+  preservar resultados, parâmetros, revisão Git, horários e hashes locais.
+- [ ] Comprovar origem oficial, competência/ano de referência e transformações
+  dos dados reais DATASUS SIA/SUS, CNES e IBGE, usando arquivos/manifestos e
+  metadados verificáveis. `SIMULADO=0` não satisfaz esse requisito.
+- [ ] Revisar a cobertura real, órfãos, divergências cadastrais, duplicidades,
+  lacunas, quantidades, distribuição e zeros históricos; definir a política de
+  ausência/zero sem imputar produção nem alterar históricos automaticamente.
+- [ ] Resolver e documentar as pendências DAD-01, DAD-04, DAD-08, DAD-09 e
+  DAD-12 pertinentes ao painel, mantendo DAD-02/DAD-11 dependentes da comprovação
+  de revisões e sobreposições. Nenhum agregado ou teste sintético substitui
+  evidência sobre o acervo real.
+- [ ] Revisar os impactos semânticos nos consumidores que leem diretamente o
+  banco; preservar a metodologia de treinamento e do índice neste Bloco 3A.
+- [ ] Liberar EDA, treinamento, avaliação dos modelos e validação empírica
+  somente com dados reais oficiais DATASUS/CNES/IBGE e um parecer de aptidão
+  documentado. Dados sintéticos permanecem exclusivos para testes de software.
+- [ ] Submeter os resultados e as decisões metodológicas à auditoria
+  independente antes de encerrar VAL-01 ou iniciar outro bloco.
+
+Nenhuma alteração estrutural, gravação de logs ou mudança nos dados do Oracle
+integra esta checklist. A validação empírica, o acesso de leitura ao banco e a
+eventual disponibilização de uma janela real de 36 meses continuam pendentes.
+
+## Complemento da checklist — limites municipais (10/11/2026)
+
+- [x] Validar localmente população inteira positiva, fisioterapeutas inteiros
+  não negativos, idosos entre 0 e 100, latitude entre -90 e 90, longitude entre
+  -180 e 180 e taxa não negativa. Diagnosticar campo, regra e posição da linha,
+  bloqueando a preparação sem corrigir ou substituir valores.
+- [x] Verificar coerência da taxa com `fisioterapeutas / populacao * 10000`,
+  usando tolerância absoluta inclusiva de 0,005000000001: 0,005 pelo
+  arredondamento existente a duas casas e 0,000000000001 para representação
+  numérica. Comparação racional exata, sem arredondar a entrada; dependências
+  inválidas ou ausentes bloqueiam sem gerar uma taxa presumida.
+- [x] Executar regressões sintéticas específicas: `python -m unittest discover
+  -s tests -p 'test_painel_limites.py' -v`, com **31 aprovados, 0 falhas e
+  0 erros**. A suíte `test_painel*.py` totalizou **109 aprovados, 0 falhas e
+  0 erros**, incluindo os 78 cenários anteriores. Detalhes e demais regressões
+  estão na seção 10.2 de `REGISTRO_MELHORIAS_GEORGIA.md`.
+- [ ] Resolver a unidade de `pct_idosos` com evidência e decisão metodológica:
+  a ingestão/schema atuais usam proporção 0–1, enquanto o limite solicitado
+  para esta correção é 0–100. Não converter automaticamente nem inferir unidade
+  pelo valor. Compatibilizar posteriormente a documentação, os consumidores e
+  a auditoria Q14, que conserva o critério de proporção no SQL não executado.
+- [ ] Comprovar as bases oficiais e referências temporais da população e do
+  CNES. Coerência aritmética não certifica origem, completude ou compatibilidade
+  temporal dos atributos; DAD-04/DAD-12 e VAL-01 continuam dependentes disso.
+
+As verificações anteriores de VAL-01 permanecem abertas. Nenhuma consulta foi
+executada no Oracle, nem foram alterados dados, estrutura ou o SQL de auditoria.
+Correção complementar encerrada, aguardando nova auditoria independente.
+
+## Ajuste de unidade — proporção de idosos (10/11/2026)
+
+**Esta seção substitui a faixa 0–100 e a pendência de definição da unidade de
+software do complemento anterior, mantido como histórico.** `pct_idosos` é a
+proporção IBGE de residentes com 60 anos ou mais: idosos/população, entre 0 e 1.
+Por exemplo, 0,15 equivale a 15%. A unidade de cada conjunto real continua
+dependente da comprovação de sua origem; não inferir a escala pela magnitude.
+
+- [x] Exigir intervalo inclusivo 0–1 na preparação, preservando valor e tipo;
+  rejeitar negativos e valores superiores a 1 com diagnóstico e bloqueio, sem
+  dividir por 100, arredondar ou substituir a entrada.
+- [x] Converter para 0–100 exclusivamente na cópia de apresentação do ranking
+  Streamlit, sem alterar a fonte, os filtros, o índice ou o treinamento.
+- [x] Executar `test_painel*.py`: **113 aprovados, 0 falhas, 0 erros**, incluindo
+  quatro novas regressões de unidade e casos imediatamente fora dos limites.
+- [x] Executar `test_dashboard_apresentacao.py`: **10 aprovados, 0 falhas,
+  0 erros**, incluindo o bloco real do ranking com Streamlit substituído por
+  stub, sem inicializar a aplicação ou consultar o Oracle.
+- [x] Confirmar compatibilidade da regra local com a ingestão IBGE, o schema
+  e o SELECT Q14 existentes. O SQL de auditoria não foi alterado ou executado.
+- [ ] Auditar os dados reais e suas referências/manifestos, após autorização
+  específica, para comprovar que a unidade armazenada corresponde à proporção
+  oficial. Não reescalar registros ou históricos automaticamente.
+- [ ] Localizar e auditar a dashboard React, ausente neste checkout, sem
+  modificá-la neste bloco. Seu contrato deve receber proporção 0–1 e formatar
+  0,15 como 15% somente na apresentação, uma única vez, preservando os dados
+  enviados ao backend e ao índice. Revisar separadamente eventuais APIs/mocks
+  que já usem percentuais; não presumir sua unidade.
+- [ ] Validar visualmente o Streamlit completo em etapa autorizada e revisar
+  os leitores diretos que ainda contornam a preparação. Os testes locais de
+  apresentação não certificam a qualidade dos dados nem a aplicação inteira.
+
+Comandos reproduzíveis e as **268 aprovações locais, sem falhas ou erros**,
+estão na seção 10.3 de `REGISTRO_MELHORIAS_GEORGIA.md`. **VAL-01 continua
+pendente**, assim como os demais itens de validação empírica. Nenhum acesso ao
+Oracle, mudança React, pipeline ou alteração de dados reais foi realizado.
