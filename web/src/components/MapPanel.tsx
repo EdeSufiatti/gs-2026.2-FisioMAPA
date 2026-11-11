@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { CircleMarker, MapContainer, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import type { CircleMarker as LeafletCircleMarker } from 'leaflet'
 import type { Municipio, Predicao } from '../types'
-import { centroMapa, corPrioridade, fmtNum } from '../utils'
+import { centroMapa, coordenadaMapaValida, corPrioridade, fmtNum } from '../utils'
 import { MunDetail } from './MunDetail'
 import 'leaflet/dist/leaflet.css'
 
@@ -118,9 +118,7 @@ export function MapPanel({
   predicoes?: Predicao[]
 }) {
   const { center, zoom } = centroMapa(pontos)
-  const plot = pontos.filter(
-    (p) => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon)),
-  )
+  const plot = pontos.filter(coordenadaMapaValida)
   const prevPorMun = useMemo(() => {
     const mapa = new Map<number, Predicao[]>()
     for (const p of predicoes) {

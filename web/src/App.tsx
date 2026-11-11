@@ -7,6 +7,7 @@ import { MunDetail } from './components/MunDetail'
 import { SparkBars } from './components/SparkBars'
 import type { BoardPayload, Municipio } from './types'
 import {
+  coordenadaMapaValida,
   filterMunicipios,
   fmtInt,
   fmtMae,
@@ -20,6 +21,7 @@ import {
 } from './utils'
 
 const PRIOS = ['alta', 'media', 'baixa'] as const
+const RANK_PAGE = 60
 
 export default function App() {
   const [board, setBoard] = useState<BoardPayload | null>(null)
@@ -32,6 +34,7 @@ export default function App() {
   const [selected, setSelected] = useState<Municipio | null>(null)
   const [drawer, setDrawer] = useState(true)
   const searchRef = useRef<HTMLInputElement>(null)
+  const [rankLimite, setRankLimite] = useState(RANK_PAGE)
 
   const load = useCallback(async (refresh = false) => {
     setLoading(true)
@@ -130,6 +133,37 @@ export default function App() {
     if (!board) return []
     return matchesForaDoFiltro(board.municipios, { mesos, busca, faixa, prios })
   }, [board, mesos, busca, faixa, prios])
+
+  const contagemPorMeso = useMemo(() => {
+    const mapa = new Map<string, number>()
+    if (!board) return mapa
+    for (const m of board.municipios) {
+      const nome = m.mesorregiao || '—'
+      mapa.set(nome, (mapa.get(nome) || 0) + 1)
+    }
+    return mapa
+  }, [board])
+
+  const contagens = useMemo(() => {
+    if (!board) {
+      return { naMeso: 0, comMapa: 0, semMapa: 0 }
+    }
+    const naMeso = mesos.length
+      ? board.municipios.filter((m) => mesos.includes(m.mesorregiao || '')).length
+      : 0
+    const comMapa = visivel.filter(coordenadaMapaValida).length
+    return { naMeso, comMapa, semMapa: visivel.length - comMapa }
+  }, [board, mesos, visivel])
+
+  useEffect(() => {
+    setRankLimite(RANK_PAGE)
+  }, [mesos, busca, faixa, prios])
+
+  const rankVisivel = useMemo(
+    () => visivel.slice(0, rankLimite),
+    [visivel, rankLimite],
+  )
+  const rankRestantes = Math.max(0, visivel.length - rankLimite)
 
   const filtroVazio = !visivel.length && Boolean(board?.municipios.length)
 
@@ -338,9 +372,13 @@ export default function App() {
               value={mesos[0] || ''}
               onChange={(e) => setMesos(e.target.value ? [e.target.value] : [])}
             >
-              <option value="">Todas</option>
+              <option value="">
+                Todas ({board.meta.cobertura || board.municipios.length})
+              </option>
               {board.meta.mesorregioes.map((m) => (
-                <option key={m} value={m}>{m}</option>
+                <option key={m} value={m}>
+                  {m} ({contagemPorMeso.get(m) ?? '—'})
+                </option>
               ))}
             </select>
           </label>
@@ -410,21 +448,38 @@ export default function App() {
           <strong className="kpi-value">{filtroVazio ? '—' : kpis.n}</strong>
           <span className="kpi-delta">
             {filtroVazio
-              ? 'nenhum no filtro atual'
-              : `${kpis.n} no filtro · ${board.meta.cobertura}/${board.meta.meta_municipios} Oracle`}
+              ? `nenhum no filtro · base ${board.meta.cobertura}/${board.meta.meta_municipios} (Oracle)`
+              : [
+                  `base ${board.meta.cobertura}/${board.meta.meta_municipios} PR`,
+                  mesos.length ? `${contagens.naMeso} na mesorregião IBGE` : null,
+                  contagens.semMapa > 0
+                    ? `${contagens.comMapa} no mapa · ${contagens.semMapa} sem coordenada`
+                    : null,
+                ]
+                  .filter(Boolean)
+                  .join(' · ')}
           </span>
         </article>
         <article className="kpi">
           <span className="kpi-label">Procedimentos SIA</span>
           <strong className="kpi-value">{filtroVazio ? '—' : fmtInt(kpis.sia)}</strong>
           <span className="kpi-delta">
-            {filtroVazio ? 'ajuste o filtro' : `${board.meta.meses.length} competências`}
+            {filtroVazio ? 'ajuste o filtro' : `${board.meta.meses.length} competências no painel`}
           </span>
         </article>
         <article className="kpi">
           <span className="kpi-label">Fisioterapeutas</span>
           <strong className="kpi-value">{filtroVazio ? '—' : fmtInt(kpis.fisios)}</strong>
-          <span className="kpi-delta">{filtroVazio ? '—' : 'CNES · recorte'}</span>
+          <span
+            className="kpi-delta"
+            title={
+              [board.meta.cnes_ingestao_em && `ingestão ${board.meta.cnes_ingestao_em}`, board.meta.cnes_ingestao_obs]
+                .filter(Boolean)
+                .join(' · ') || undefined
+            }
+          >
+            {filtroVazio ? '—' : 'soma CNES no recorte filtrado'}
+          </span>
         </article>
         <article className="kpi">
           <span className="kpi-label">Índice med / média</span>
@@ -517,17 +572,28 @@ export default function App() {
           aria-label="Ranking"
         >
           <div className="ranking-head">
-            <h2>Ranking</h2>
+            <h2>
+              Ranking
+              {visivel.length > 0 && (
+                <span className="ranking-total"> · {visivel.length}</span>
+              )}
+            </h2>
             <button type="button" className="ghost" onClick={() => setDrawer((d) => !d)}>
               {drawer ? 'Recolher (R)' : 'Abrir (R)'}
             </button>
           </div>
           {drawer && (
-            <div className="ranking-list">
+            <div className="ranking-list" role="list">
               {visivel.length === 0 && (
                 <p className="empty">Nenhum município neste filtro.</p>
               )}
-              {visivel.slice(0, 80).map((m, i) => (
+              {visivel.length > rankLimite && (
+                <p className="ranking-page-hint">
+                  Lista {rankVisivel.length} de {visivel.length} — o mapa e os KPIs usam os {visivel.length}{' '}
+                  do filtro (este botão não limita os pinos).
+                </p>
+              )}
+              {rankVisivel.map((m, i) => (
                 <button
                   key={m.codigo_ibge}
                   type="button"
@@ -547,6 +613,25 @@ export default function App() {
                   />
                 </button>
               ))}
+              {rankRestantes > 0 && (
+                <button
+                  type="button"
+                  className="ghost rank-more"
+                  title="Só amplia o ranking; os marcadores no mapa já incluem todo o filtro"
+                  onClick={() => setRankLimite((n) => n + RANK_PAGE)}
+                >
+                  Mostrar mais {Math.min(rankRestantes, RANK_PAGE)} ({rankRestantes} restantes)
+                </button>
+              )}
+              {visivel.length > RANK_PAGE && rankRestantes === 0 && (
+                <button
+                  type="button"
+                  className="ghost rank-more"
+                  onClick={() => setRankLimite(RANK_PAGE)}
+                >
+                  Recolher lista
+                </button>
+              )}
             </div>
           )}
           {selected && (
@@ -562,7 +647,17 @@ export default function App() {
       </main>
 
       <footer className="foot">
-        <span>IBGE · DATASUS SIA/SUS · CNES · Oracle FIAP · ODS 3.8</span>
+        <span className="foot-meta" title={board.meta.cnes_ingestao_obs || undefined}>
+          {[
+            board.meta.sia_competencia_de &&
+              board.meta.sia_competencia_ate &&
+              `SIA ${board.meta.sia_competencia_de}–${board.meta.sia_competencia_ate}`,
+            board.meta.cnes_ingestao_em && `CNES ${board.meta.cnes_ingestao_em}`,
+            'IBGE · DATASUS · Oracle FIAP',
+          ]
+            .filter(Boolean)
+            .join(' · ')}
+        </span>
         <button type="button" className="ghost" onClick={() => void load(true)}>Atualizar</button>
       </footer>
     </div>

@@ -249,9 +249,44 @@ A ingestão noturna (`python -m src.ingestao.overnight`) segue a mesma cadeia de
 
 Nesta carga estadual a LSTM **não venceu** a média móvel no MAE. Próximos passos: mais histórico, features de CNES e população, e normalização por habitante.
 
-Índice (0–100; prioridade baixa/média/alta), recalculado para os **399** municípios:
+### Índice de vazio (cálculo)
 
-`∝ demanda prevista / 10 mil hab. − fisios / 10 mil hab. + 0,5 × % idosos`
+Implementação: [`src/indice.py`](src/indice.py) (`python -m src.indice`). Saída em `REABMAP_INDICE` (um registro por município do recorte).
+
+O índice é um **proxy relativo** (0–100), não meta clínica do SUS: compara municípios **entre si** na mesma rodada de cálculo. Valores altos indicam combinação de **demanda prevista alta por habitante**, **oferta CNES baixa por habitante** e **população envelhecida** (peso menor).
+
+**Entradas por município**
+
+| Campo | Origem |
+|--------|--------|
+| `demanda_3m` | Soma dos 3 meses **previstos** em `REABMAP_PREDICAO` |
+| `populacao`, `fisioterapeutas`, `fisios_por_10k`, `pct_idosos` | `REABMAP_MUNICIPIO` (IBGE + CNES na ingestão) |
+
+**Passos**
+
+1. `demanda_por_10k = (demanda_3m ÷ população) × 10.000` (população mínima 1 para evitar divisão por zero).
+2. Para todos os municípios da rodada, padronização **z-score** (média e desvio populacional, `ddof=0`):
+   - `bruto = z(demanda_por_10k) − z(fisios_por_10k) + 0,5 × z(pct_idosos)`
+   - Na prática: `fisios_por_10k` e `pct_idosos` ausentes entram como 0 antes do `z`.
+3. **Min–max** entre o menor e o maior `bruto` da rodada:  
+   `indice_vazio = (bruto − min) ÷ (max − min) × 100`, arredondado em **1 casa**.  
+   Se todos os `bruto` forem iguais, `indice_vazio = 50`.
+4. **Prioridade** (`pd.cut`): `baixa` &lt; 33, `media` 33–66, `alta` &gt; 66.
+
+Intuição em uma linha: **mais demanda prevista por 10 mil**, **menos fisios por 10 mil** e **mais idosos** → índice sobe após a normalização.
+
+**Painel FisioMAPA e API (`/api/board`):**
+
+| O quê | Origem no board |
+|--------|------------------|
+| `indice_vazio`, `prioridade`, `demanda_3m`, `demanda_por_10k` | `REABMAP_INDICE` (demanda = soma das 3 previsões **na época** de `src.indice`) |
+| Barras tracejadas e `predicoes[]` | `REABMAP_PREDICAO` (leitura direta, atual) |
+| `fisioterapeutas`, `populacao` | `REABMAP_MUNICIPIO` |
+| `fisios_por_10k` no JSON do board | **Recálculo na API** só para exibição: `fisioterapeutas ÷ população × 10.000` com o cadastro atual. **Não** vem de `REABMAP_PREDICAO`. |
+
+A parte de **demanda** do índice sempre nasce das previsões (tabela de predição), gravada no índice quando você roda `python -m src.indice`. Já a taxa de **oferta** (`fisios_por_10k`) no índice foi calculada com o CNES daquela rodada; o painel pode mostrar uma taxa CNES+IBGE mais nova sem mudar o `indice_vazio` até recalcular o índice.
+
+**Recálculo:** após novo treino ou mudança relevante em CNES/população, pipeline → `python -m src.indice` (também na ingestão noturna).
 
 ## 7. Interface (FisioMAPA)
 

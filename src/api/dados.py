@@ -107,6 +107,40 @@ def competencias_status(painel: pd.DataFrame) -> tuple[list[str], list[str], lis
     return meses, preliminares, completas, {m: int(v) for m, v in totais.items()}
 
 
+def _meta_fontes_dados(meses: list[str]) -> dict[str, Any]:
+    sia_de = rotulo_mes(meses[0]) if meses else ""
+    sia_ate = rotulo_mes(meses[-1]) if meses else ""
+    cnes_obs = ""
+    cnes_em = ""
+    try:
+        from src.db.persistencia import conectar
+
+        with conectar() as conn:
+            with conn.cursor() as cur:
+                cur.execute(
+                    """
+                    SELECT observacao, executado_em
+                    FROM reabmap_ingestao_log
+                    WHERE etapa = 'cnes' AND status = 'ok'
+                    ORDER BY id DESC
+                    FETCH FIRST 1 ROW ONLY
+                    """
+                )
+                row = cur.fetchone()
+                if row:
+                    cnes_obs = str(row[0] or "")[:220]
+                    if row[1] is not None:
+                        cnes_em = row[1].strftime("%d/%m/%Y %H:%M")
+    except Exception:
+        pass
+    return {
+        "sia_competencia_de": sia_de,
+        "sia_competencia_ate": sia_ate,
+        "cnes_ingestao_em": cnes_em,
+        "cnes_ingestao_obs": cnes_obs,
+    }
+
+
 def carregar_metricas() -> dict[str, Any]:
     metricas_p = MODELS_DIR / "metricas.json"
     if not metricas_p.exists():
@@ -115,6 +149,27 @@ def carregar_metricas() -> dict[str, Any]:
         return json.loads(metricas_p.read_text(encoding="utf-8"))
     except (OSError, json.JSONDecodeError):
         return {}
+
+
+def _sincronizar_fisios_por_10k(municipios: list[dict[str, Any]]) -> None:
+    """Taxa exibida = CNES÷IBGE agora; avisa se o índice gravou outro valor."""
+    for m in municipios:
+        try:
+            fis = int(m.get("fisioterapeutas") or 0)
+            pop = int(m.get("populacao") or 0)
+        except (TypeError, ValueError):
+            continue
+        if pop <= 0:
+            continue
+        calc = round(fis / pop * 10000.0, 2)
+        gravado = m.get("fisios_por_10k")
+        if gravado is not None:
+            try:
+                if abs(float(gravado) - calc) > 0.15:
+                    m["fisios_por_10k_indice"] = float(gravado)
+            except (TypeError, ValueError):
+                pass
+        m["fisios_por_10k"] = calc
 
 
 def _df_records(df: pd.DataFrame) -> list[dict[str, Any]]:
@@ -164,6 +219,7 @@ def montar_board(preferir_snapshot: bool = False) -> dict[str, Any]:
             if col not in base.columns:
                 base[col] = None
         municipios = _df_records(base)
+        _sincronizar_fisios_por_10k(municipios)
 
     predicoes = _df_records(pred) if not pred.empty else []
     sia = _df_records(
@@ -189,6 +245,8 @@ def montar_board(preferir_snapshot: bool = False) -> dict[str, Any]:
         }
     )
 
+    fontes = _meta_fontes_dados(meses)
+
     return {
         "meta": {
             "produto": "FisioMAPA",
@@ -206,6 +264,7 @@ def montar_board(preferir_snapshot: bool = False) -> dict[str, Any]:
             "mesorregioes": mesorregioes,
             "modelo_label": modelo_label,
             "modelo_raw": modelo_raw,
+            **fontes,
         },
         "metricas": metricas,
         "municipios": municipios,

@@ -1,5 +1,5 @@
 import type { Municipio, Predicao } from '../types'
-import { fmtAtend, fmtInt, fmtNum, mediaMensalPrevista } from '../utils'
+import { fmtAtend, fmtInt, fmtNum, fisiosPor10k, mediaMensalPrevista } from '../utils'
 
 function rotuloPrioridade(p: string | undefined): string {
   if (p === 'media') return 'média'
@@ -47,6 +47,12 @@ export function MunDetail({
   const temFisios = Number.isFinite(nFisios)
   const pop = Number(m.populacao)
   const temPop = Number.isFinite(pop) && pop > 0
+  const taxaOferta = temPop ? fisiosPor10k(nFisios, pop) : null
+  const taxaIndice = Number(m.fisios_por_10k_indice)
+  const taxaIndiceDiverge =
+    taxaOferta != null &&
+    Number.isFinite(taxaIndice) &&
+    Math.abs(taxaIndice - taxaOferta) > 0.15
 
   const popup = variant === 'popup'
 
@@ -81,15 +87,26 @@ export function MunDetail({
         </p>
         {popup ? (
           <p className="mun-oferta-frase mun-oferta-taxa">
-            <b>{Number.isFinite(Number(m.fisios_por_10k)) ? fmtNum(m.fisios_por_10k, 2) : '—'}</b>
+            <b>{taxaOferta == null ? '—' : fmtNum(taxaOferta, 2)}</b>
             {' por 10 mil habitantes'}
             <span className={`mun-veredito ${prio}`}>{vereditoVazio(prio)}</span>
           </p>
         ) : (
           <p className="mun-oferta-frase">
-            <b>{Number.isFinite(Number(m.fisios_por_10k)) ? fmtNum(m.fisios_por_10k, 2) : '—'}</b>
+            <b>{taxaOferta == null ? '—' : fmtNum(taxaOferta, 2)}</b>
             {' por 10 mil habitantes — '}
             {vereditoVazio(prio)} (índice {fmtNum(m.indice_vazio)}, prioridade {rotuloPrioridade(prio)})
+          </p>
+        )}
+        {temFisios && temPop && taxaOferta != null && (
+          <p className="mun-caption mun-oferta-formula">
+            {fmtInt(nFisios)} ÷ {fmtInt(pop)} habitantes × 10.000 = {fmtNum(taxaOferta, 2)}
+          </p>
+        )}
+        {taxaIndiceDiverge && (
+          <p className="mun-caption mun-oferta-formula">
+            Índice de vazio usou {fmtNum(taxaIndice, 2)}/10 mil no último recálculo (pode diferir do CNES+IBGE
+            atual).
           </p>
         )}
       </section>

@@ -6,6 +6,8 @@ export interface Municipio {
   demanda_3m?: number | null
   demanda_por_10k?: number | null
   fisios_por_10k?: number | null
+  /** Taxa gravada no REABMAP_INDICE quando diverge do recálculo CNES+IBGE */
+  fisios_por_10k_indice?: number | null
   pct_idosos?: number | null
   indice_vazio: number
   prioridade: Prioridade
@@ -54,6 +56,10 @@ export interface BoardMeta {
   mesorregioes: string[]
   modelo_label: string
   modelo_raw: string
+  sia_competencia_de?: string
+  sia_competencia_ate?: string
+  cnes_ingestao_em?: string
+  cnes_ingestao_obs?: string
 }
 
 export interface Metricas {

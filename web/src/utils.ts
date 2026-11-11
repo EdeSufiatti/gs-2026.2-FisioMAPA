@@ -50,6 +50,24 @@ export function normalizarTexto(s: string): string {
     .replace(/\p{M}/gu, '')
 }
 
+/** Oferta CNES por 10 mil hab.: (fisioterapeutas ÷ população) × 10.000 */
+export function fisiosPor10k(fisioterapeutas: unknown, populacao: unknown): number | null {
+  const fis = Number(fisioterapeutas)
+  const pop = Number(populacao)
+  if (!Number.isFinite(fis) || !Number.isFinite(pop) || pop <= 0) return null
+  return (fis / pop) * 10000
+}
+
+/** Evita (0,0) e null — `Number(null) === 0` não entra no mapa. */
+export function coordenadaMapaValida(m: Municipio): boolean {
+  if (m.lat == null || m.lon == null) return false
+  const lat = Number(m.lat)
+  const lon = Number(m.lon)
+  if (!Number.isFinite(lat) || !Number.isFinite(lon)) return false
+  if (Math.abs(lat) < 0.02 && Math.abs(lon) < 0.02) return false
+  return true
+}
+
 export function matchMunicipio(m: Municipio, busca: string): boolean {
   const q = normalizarTexto(busca.trim())
   if (!q) return true
@@ -232,9 +250,7 @@ export function modeloAtivo(raw: string): 'lstm' | 'mm' | 'ridge' | null {
 }
 
 export function centroMapa(pontos: Municipio[]): { center: [number, number]; zoom: number } {
-  const valid = pontos.filter(
-    (p) => Number.isFinite(Number(p.lat)) && Number.isFinite(Number(p.lon)),
-  )
+  const valid = pontos.filter(coordenadaMapaValida)
   if (!valid.length) return { center: [-24.7, -51.5], zoom: 6 }
   const lats = valid.map((p) => Number(p.lat))
   const lons = valid.map((p) => Number(p.lon))
