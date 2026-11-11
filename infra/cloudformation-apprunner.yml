@@ -1,0 +1,124 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  FisioMAPA — ECR + App Runner (API+SPA). Banco Oracle FIAP via Secrets Manager.
+  Domínio customizado fisiomapa.gofisio.com.br (associe DNS conforme Outputs).
+
+Parameters:
+  ServiceName:
+    Type: String
+    Default: fisiomapa
+  DomainName:
+    Type: String
+    Default: fisiomapa.gofisio.com.br
+  ImageTag:
+    Type: String
+    Default: latest
+  OracleSecretArn:
+    Type: String
+    Description: >
+      ARN do segredo JSON com ORACLE_USER, ORACLE_PASSWORD (e opcional HOST/PORT/SERVICE).
+
+Resources:
+  EcrRepository:
+    Type: AWS::ECR::Repository
+    Properties:
+      RepositoryName: !Ref ServiceName
+      ImageScanningConfiguration:
+        ScanOnPush: true
+      LifecyclePolicy:
+        LifecyclePolicyText: |
+          {"rules":[{"rulePriority":1,"description":"Keep last 5","selection":{"tagStatus":"any","countType":"imageCountMoreThan","countNumber":5},"action":{"type":"expire"}}]}
+
+  AppRunnerEcrAccessRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: build.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      ManagedPolicyArns:
+        - arn:aws:iam::aws:policy/service-role/AWSAppRunnerServicePolicyForECRAccess
+
+  AppRunnerInstanceRole:
+    Type: AWS::IAM::Role
+    Properties:
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Service: tasks.apprunner.amazonaws.com
+            Action: sts:AssumeRole
+      Policies:
+        - PolicyName: ReadOracleSecret
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Effect: Allow
+                Action: secretsmanager:GetSecretValue
+                Resource: !Ref OracleSecretArn
+
+  AppRunnerService:
+    Type: AWS::AppRunner::Service
+    Properties:
+      ServiceName: !Ref ServiceName
+      SourceConfiguration:
+        AuthenticationConfiguration:
+          AccessRoleArn: !GetAtt AppRunnerEcrAccessRole.Arn
+        AutoDeploymentsEnabled: false
+        ImageRepository:
+          ImageRepositoryType: ECR
+          ImageIdentifier: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${ServiceName}:${ImageTag}"
+          ImageConfiguration:
+            Port: "8000"
+            RuntimeEnvironmentVariables:
+              - Name: WEB_DIST
+                Value: /app/web/dist
+              - Name: ORACLE_HOST
+                Value: oracle.fiap.com.br
+              - Name: ORACLE_PORT
+                Value: "1521"
+              - Name: ORACLE_SERVICE
+                Value: ORCL
+            RuntimeEnvironmentSecrets:
+              - Name: ORACLE_USER
+                Value: !Sub "${OracleSecretArn}:ORACLE_USER::"
+              - Name: ORACLE_PASSWORD
+                Value: !Sub "${OracleSecretArn}:ORACLE_PASSWORD::"
+      InstanceConfiguration:
+        Cpu: "1 vCPU"
+        Memory: "2 GB"
+        InstanceRoleArn: !GetAtt AppRunnerInstanceRole.Arn
+      HealthCheckConfiguration:
+        Protocol: HTTP
+        Path: /api/health
+        Interval: 10
+        Timeout: 5
+        HealthyThreshold: 1
+        UnhealthyThreshold: 3
+
+  CustomDomain:
+    Type: AWS::AppRunner::CustomDomainAssociation
+    Properties:
+      DomainName: !Ref DomainName
+      ServiceArn: !GetAtt AppRunnerService.ServiceArn
+      EnableWWWSubdomain: false
+
+Outputs:
+  EcrUri:
+    Description: Faça docker push neste repositório antes de atualizar o serviço.
+    Value: !Sub "${AWS::AccountId}.dkr.ecr.${AWS::Region}.amazonaws.com/${ServiceName}"
+  AppRunnerDefaultUrl:
+    Value: !GetAtt AppRunnerService.ServiceUrl
+  CustomDomainName:
+    Value: !Ref DomainName
+  CustomDomainStatus:
+    Value: !GetAtt CustomDomain.Status
+  DnsRecordsHint:
+    Description: >
+      No console App Runner → Domínios personalizados, copie os registros CNAME
+      (validação ACM + apontamento). Crie fisiomapa.gofisio.com.br no DNS do gofisio.com.br.
+    Value: !Sub "https://${DomainName} (após DNS ativo)"

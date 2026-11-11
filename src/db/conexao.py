@@ -1,6 +1,7 @@
 """Conexão com o Oracle FIAP (oracle.fiap.com.br:1521/ORCL).
 
-Credenciais vêm do .env na raiz. Nunca grave senha neste código.
+Credenciais em `src/api/.env` (ORACLE_*). O `.env` da raiz só entra se a API não
+definir a mesma chave. Nunca grave senha no código.
 O modo thin do oracledb não exige Oracle Instant Client.
 """
 from __future__ import annotations
@@ -13,7 +14,11 @@ import oracledb
 from dotenv import load_dotenv
 
 RAIZ = Path(__file__).resolve().parents[2]
-load_dotenv(RAIZ / ".env")
+_API_ENV = RAIZ / "src" / "api" / ".env"
+_ROOT_ENV = RAIZ / ".env"
+# Pipeline: .env na raiz. Oracle (API + qualquer módulo que conecte): src/api/.env prevalece.
+load_dotenv(_ROOT_ENV)
+load_dotenv(_API_ENV, override=True)
 
 
 def dsn() -> str:
@@ -28,8 +33,8 @@ def conectar(tentativas: int = 5, espera_s: float = 8.0):
     password = os.getenv("ORACLE_PASSWORD")
     if not user or not password:
         raise RuntimeError(
-            "Defina ORACLE_USER e ORACLE_PASSWORD no arquivo .env "
-            "(copie de .env.example). A senha não deve ir para o chat nem para o Git."
+            "Defina ORACLE_USER e ORACLE_PASSWORD em src/api/.env "
+            "(copie de src/api/.env.example). A senha não deve ir para o chat nem para o Git."
         )
     ultimo: Exception | None = None
     for i in range(max(1, tentativas)):

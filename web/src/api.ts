@@ -1,5 +1,8 @@
 import type { BoardPayload } from './types'
 
+/** Vazio em dev (proxy Vite) ou no container (mesma origem). Em S3 separado: URL do App Runner. */
+const API_BASE = String(import.meta.env.VITE_API_URL || '').replace(/\/$/, '')
+
 async function parseJson(res: Response): Promise<BoardPayload> {
   const ctype = await res.text()
   const trimmed = ctype.trimStart()
@@ -17,7 +20,7 @@ export async function fetchBoard(refresh = false): Promise<BoardPayload> {
   const qs = refresh ? '?refresh=1' : ''
   let res: Response
   try {
-    res = await fetch(`/api/board${qs}`)
+    res = await fetch(`${API_BASE}/api/board${qs}`)
   } catch {
     throw new Error('API indisponível — rode .\\.venv\\Scripts\\python.exe -m src.api.app')
   }

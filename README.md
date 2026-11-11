@@ -55,7 +55,8 @@ python -m venv .venv
 .venv\Scripts\activate
 python -m pip install -r requirements.txt
 copy .env.example .env
-# preencha ORACLE_USER e ORACLE_PASSWORD (RM e senha do portal FIAP)
+copy src\api\.env.example src\api\.env
+# ORACLE_USER e ORACLE_PASSWORD em src\api\.env (RM e senha do portal FIAP)
 
 python -m src.db.conexao
 python -m src.db.criar_schema
@@ -72,7 +73,7 @@ cd web && npm install      # só na primeira vez do frontend
 | Item | O que fazer |
 |---|---|
 | Python | `.venv` ativo e `pip install -r requirements.txt` |
-| Oracle | `.env` com `ORACLE_USER` e `ORACLE_PASSWORD` (copie de `.env.example`) |
+| Oracle | `src/api/.env` com `ORACLE_*` (copie de `src/api/.env.example`) |
 | Frontend | Uma vez: `cd web && npm install` |
 
 **Dois terminais (Windows ou qualquer SO)**
@@ -112,11 +113,15 @@ cd web && npm run build                # saída em web/dist
 
 Detalhes: [`web/README.md`](web/README.md) e [`AWS_COLOCAR.md`](AWS_COLOCAR.md).
 
-Variáveis principais no `.env` (o arquivo `.env` **não** entra no Git):
+Variáveis de ambiente (arquivos **não** entram no Git):
 
-| Variável | Função |
+| Arquivo | Variáveis |
 |---|---|
-| `ORACLE_*` | Conexão `oracle.fiap.com.br:1521/ORCL` |
+| `src/api/.env` | `ORACLE_*` — conexão FIAP (API, ingestão e treino via `conectar()`) |
+| `.env` (raiz) | `RECORTE`, `SIA_MESES`, `INGEST_*`, `MODELS_DIR` |
+
+| Variável (raiz) | Função |
+|---|---|
 | `RECORTE` | `sudoeste` (padrão no código, 37 mun.), `parana` (399 mun. numa tacada), `regioes` (Paraná mesorregião a mesorregião; o overnight força este modo) ou `brasil` (cadastro nacional) |
 | `SIA_MESES` | Competências SIA oficiais. Uso atual: **12** (set/2025 a ago/2026). Mínimo **9**: com lookback 3 + horizonte 3, rende 4 janelas por município |
 
