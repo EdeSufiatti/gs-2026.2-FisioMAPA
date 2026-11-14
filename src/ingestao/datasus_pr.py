@@ -178,7 +178,16 @@ def _ibge7(codigo6, mapa: dict[str, int]) -> int | None:
 
 
 def mapa_ibge6_para_7(codigos7: list[int]) -> dict[str, int]:
-    return {str(int(c))[:6]: int(c) for c in codigos7}
+    # A relação depende de um catálogo: rejeitar formato inválido e colisões.
+    mapa = {}
+    for codigo in codigos7:
+        texto = str(codigo)
+        if not re.fullmatch(r"[1-9][0-9]{6}", texto):
+            raise ValueError("Catálogo IBGE exige códigos inteiros de sete dígitos.")
+        if texto[:6] in mapa:
+            raise ValueError("Catálogo IBGE duplicado ou ambíguo em seis dígitos.")
+        mapa[texto[:6]] = int(texto)
+    return mapa
 
 
 def _dbc_para_dbf_temp(dbc: Path, pasta: Path) -> Path:
@@ -330,11 +339,9 @@ def baixar_cnes_fisioterapeutas(codigos7: list[int]) -> pd.Series:
         try:
             nomes = _meses_recentes(_listar(CNES_PF_DIR, f"PF{uf}"), f"PF{uf}", 1)
         except Exception as exc:
-            print(f"Aviso: não listei PF{uf}: {exc}", flush=True)
-            continue
+            raise RuntimeError(f"Falha de obtenção CNES PF{uf}; consolidação interrompida.") from exc
         if not nomes:
-            print(f"Aviso: DATASUS não listou PF{uf}.", flush=True)
-            continue
+            raise RuntimeError(f"Arquivo CNES PF{uf} ausente; consolidação interrompida.")
         try:
             partes.append(processar_cnes_arquivo(nomes[-1], mapa))
         except ContagemCNESIncompletaError:
@@ -342,11 +349,13 @@ def baixar_cnes_fisioterapeutas(codigos7: list[int]) -> pd.Series:
             # zero no merge de baixar.py; a decisão metodológica está pendente.
             raise
         except Exception as exc:
-            print(f"Falha no CNES {nomes[-1]}: {exc} — seguindo", flush=True)
+            raise RuntimeError(f"Falha de processamento CNES PF{uf}; consolidação interrompida.") from exc
     if not partes:
         raise RuntimeError("O FTP do DATASUS não listou arquivos CNES-PF utilizáveis.")
     juntos = pd.concat(partes)
-    return juntos.groupby(juntos.index).sum().rename("fisioterapeutas")
+    if not juntos.index.is_unique:
+        raise ValueError("Município CNES repetido entre arquivos; não somar estoques.")
+    return juntos.sort_index().rename("fisioterapeutas")
 
 
 # Compatibilidade com imports antigos do pipeline.

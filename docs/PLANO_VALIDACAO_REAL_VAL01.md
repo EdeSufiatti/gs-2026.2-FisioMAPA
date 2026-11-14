@@ -1,5 +1,9 @@
 # VAL-01 — Auditoria dos dados reais existentes
 
+> **Estado vigente — 14/11/2026, lote 2:** o pedido explícito desta rodada autorizou acesso Oracle somente leitura e substituiu a espera por autorização dos registros históricos abaixo. Foram executadas Q00–Q16 e C01–C03, sem DML/DDL/procedimentos, commit ou registro de logs no banco. Evidências em `data/auditoria_20261114_lote2/oracle_leitura/manifesto.json`; executor opt-in em `scripts/auditoria/executar_val01_leitura.py`; resultados e limites na seção K da [auditoria consolidada](AUDITORIA_CONSOLIDADA_DADOS.md). **Execução técnica concluída; validação de procedência/semântica e saneamento continuam pendentes.** As seções seguintes preservam o plano e a checklist anteriores; “não autorizado/não executado” nelas descreve aquelas etapas.
+
+Os parâmetros executados foram início `2023-09`, fim `2026-08`, UF `41`, para confrontar as 36 competências do CSV. Inventário global Q03 separou 5.571 municípios cadastrados do universo PR de 399. Consultas têm snapshots individuais; não foi certificada ausência de escritores concorrentes. A tentativa restrita falhou com DPY-6005; a repetição autorizada com rede concluiu às 06:14:52 (America/Bahia) de 14/11/2026. Senha, usuário e DSN não constam dos relatórios. O SQL aprovado permaneceu byte a byte igual.
+
 Data: **10/11/2026**. Branch: feature/auditoria-eda-ml-georgia.
 Situação: **preparado para revisão; não executado no Oracle**. Nenhuma conexão,
 consulta ao banco, ingestão, alteração de histórico, download ou treinamento foi

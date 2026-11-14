@@ -1,0 +1,10 @@
+# Ambiente observado na reprodução EDA de 14/11/2026 (Python 3.14.4).
+# Não instala TensorFlow nem habilita treinamento. Nada foi instalado neste lote.
+pandas==3.0.2
+numpy==2.4.4
+matplotlib==3.10.9
+ipython==9.13.0
+nbformat==5.10.4
+nbclient==0.10.4
+ipykernel==7.2.0
+jupyter-client==8.8.0

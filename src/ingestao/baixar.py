@@ -16,6 +16,7 @@ from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
+import numpy as np
 
 from src.caminhos import SIA_MESES, garantir_pastas
 from src.db.criar_schema import garantir_schema
@@ -172,15 +173,23 @@ def _enriquecer_cnes(cadastro: pd.DataFrame, log_path: Path | None = None) -> pd
         .reset_index()
     )
     limpar_lixo_reabmap(melhor_temp_dir())
-    out = cadastro.drop(columns=["fisioterapeutas"], errors="ignore")
-    out = out.merge(estoque, on="codigo_ibge", how="left")
-    out["fisioterapeutas"] = out["fisioterapeutas"].fillna(0).astype(int)
+    if estoque["codigo_ibge"].isna().any():
+        raise ValueError("Estoque CNES contém código municipal ausente.")
+    contagens = pd.to_numeric(estoque["fisioterapeutas"], errors="raise")
+    if ((~np.isfinite(contagens) | contagens.lt(0) | contagens.mod(1).ne(0)) & contagens.notna()).any():
+        raise ValueError("Contagem CNES deve ser inteira, finita e não negativa.")
+    estoque["fisioterapeutas"] = contagens.astype("Int64")
+    out = cadastro.drop(columns=["fisioterapeutas", "fisios_por_10k"], errors="ignore")
+    out = out.merge(estoque, on="codigo_ibge", how="left", validate="one_to_one")
+    out["fisioterapeutas"] = out["fisioterapeutas"].astype("Int64")
+    populacao = pd.to_numeric(out["populacao"], errors="raise").astype("Float64")
+    populacao = populacao.where(populacao.gt(0) & np.isfinite(populacao))
     out["fisios_por_10k"] = (
-        out["fisioterapeutas"] / out["populacao"].clip(lower=1) * 10000
+        out["fisioterapeutas"] / populacao * 10000
     ).round(2)
     out["fonte"] = (
         out["fonte"].astype(str)
-        + "; CNES PFPR, CBO família 2236 (contagem agregada, sem identificação)"
+        + "; CNES PF, CBO família 2236 (IDs distintos por município; oferta SUS não verificada)"
     )
     out["simulado"] = False
     return out

@@ -2,6 +2,9 @@
 from __future__ import annotations
 
 from datetime import datetime
+from decimal import Decimal
+from numbers import Real
+import math
 
 import pandas as pd
 
@@ -137,7 +140,7 @@ def gravar_municipios(df: pd.DataFrame) -> int:
             "lon": None if pd.isna(rec.get("lon")) else float(rec["lon"]),
             "populacao": None if pd.isna(rec.get("populacao")) else int(rec["populacao"]),
             "pct_idosos": None if pd.isna(rec.get("pct_idosos")) else float(rec["pct_idosos"]),
-            "fisioterapeutas": 0 if pd.isna(rec.get("fisioterapeutas")) else int(rec["fisioterapeutas"]),
+            "fisioterapeutas": None if pd.isna(rec.get("fisioterapeutas")) else int(rec["fisioterapeutas"]),
             "fisios_por_10k": None if pd.isna(rec.get("fisios_por_10k")) else float(rec["fisios_por_10k"]),
             "mesorregiao": _meso_semente(codigo, rec.get("mesorregiao")),
             "fonte": str(rec.get("fonte") or "")[:240],
@@ -335,7 +338,33 @@ def ler_indice(*, preservar_flags: bool = False) -> pd.DataFrame:
     )
 
 
+def _valor_previsao(valor, campo: str, *, opcional: bool = False) -> float | None:
+    """Preserva zero; baseline ausente é NULL, nunca a previsão principal."""
+    if not pd.api.types.is_scalar(valor):
+        raise ValueError(f"{campo}: valor deve ser escalar numérico.")
+    if pd.isna(valor):
+        if opcional:
+            return None
+        raise ValueError(f"{campo}: previsão principal ausente.")
+    if isinstance(valor, bool) or not isinstance(valor, (Real, Decimal)):
+        raise ValueError(f"{campo}: valor deve ser numérico.")
+    numero = float(valor)
+    if not math.isfinite(numero) or numero < 0:
+        raise ValueError(f"{campo}: previsão deve ser finita e não negativa.")
+    return numero
+
+
 def gravar_predicoes(df: pd.DataFrame) -> int:
+    """Valida o lote antes de conectar; baseline opcional mantém NULL/zero.
+
+    Não gera previsões nem completa baseline com o modelo principal. A operação
+    de escrita continua restrita ao caminho operacional autorizado, não usado
+    pela auditoria ou pelos testes (que injetam uma conexão falsa).
+    """
+    if not isinstance(df, pd.DataFrame):
+        raise ValueError("Previsões devem ser um DataFrame.")
+    if df.empty:
+        return 0
     agora = datetime.now()
     binds = []
     for rec in df.to_dict("records"):
@@ -343,8 +372,8 @@ def gravar_predicoes(df: pd.DataFrame) -> int:
             int(rec["codigo_ibge"]),
             str(rec["municipio"])[:80],
             str(rec["ano_mes"]),
-            float(rec["previsto"]),
-            float(rec.get("previsto_baseline") or rec["previsto"]),
+            _valor_previsao(rec.get("previsto"), "previsto"),
+            _valor_previsao(rec.get("previsto_baseline"), "previsto_baseline", opcional=True),
             _bool_int(rec.get("simulado", False)),
             agora,
         ])
