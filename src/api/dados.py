@@ -7,13 +7,20 @@ oficial do código IBGE (2 dígitos). Snapshot não alimenta o /api/board.
 from __future__ import annotations
 
 import json
+import os
+import re
+from decimal import Decimal, InvalidOperation
+from numbers import Integral, Real
 from pathlib import Path
 from typing import Any
 
 import pandas as pd
 
-from src.caminhos import MODELS_DIR, RAIZ
 from src.ingestao.recorte import TOTAL_MUNICIPIOS_PR
+from src.tratamento.painel import ATRIBUTOS_MUNICIPAIS, preparar_painel
+
+# Importar a API não lê .env, artefatos, snapshots nem abre conexão.
+RAIZ = Path(__file__).resolve().parents[2]
 
 UFS = {
     11: ("RO", "Rondônia", "Norte"),
@@ -96,15 +103,18 @@ def enriquecer(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def competencias_status(painel: pd.DataFrame) -> tuple[list[str], list[str], list[str], dict[str, int]]:
+    """Competências observadas; volume não comprova revisão/completude oficial.
+
+    Mantém os quatro elementos do contrato legado, sem a heurística que
+    excluía meses de baixa produção. A segunda lista fica vazia porque não
+    dispomos de evidência oficial de competências preliminares.
+    """
     if painel is None or painel.empty:
         return [], [], [], {}
     totais = painel.groupby("ano_mes")["atendimentos"].sum().sort_index()
     totais.index = totais.index.astype(str)
     meses = list(totais.index)
-    mediana = float(totais.median()) if len(totais) else 0.0
-    preliminares = [m for m, v in totais.items() if mediana > 0 and float(v) < 0.3 * mediana]
-    completas = [m for m in meses if m not in preliminares]
-    return meses, preliminares, completas, {m: int(v) for m, v in totais.items()}
+    return meses, [], meses.copy(), {m: int(v) for m, v in totais.items()}
 
 
 def _meta_fontes_dados(meses: list[str]) -> dict[str, Any]:
@@ -119,7 +129,7 @@ def _meta_fontes_dados(meses: list[str]) -> dict[str, Any]:
             with conn.cursor() as cur:
                 cur.execute(
                     """
-                    SELECT observacao, executado_em
+                    SELECT executado_em
                     FROM reabmap_ingestao_log
                     WHERE etapa = 'cnes' AND status = 'ok'
                     ORDER BY id DESC
@@ -128,9 +138,10 @@ def _meta_fontes_dados(meses: list[str]) -> dict[str, Any]:
                 )
                 row = cur.fetchone()
                 if row:
-                    cnes_obs = str(row[0] or "")[:220]
-                    if row[1] is not None:
-                        cnes_em = row[1].strftime("%d/%m/%Y %H:%M")
+                    # Não publicar texto livre de logs nem inferir origem oficial.
+                    cnes_obs = "Log de ingestão disponível; origem oficial não verificada."
+                    if row[0] is not None:
+                        cnes_em = row[0].strftime("%d/%m/%Y %H:%M")
     except Exception:
         pass
     return {
@@ -142,7 +153,8 @@ def _meta_fontes_dados(meses: list[str]) -> dict[str, Any]:
 
 
 def carregar_metricas() -> dict[str, Any]:
-    metricas_p = MODELS_DIR / "metricas.json"
+    pasta = Path(os.getenv("MODELS_DIR", "models"))
+    metricas_p = (pasta if pasta.is_absolute() else RAIZ / pasta) / "metricas.json"
     if not metricas_p.exists():
         return {}
     try:
@@ -151,40 +163,155 @@ def carregar_metricas() -> dict[str, Any]:
         return {}
 
 
-def _sincronizar_fisios_por_10k(municipios: list[dict[str, Any]]) -> None:
-    """Taxa exibida = CNES÷IBGE agora; avisa se o índice gravou outro valor."""
-    for m in municipios:
+class DadosBoardInvalidosError(ValueError):
+    """Diagnóstico sem valores brutos de conexão, logs ou credenciais."""
+
+    def __init__(self, relatorio: dict[str, Any]) -> None:
+        self.relatorio = relatorio
+        super().__init__("Board bloqueado por inconsistências dos consumidores.")
+
+
+def _codigo(valor: object) -> int:
+    if isinstance(valor, bool) or not isinstance(valor, (str, Integral)):
+        raise ValueError("Código municipal inválido.")
+    if not re.fullmatch(r"[1-9][0-9]{6}", str(valor)):
+        raise ValueError("Código municipal inválido.")
+    return int(valor)
+
+
+def _numero(valor: object) -> Decimal:
+    if isinstance(valor, bool) or not isinstance(valor, (Integral, Real, Decimal)):
+        raise ValueError("Número inválido.")
+    try:
+        numero = Decimal(str(valor))
+    except InvalidOperation as exc:
+        raise ValueError("Número inválido.") from exc
+    if not numero.is_finite():
+        raise ValueError("Número inválido.")
+    return numero
+
+
+def _validar_consumidores(indice: pd.DataFrame, pred: pd.DataFrame, painel: pd.DataFrame) -> None:
+    """Bloqueia índice obsoleto/inválido e previsões inválidas sem recalculá-los."""
+    problemas: dict[str, list] = {}
+
+    def registrar(regra, posicao):
+        problemas.setdefault(regra, []).append(posicao)
+
+    colunas = {"codigo_ibge", "municipio", "demanda_3m", "demanda_por_10k",
+               "indice_vazio", "prioridade", "simulado", *ATRIBUTOS_MUNICIPAIS}
+    if not isinstance(indice, pd.DataFrame) or not colunas.issubset(indice.columns):
+        raise DadosBoardInvalidosError({"indice_colunas_ausentes": True})
+    if indice.columns.duplicated().any():
+        raise DadosBoardInvalidosError({"indice_colunas_duplicadas": True})
+    cadastro = painel.drop_duplicates("codigo_ibge").set_index("codigo_ibge")
+    vistos: set[int] = set()
+    for posicao, linha in enumerate(indice.to_dict("records")):
         try:
-            fis = int(m.get("fisioterapeutas") or 0)
-            pop = int(m.get("populacao") or 0)
-        except (TypeError, ValueError):
+            codigo = _codigo(linha["codigo_ibge"])
+        except ValueError:
+            registrar("indice_codigo_invalido", posicao)
             continue
-        if pop <= 0:
+        if codigo in vistos:
+            registrar("indice_duplicado", posicao)
+        vistos.add(codigo)
+        if codigo not in cadastro.index:
+            registrar("indice_municipio_sem_sia", posicao)
             continue
-        calc = round(fis / pop * 10000.0, 2)
-        gravado = m.get("fisios_por_10k")
-        if gravado is not None:
+        referencia = cadastro.loc[codigo]
+        if linha["municipio"] != referencia["municipio"]:
+            registrar("indice_cadastro_divergente", posicao)
+        for campo in ATRIBUTOS_MUNICIPAIS:
             try:
-                if abs(float(gravado) - calc) > 0.15:
-                    m["fisios_por_10k_indice"] = float(gravado)
-            except (TypeError, ValueError):
-                pass
-        m["fisios_por_10k"] = calc
+                if _numero(linha[campo]) != _numero(referencia[campo]):
+                    registrar("indice_" + campo + "_divergente", posicao)
+            except ValueError:
+                registrar("indice_" + campo + "_invalido", posicao)
+        for campo in ("demanda_3m", "demanda_por_10k", "indice_vazio"):
+            try:
+                numero = _numero(linha[campo])
+                if numero < 0 or (campo == "indice_vazio" and numero > 100):
+                    raise ValueError("Fora do domínio.")
+            except ValueError:
+                registrar("indice_" + campo + "_invalido", posicao)
+        if linha["prioridade"] not in {"alta", "media", "baixa"}:
+            registrar("indice_prioridade_invalida", posicao)
+        flag = linha["simulado"]
+        if not isinstance(flag, (bool, Integral)) or flag != 0:
+            registrar("indice_simulado_ou_flag_invalida", posicao)
+    if vistos != set(cadastro.index):
+        problemas["indice_cobertura_divergente"] = sorted(set(cadastro.index) - vistos)
+
+    if not isinstance(pred, pd.DataFrame) or pred.columns.duplicated().any():
+        raise DadosBoardInvalidosError({"predicoes_estrutura_invalida": True})
+    if not pred.empty:
+        from src.ingestao.sia_qualidade import validar_competencia
+
+        if not {"codigo_ibge", "municipio", "ano_mes", "previsto", "simulado"}.issubset(pred.columns):
+            raise DadosBoardInvalidosError({"predicoes_colunas_ausentes": True})
+        chaves = set()
+        for posicao, linha in enumerate(pred.to_dict("records")):
+            try:
+                codigo = _codigo(linha["codigo_ibge"])
+                competencia = validar_competencia(linha["ano_mes"])
+                if codigo not in vistos or (codigo, competencia) in chaves:
+                    raise ValueError("Chave inválida ou duplicada.")
+                chaves.add((codigo, competencia))
+                if linha["municipio"] != cadastro.loc[codigo, "municipio"]:
+                    raise ValueError("Cadastro divergente.")
+                for campo in ("previsto", "previsto_baseline"):
+                    if campo not in linha:
+                        continue
+                    valor = linha[campo]
+                    if campo == "previsto_baseline" and pd.api.types.is_scalar(valor) and pd.isna(valor):
+                        # Baseline opcional: NULL continua ausente, sem virar zero.
+                        continue
+                    if _numero(valor) < 0:
+                        raise ValueError("Previsão negativa.")
+                flag = linha["simulado"]
+                if not isinstance(flag, (bool, Integral)) or flag != 0:
+                    raise ValueError("Simulação ou flag inválida.")
+            except (ValueError, KeyError):
+                registrar("predicao_invalida", posicao)
+    if problemas:
+        raise DadosBoardInvalidosError(problemas)
 
 
 def _df_records(df: pd.DataFrame) -> list[dict[str, Any]]:
     if df is None or df.empty:
         return []
-    limpo = df.where(pd.notnull(df), None)
+    limpo = df.astype(object).where(pd.notnull(df), None)
     return limpo.to_dict(orient="records")
 
 
-def _ler_oracle() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, str]:
-    from src.db.persistencia import ler_indice, ler_painel, ler_predicoes
+def _recorte_pr(df: pd.DataFrame) -> pd.DataFrame:
+    """Aplica o escopo estadual da API, sem confundir catálogo BR com PR."""
+    if df.empty:
+        return df.copy()
+    if "codigo_ibge" not in df or df.columns.duplicated().any():
+        raise DadosBoardInvalidosError({"estrutura_fonte_invalida": True})
+    try:
+        codigos = df["codigo_ibge"].map(_codigo)
+    except ValueError:
+        raise DadosBoardInvalidosError({"codigo_fonte_invalido": True}) from None
+    return df.loc[codigos.between(4100000, 4199999)].copy()
 
-    indice = enriquecer(ler_indice())
-    pred = enriquecer(ler_predicoes())
-    painel = enriquecer(ler_painel())
+
+def _ler_oracle() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, str]:
+    from src.db.persistencia import ler_indice, ler_municipios, ler_painel, ler_predicoes
+
+    indice = enriquecer(_recorte_pr(ler_indice(preservar_flags=True)))
+    pred = enriquecer(_recorte_pr(ler_predicoes(preservar_flags=True)))
+    painel = enriquecer(_recorte_pr(ler_painel()))
+    cadastro = _recorte_pr(ler_municipios(preservar_flags=True))
+    if "codigo_ibge" not in cadastro or cadastro["codigo_ibge"].duplicated().any():
+        raise DadosBoardInvalidosError({"cadastro_referencia_invalido": True})
+    if "simulado" not in cadastro or any(
+        not isinstance(flag, (bool, Integral)) or flag != 0
+        for flag in cadastro["simulado"]
+    ):
+        raise DadosBoardInvalidosError({"cadastro_simulado_ou_flag_invalida": True})
+    painel.attrs["codigos_cadastro"] = tuple(_codigo(c) for c in cadastro["codigo_ibge"])
     return indice, pred, painel, "oracle"
 
 
@@ -194,15 +321,27 @@ def carregar_fontes(preferir_snapshot: bool = False) -> tuple[pd.DataFrame, pd.D
     return _ler_oracle()
 
 
-def montar_board(preferir_snapshot: bool = False) -> dict[str, Any]:
+def montar_board(
+    preferir_snapshot: bool = False, *, codigos_esperados=None,
+    competencias_esperadas=None, minimo_municipios: int = META_PR,
+) -> dict[str, Any]:
     indice, pred, painel, origem = carregar_fontes(preferir_snapshot=preferir_snapshot)
+
+    painel = preparar_painel(
+        painel,
+        codigos_esperados=(codigos_esperados if codigos_esperados is not None
+                          else painel.attrs.get("codigos_cadastro")),
+        competencias_esperadas=competencias_esperadas,
+        minimo_municipios=minimo_municipios,
+    )
+    _validar_consumidores(indice, pred, painel)
 
     n_mun_indice = int(indice["codigo_ibge"].nunique()) if not indice.empty else 0
     n_mun_sia = int(painel["codigo_ibge"].nunique()) if not painel.empty else 0
-    cobertura = max(n_mun_indice, n_mun_sia)
+    cobertura = min(n_mun_indice, n_mun_sia)
 
-    meses, preliminares, completas, totais_mes = competencias_status(painel)
-    meses_obs_3 = completas[-3:] if completas else meses[-3:]
+    meses, preliminares, observadas, totais_mes = competencias_status(painel)
+    meses_obs_3 = observadas[-3:]
     obs_3 = (
         painel[painel["ano_mes"].astype(str).isin(meses_obs_3)]
         .groupby("codigo_ibge")["atendimentos"]
@@ -214,12 +353,8 @@ def montar_board(preferir_snapshot: bool = False) -> dict[str, Any]:
     municipios: list[dict[str, Any]] = []
     if not indice.empty:
         base = indice.copy()
-        base["demanda_obs_3m"] = base["codigo_ibge"].map(obs_3).fillna(0)
-        for col in ("fisioterapeutas", "populacao", "lat", "lon", "fisios_por_10k", "pct_idosos"):
-            if col not in base.columns:
-                base[col] = None
+        base["demanda_obs_3m"] = base["codigo_ibge"].map(obs_3)
         municipios = _df_records(base)
-        _sincronizar_fisios_por_10k(municipios)
 
     predicoes = _df_records(pred) if not pred.empty else []
     sia = _df_records(
@@ -251,10 +386,23 @@ def montar_board(preferir_snapshot: bool = False) -> dict[str, Any]:
         "meta": {
             "produto": "FisioMAPA",
             "uf": "PR",
-            "meta_municipios": META_PR,
+            "meta_municipios": minimo_municipios,
             "cobertura": cobertura,
             "origem": origem,
-            "parcial": cobertura < META_PR,
+            "parcial": cobertura < minimo_municipios,
+            "validacao_painel": painel.attrs["validacao_painel"],
+            "completude_oficial": "nao_verificada",
+            "procedencia_oficial": "nao_verificada",
+            "validacao_empirica": "nao_verificada",
+            "classificacao_competencias": "observadas_validadas_localmente",
+            "meses_demanda_observada": len(meses_obs_3),
+            "predicoes_disponiveis": not pred.empty,
+            "escopo_territorial": "UF_41_Parana",
+            "referencia_municipal": "cadastro_atual_sem_comprovacao_oficial",
+            "referencia_temporal": ("explicita" if competencias_esperadas is not None
+                                    else "intervalo_observado_inferido"),
+            "indice_origem": "valores_armazenados_sem_recalculo",
+            "metricas_origem": "artefato_local_sem_validacao_empirica",
             "meses": meses,
             "meses_rotulo": [rotulo_mes(m) for m in meses],
             "preliminares": preliminares,

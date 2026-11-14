@@ -1,5 +1,8 @@
 # AWS: API + front · Oracle FIAP como único banco
 
+> Integração de 11/11/2026: implantação não executada nem validada. Antes de usar
+> os comandos deste documento, revisar as [pendências de segurança e AWS](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md).
+
 **Domínio de produção:** [fisiomapa.gofisio.com.br](https://fisiomapa.gofisio.com.br) — passos DNS em [`infra/DNS_fisiomapa.gofisio.com.br.md`](infra/DNS_fisiomapa.gofisio.com.br.md). Deploy automatizado: `scripts/deploy_fisiomapa_aws.ps1` + `infra/cloudformation-apprunner.yml`.
 
 Arquitetura alvo:

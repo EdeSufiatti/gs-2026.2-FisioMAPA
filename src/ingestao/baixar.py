@@ -12,11 +12,11 @@ IMPORTANTE:
 """
 from __future__ import annotations
 
-import re
 from datetime import datetime
 from pathlib import Path
 
 import pandas as pd
+import numpy as np
 
 from src.caminhos import SIA_MESES, garantir_pastas
 from src.db.criar_schema import garantir_schema
@@ -24,13 +24,12 @@ from src.db.persistencia import (
     contar_municipios,
     contar_sia,
     gravar_municipios,
-    gravar_sia_competencia,
+    gravar_sia,
     registrar_log,
 )
 from src.ingestao.datasus_pr import (
     SIA_DIR,
     _listar,
-    _meses_recentes,
     baixar_cnes_fisioterapeutas,
     mapa_ibge6_para_7,
     processar_sia_arquivo,
@@ -43,6 +42,11 @@ from src.ingestao.disco import (
     melhor_temp_dir,
 )
 from src.ingestao.http_ibge import cadastro_oficial
+from src.ingestao.sia_planejamento import (
+    completar_grade_sia as _completar_grade,
+    planejar_arquivos_sia,
+)
+from src.ingestao.sia_qualidade import auditar_competencias, validar_competencia
 from src.ingestao.recorte import (
     TOTAL_MUNICIPIOS_PR,
     aplicar_recorte,
@@ -61,44 +65,14 @@ def _log(msg: str, log_path: Path | None = None) -> None:
         arq.write(linha + "\n")
 
 
-def _completar_grade(agreg: pd.DataFrame, codigos7: list[int], ano_mes: str) -> pd.DataFrame:
-    base = pd.DataFrame({"codigo_ibge": codigos7})
-    base["ano_mes"] = ano_mes
-    if agreg.empty:
-        mesclado = base.copy()
-        mesclado["atendimentos"] = 0
-    else:
-        filtrado = agreg[agreg["codigo_ibge"].isin(codigos7)]
-        mesclado = base.merge(
-            filtrado[["codigo_ibge", "atendimentos"]],
-            on="codigo_ibge",
-            how="left",
-        )
-        mesclado["atendimentos"] = mesclado["atendimentos"].fillna(0).astype(int)
-    mesclado["simulado"] = False
-    mesclado["fonte"] = (
-        "DATASUS SIA/SUS arquivos PAPR, subgrupo SIGTAP 03.02, "
-        "PA_QTDAPR agregada por município de residência (PA_MUNPCN)"
-    )
-    return mesclado
-
-
 def _competencias_completas(codigos7: list[int]) -> set[str]:
-    """Competências em que TODOS os códigos do lote já existem (retomável)."""
-    from collections import defaultdict
+    """Compatibilidade: o schema atual não comprova completude oficial.
 
-    from src.db.conexao import conectar
-
-    esperado = {int(c) for c in codigos7}
-    if not esperado:
-        return set()
-    with conectar() as conn:
-        with conn.cursor() as cur:
-            cur.execute("SELECT ano_mes, codigo_ibge FROM reabmap_sia_mensal")
-            por_mes: dict[str, set[int]] = defaultdict(set)
-            for ano, cod in cur.fetchall():
-                por_mes[str(ano)].add(int(cod))
-    return {am for am, codes in por_mes.items() if esperado.issubset(codes)}
+    Mesmo 399 pares presentes podem ser zeros imputados ou uma versão antiga.
+    Sem manifesto oficial versionado, nenhuma competência é certificada aqui.
+    A ingestão revalida os arquivos; a persistência impede revisões automáticas.
+    """
+    return set()
 
 
 def _contar_sia_municipios() -> int:
@@ -115,65 +89,64 @@ def _ingerir_sia(
     n_meses: int,
     log_path: Path | None = None,
     rotulo: str = "",
+    *,
+    arquivos_escolhidos: dict[str, str] | None = None,
+    justificativa_arquivos: str | None = None,
+    competencias_processar: list[str] | None = None,
+    justificativa_escopo: str | None = None,
+    limite_arquivos: int | None = None,
 ) -> dict:
     mapa = mapa_ibge6_para_7(codigos7)
     # O FTP só entrega PAPR estadual; o mapa/filtro restringe ao lote atual.
-    nomes = _meses_recentes(_listar(SIA_DIR, "PAPR"), "PAPR", n_meses)
-    if not nomes:
-        raise RuntimeError("O FTP do DATASUS não listou arquivos PAPR (Paraná).")
-
-    por_mes: dict[str, list[str]] = {}
-    for nome in nomes:
-        m = re.search(r"PAPR(\d{2})(\d{2})", nome, re.I)
-        if not m:
-            continue
-        ano_mes = f"{2000 + int(m.group(1))}-{m.group(2)}"
-        por_mes.setdefault(ano_mes, []).append(nome)
-
-    ja = _competencias_completas(codigos7)
+    plano = planejar_arquivos_sia(
+        _listar(SIA_DIR, "PAPR"), n_meses,
+        arquivos_escolhidos=arquivos_escolhidos, justificativa=justificativa_arquivos,
+        competencias_processar=competencias_processar, justificativa_escopo=justificativa_escopo,
+        limite_arquivos=limite_arquivos,
+    )
     competencias = []
     inseridas = 0
     puladas = 0
+    qualidade = {}
+    grades = []
+    observadas_por_municipio = {int(codigo): [] for codigo in codigos7}
     temp = melhor_temp_dir()
     tag = rotulo or recorte_atual()
 
-    for ano_mes in sorted(por_mes.keys()):
-        livre = aguardar_espaco(caminho=temp, log_fn=lambda m: _log(m, log_path))
-        if ano_mes in ja:
-            puladas += 1
-            _log(
-                f"SIA {ano_mes}: já completo para {len(codigos7)} mun. "
-                f"— pulando download [{tag}] | disco={livre:.1f}GB",
-                log_path,
-            )
-            competencias.append(ano_mes)
-            continue
-        partes = []
-        for nome in por_mes[ano_mes]:
-            aguardar_espaco(caminho=temp, log_fn=lambda m: _log(m, log_path))
-            partes.append(processar_sia_arquivo(nome, mapa))
-            limpar_lixo_reabmap(temp)
-        if partes:
-            agreg = pd.concat(partes, ignore_index=True)
-            if not agreg.empty:
-                agreg = agreg.groupby(["codigo_ibge", "ano_mes"], as_index=False)["atendimentos"].sum()
-            else:
-                agreg = pd.DataFrame(columns=["codigo_ibge", "ano_mes", "atendimentos"])
-        else:
-            agreg = pd.DataFrame(columns=["codigo_ibge", "ano_mes", "atendimentos"])
+    for ano_mes, nome in plano.arquivos.items():
+        aguardar_espaco(caminho=temp, log_fn=lambda m: _log(m, log_path))
+        agreg = processar_sia_arquivo(nome, mapa)
+        limpar_lixo_reabmap(temp)
         grade = _completar_grade(agreg, codigos7, ano_mes)
-        n = gravar_sia_competencia(grade, ano_mes)
-        inseridas += int(n)
+        resumo_grade = grade.attrs["qualidade_grade"]
+        for codigo in grade.loc[grade["qualidade"].eq("observado"), "codigo_ibge"]:
+            observadas_por_municipio[int(codigo)].append(ano_mes)
+        qualidade[ano_mes] = {
+            **resumo_grade, "arquivo": nome,
+            "alternativas": plano.alternativas[ano_mes],
+            "registros": agreg.attrs.get("auditoria_sia", {}),
+        }
+        grades.append(grade)
         competencias.append(ano_mes)
+
+    # Somente agregados municipais ficam em memória. Todos os arquivos são
+    # validados antes da única transação SIA; uma revisão posterior não pode
+    # deixar competências anteriores já confirmadas.
+    inseridas = gravar_sia(pd.concat(grades, ignore_index=True))
+    for ano_mes, nome in plano.arquivos.items():
+        resumo_grade = qualidade[ano_mes]
         registrar_log(
             "sia",
-            "ok",
-            n,
-            f"{','.join(por_mes[ano_mes])} → {ano_mes} ({tag})",
+            "parcial" if resumo_grade["ausentes"] else "observado",
+            resumo_grade["observados"],
+            f"{nome} → {ano_mes}; observados={resumo_grade['observados']}; "
+            f"ausentes={resumo_grade['ausentes']}; lote SIA atomico, novas={inseridas}; "
+            f"completude oficial não verificada ({tag})",
         )
         _log(
-            f"SIA {ano_mes}: +{n} inseridas / {len(codigos7) - n} já existiam "
-            f"[{tag}] | disco={livre_gb(temp):.1f}GB",
+            f"SIA {ano_mes}: {resumo_grade['observados']} municípios observados, "
+            f"{resumo_grade['ausentes']} sem registro; completude oficial não verificada "
+            f"[{tag}] | lote inteiro confirmado, novas={inseridas}; disco={livre_gb(temp):.1f}GB",
             log_path,
         )
 
@@ -182,6 +155,13 @@ def _ingerir_sia(
         "linhas": contar_sia(),
         "inseridas": inseridas,
         "puladas": puladas,
+        "qualidade": qualidade,
+        "auditoria_temporal": plano.auditoria_temporal,
+        "auditoria_municipal": {
+            codigo: auditar_competencias(meses, esperadas=plano.arquivos)
+            for codigo, meses in observadas_por_municipio.items()
+        },
+        "completude_oficial": "nao_verificada",
     }
 
 
@@ -193,15 +173,23 @@ def _enriquecer_cnes(cadastro: pd.DataFrame, log_path: Path | None = None) -> pd
         .reset_index()
     )
     limpar_lixo_reabmap(melhor_temp_dir())
-    out = cadastro.drop(columns=["fisioterapeutas"], errors="ignore")
-    out = out.merge(estoque, on="codigo_ibge", how="left")
-    out["fisioterapeutas"] = out["fisioterapeutas"].fillna(0).astype(int)
+    if estoque["codigo_ibge"].isna().any():
+        raise ValueError("Estoque CNES contém código municipal ausente.")
+    contagens = pd.to_numeric(estoque["fisioterapeutas"], errors="raise")
+    if ((~np.isfinite(contagens) | contagens.lt(0) | contagens.mod(1).ne(0)) & contagens.notna()).any():
+        raise ValueError("Contagem CNES deve ser inteira, finita e não negativa.")
+    estoque["fisioterapeutas"] = contagens.astype("Int64")
+    out = cadastro.drop(columns=["fisioterapeutas", "fisios_por_10k"], errors="ignore")
+    out = out.merge(estoque, on="codigo_ibge", how="left", validate="one_to_one")
+    out["fisioterapeutas"] = out["fisioterapeutas"].astype("Int64")
+    populacao = pd.to_numeric(out["populacao"], errors="raise").astype("Float64")
+    populacao = populacao.where(populacao.gt(0) & np.isfinite(populacao))
     out["fisios_por_10k"] = (
-        out["fisioterapeutas"] / out["populacao"].clip(lower=1) * 10000
+        out["fisioterapeutas"] / populacao * 10000
     ).round(2)
     out["fonte"] = (
         out["fonte"].astype(str)
-        + "; CNES PFPR, CBO família 2236 (contagem agregada, sem identificação)"
+        + "; CNES PF, CBO família 2236 (IDs distintos por município; oferta SUS não verificada)"
     )
     out["simulado"] = False
     return out
@@ -254,22 +242,21 @@ def _executar_lote(
 
 
 def _status_regioes_sia(regioes: list[dict], competencias: list[str]):
-    """Gera (nome, ok, total) de cobertura SIA por mesorregião (só log)."""
+    """Gera cobertura de pares presentes; não certifica completude oficial."""
     from src.db.conexao import conectar
 
     if not competencias:
         return
     safe = []
     for c in competencias:
-        texto = str(c)
-        if not re.fullmatch(r"\d{4}-\d{2}", texto):
-            raise ValueError(f"Competência inválida para log: {texto!r}")
-        safe.append(f"'{texto}'")
+        safe.append(validar_competencia(c))
     with conectar() as conn:
         with conn.cursor() as cur:
             cur.execute(
                 "SELECT codigo_ibge, COUNT(DISTINCT ano_mes) FROM reabmap_sia_mensal "
-                f"WHERE ano_mes IN ({','.join(safe)}) GROUP BY codigo_ibge"
+                f"WHERE ano_mes IN ({','.join(f':{i + 1}' for i in range(len(safe)))}) "
+                "GROUP BY codigo_ibge",
+                safe,
             )
             por_mun = {int(c): int(n) for c, n in cur.fetchall()}
     n_comp = len(competencias)
@@ -310,17 +297,18 @@ def _executar_por_regioes(log_path: Path | None = None) -> dict:
             log_path,
         )
 
-    # 2) SIA estadual: 1 download/competência para os 399; PK skip do que já existe.
+    # 2) SIA estadual: revalidar origens; a PK não certifica completude nem revisão.
     todos = cadastro_full["codigo_ibge"].tolist()
     _log(
         f"SIA estadual: processando {SIA_MESES} competências para {len(todos)} mun. "
-        f"(sudoeste já no banco será pulado linha a linha)",
+        f"(pares idênticos serão preservados; revisões exigem análise)",
         log_path,
     )
     sia_info = _ingerir_sia(todos, SIA_MESES, log_path=log_path, rotulo="PR todas as mesorregiões")
     comps = sia_info.get("competencias") or []
     for nome, ok, total in _status_regioes_sia(regioes, comps):
-        _log(f"Cobertura SIA região {nome}: {ok}/{total} mun. com grade completa", log_path)
+        _log(f"Cobertura SIA região {nome}: {ok}/{total} mun. com pares presentes; "
+             "completude oficial não verificada", log_path)
 
     # 3) CNES uma vez (arquivo PFPR estadual) + upsert fisios.
     _log("CNES: baixando estoque de fisioterapeutas (PFPR)…", log_path)
@@ -334,14 +322,8 @@ def _executar_por_regioes(log_path: Path | None = None) -> dict:
     )
     _log(f"CNES upsert municípios={n_mun}", log_path)
 
-    # 4) Sobras: municípios PR sem alguma competência.
-    ja_full = _competencias_completas(todos)
-    faltam = [c for c in comps if c not in ja_full]
-    if faltam:
-        _log(f"Complemento SIA ainda incompleto: {faltam}", log_path)
-        extra = _ingerir_sia(todos, SIA_MESES, log_path=log_path, rotulo="PR complemento")
-        sia_info["inseridas"] = int(sia_info.get("inseridas") or 0) + int(extra.get("inseridas") or 0)
-        sia_info["competencias"] = extra.get("competencias") or comps
+    # Ausências permanecem no relatório de qualidade. Repetir automaticamente
+    # o mesmo arquivo não fornece evidência adicional de produção ou completude.
 
     return {
         "status": "ok",

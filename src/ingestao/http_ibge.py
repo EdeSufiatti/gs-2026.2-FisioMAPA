@@ -3,6 +3,7 @@ from __future__ import annotations
 
 import gzip
 import json
+import math
 import urllib.request
 from collections import defaultdict
 
@@ -81,36 +82,71 @@ def populacao_estimada() -> tuple[pd.DataFrame, str]:
 
 
 def percentual_idosos_censo() -> pd.DataFrame:
-    idosos: dict[int, float] = defaultdict(float)
+    # Todas as nove faixas de 60+ são essenciais: falta não é contagem zero.
+    faixas_esperadas = set(IDADES_60MAIS.split(","))
+    idosos: dict[int, dict[str, float]] = defaultdict(dict)
     totais: dict[int, float] = {}
+    vistos: set[tuple[int, str]] = set()
     for uf in _ufs():
         url = (
             "https://servicodados.ibge.gov.br/api/v3/agregados/9514/periodos/2022/variaveis/93"
             f"?localidades=N6[N3[{uf}]]"
             f"&classificacao=287[{IDADES_60MAIS},100362]|2[6794]|286[113635]"
         )
-        resultados = _get_json(url, timeout=180)[0]["resultados"]
+        resposta = _get_json(url, timeout=180)
+        if (not isinstance(resposta, list) or len(resposta) != 1
+                or str(resposta[0].get("id")) != "93"
+                or resposta[0].get("unidade") != "Pessoas"):
+            raise ValueError("Resposta censitária exige variável 93, unidade Pessoas.")
+        resultados = resposta[0]["resultados"]
         for bloco in resultados:
-            categoria = next(
-                (c["categoria"] for c in bloco["classificacoes"] if c["id"] == "287"),
-                {},
-            )
-            chave = next(iter(categoria.keys()))
+            classificacoes = bloco["classificacoes"]
+            recorte = {}
+            for classificacao in classificacoes:
+                id_classe = str(classificacao["id"])
+                categorias = classificacao["categoria"]
+                if id_classe in recorte or len(categorias) != 1:
+                    raise ValueError("Classificação censitária ambígua ou duplicada.")
+                recorte[id_classe] = str(next(iter(categorias)))
+            if (set(recorte) != {"287", "2", "286"}
+                    or recorte["2"] != "6794" or recorte["286"] != "113635"):
+                raise ValueError("Recorte censitário exige sexo e declaração da idade totais.")
+            chave = recorte["287"]
+            if chave not in faixas_esperadas | {"100362"}:
+                raise ValueError("Faixa etária censitária desconhecida.")
             for serie in bloco["series"]:
                 codigo = int(serie["localidade"]["id"])
+                if (codigo, chave) in vistos:
+                    raise ValueError("Faixa etária ou total censitário municipal duplicado.")
+                vistos.add((codigo, chave))
+                if set(serie["serie"]) - {"2022"}:
+                    raise ValueError("Resposta censitária contém período diferente de 2022.")
                 bruto = serie["serie"].get("2022")
-                if bruto in (None, "...", "-"):
+                if bruto in (None, "", "...", "-"):
                     continue
+                valor = float(bruto)
+                if not math.isfinite(valor) or valor < 0 or valor != int(valor):
+                    raise ValueError("Contagem censitária deve ser inteira, finita e não negativa.")
                 if chave == "100362":
-                    totais[codigo] = float(bruto)
+                    if codigo in totais:
+                        raise ValueError("Total censitário municipal duplicado.")
+                    totais[codigo] = valor
                 else:
-                    idosos[codigo] += float(bruto)
+                    if chave not in faixas_esperadas or chave in idosos[codigo]:
+                        raise ValueError("Faixa etária censitária desconhecida ou duplicada.")
+                    idosos[codigo][chave] = valor
     linhas = []
     for codigo, total in totais.items():
         if total <= 0:
             continue
-        linhas.append({"codigo_ibge": codigo, "pct_idosos": round(idosos[codigo] / total, 6)})
-    return pd.DataFrame(linhas)
+        proporcao = pd.NA
+        if set(idosos[codigo]) == faixas_esperadas:
+            soma = sum(idosos[codigo].values())
+            if soma > total:
+                raise ValueError("Soma de faixas etárias excede o total censitário.")
+            proporcao = round(soma / total, 6)
+        linhas.append({"codigo_ibge": codigo, "pct_idosos": proporcao})
+    return pd.DataFrame(linhas, columns=["codigo_ibge", "pct_idosos"])
 
 
 def _centroide(geometria: dict) -> tuple[float, float] | None:
@@ -179,8 +215,9 @@ def cadastro_oficial() -> pd.DataFrame:
         .merge(idosos, on="codigo_ibge", how="left")
         .merge(coords, on="codigo_ibge", how="left")
     )
-    painel["fisioterapeutas"] = 0
-    painel["fisios_por_10k"] = 0.0
+    # IBGE não fornece estoque CNES: ausência de obtenção não é zero observado.
+    painel["fisioterapeutas"] = pd.Series(pd.NA, index=painel.index, dtype="Int64")
+    painel["fisios_por_10k"] = pd.Series(pd.NA, index=painel.index, dtype="Float64")
     painel["simulado"] = False
     if _recorte_nacional():
         painel["fonte"] = (

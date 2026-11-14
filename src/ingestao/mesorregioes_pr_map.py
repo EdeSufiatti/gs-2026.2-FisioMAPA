@@ -1,8 +1,10 @@
-"""Semente codigo_ibge → mesorregião IBGE (PR). Fonte: servicodados.ibge.gov.br.
+"""Catálogo estático codigo_ibge → mesorregião IBGE (PR), trazido da main.
 
-O board não lê este dicionário. Ele só preenche REABMAP_MUNICIPIO.MESORREGIAO
-quando a coluna está vazia (UPDATE, sem apagar linhas). A leitura do painel
-é a coluna no Oracle.
+Fonte declarada na geração: servicodados.ibge.gov.br; a procedência externa e
+a atualidade do catálogo ainda exigem validação real (VAL-01). Importar este
+módulo apenas disponibiliza os dados em memória: não acessa nem altera Oracle.
+Qualquer preenchimento cadastral deve ser uma operação explícita, separada
+das consultas de leitura. O catálogo não comprova cobertura nem origem do SIA.
 """
 from __future__ import annotations
 
@@ -420,4 +422,3 @@ CONTAGEM_POR_MESO: dict[str, int] = {
     "Sudeste Paranaense": 21,
     "Sudoeste Paranaense": 37,
 }
-

@@ -1,5 +1,5 @@
 import type { Municipio, Predicao } from '../types'
-import { fmtAtend, fmtInt, fmtNum, fisiosPor10k, mediaMensalPrevista } from '../utils'
+import { fmtAtend, fmtInt, fmtNum, fmtProporcao, mediaMensalPrevista } from '../utils'
 
 function rotuloPrioridade(p: string | undefined): string {
   if (p === 'media') return 'média'
@@ -29,10 +29,7 @@ export function MunDetail({
   const uf = m.uf || 'PR'
   const prio = String(m.prioridade || '')
   const mesesObs = mesesObsRotulo.length > 0 ? mesesObsRotulo.join(' · ') : '—'
-  const pct =
-    m.pct_idosos == null || !Number.isFinite(Number(m.pct_idosos))
-      ? '—'
-      : `${fmtNum(Number(m.pct_idosos) * 100, 1)}%`
+  const pct = fmtProporcao(m.pct_idosos)
   const info = mediaMensalPrevista(
     predicoes.filter((p) => p.codigo_ibge === m.codigo_ibge),
     m.demanda_3m,
@@ -44,15 +41,11 @@ export function MunDetail({
         ? 'origem da soma de 3 meses'
         : `média de ${info.meses.length} meses previstos`
   const nFisios = Number(m.fisioterapeutas)
-  const temFisios = Number.isFinite(nFisios)
+  const temFisios = m.fisioterapeutas != null && Number.isFinite(nFisios)
   const pop = Number(m.populacao)
   const temPop = Number.isFinite(pop) && pop > 0
-  const taxaOferta = temPop ? fisiosPor10k(nFisios, pop) : null
-  const taxaIndice = Number(m.fisios_por_10k_indice)
-  const taxaIndiceDiverge =
-    taxaOferta != null &&
-    Number.isFinite(taxaIndice) &&
-    Math.abs(taxaIndice - taxaOferta) > 0.15
+  // A API bloqueia divergências; a interface preserva a taxa armazenada.
+  const taxaOferta = m.fisios_por_10k == null ? null : Number(m.fisios_por_10k)
 
   const popup = variant === 'popup'
 
@@ -101,12 +94,6 @@ export function MunDetail({
         {temFisios && temPop && taxaOferta != null && (
           <p className="mun-caption mun-oferta-formula">
             {fmtInt(nFisios)} ÷ {fmtInt(pop)} habitantes × 10.000 = {fmtNum(taxaOferta, 2)}
-          </p>
-        )}
-        {taxaIndiceDiverge && (
-          <p className="mun-caption mun-oferta-formula">
-            Índice de vazio usou {fmtNum(taxaIndice, 2)}/10 mil no último recálculo (pode diferir do CNES+IBGE
-            atual).
           </p>
         )}
       </section>

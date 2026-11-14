@@ -23,6 +23,12 @@ export function fmtNum(valor: unknown, casas = 1): string {
   })
 }
 
+/** Contrato IBGE/API: proporção 0–1; somente o texto exibido recebe ×100. */
+export function fmtProporcao(valor: unknown): string {
+  if (typeof valor !== 'number' || !Number.isFinite(valor) || valor < 0 || valor > 1) return '—'
+  return `${fmtNum(valor * 100, 1)}%`
+}
+
 export function fmtMae(valor: unknown): string {
   const n = Number(valor)
   if (!Number.isFinite(n)) return '—'

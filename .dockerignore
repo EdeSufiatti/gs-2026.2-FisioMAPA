@@ -1,6 +1,9 @@
 .venv
 .git
 .env
+**/.env
+.aws
+**/.aws
 web/node_modules
 web/dist
 **/__pycache__

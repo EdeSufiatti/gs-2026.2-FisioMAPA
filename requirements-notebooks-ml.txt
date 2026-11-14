@@ -1,0 +1,17 @@
+# ML: inventário separado da EDA; Python 3.11.9.
+# Oito versões registradas no output histórico 4693a931 e reconferidas
+# por importlib.metadata no ambiente local em 14/11/2026, sem importar ML.
+# Não é lock completo nem instalação/treinamento independente validado.
+numpy==2.4.6
+pandas==3.1.1
+tensorflow==2.21.0
+scikit-learn==1.9.1
+plotly==7.1.0
+ipywidgets==8.1.9
+anywidget==0.11.0
+nbformat==5.11.1
+# Ferramentas identificadas por metadados locais no lote 4 (não eram pins
+# impressos na saída histórica). Frontend/registro de kernel ainda a validar.
+ipython==9.18.1
+ipykernel==7.4.0
+jupyter-client==8.10.0

@@ -66,7 +66,9 @@ cd web && npm install      # só na primeira vez do frontend
 
 ### Iniciar o painel FisioMAPA
 
-> **Interface oficial:** SPA **FisioMAPA** ([`web/`](web/README.md)) — Vite + React + Leaflet na porta **5173**, com API FastAPI na **8000**. **Não há Streamlit** (removido); o painel é só API + SPA.
+> **Interface oficial:** SPA **FisioMAPA** ([`web/`](web/README.md)) — Vite + React + Leaflet na porta **5173**, com API FastAPI na **8000**. O Streamlit em `src/dashboard` é legado arquivado para rastreabilidade e testes do Bloco 3A; não é a interface oficial. Consulte [o registro do legado](src/dashboard/README_LEGADO.md).
+
+> **Integração controlada de 11/11/2026:** API condicionada à validação local do painel; cobertura e procedência oficiais continuam pendentes em VAL-01. Os números históricos deste README foram recebidos da `origin/main` e não foram conferidos no Oracle nesta integração. As [decisões de conciliação](docs/INTEGRACAO_MAIN_2026-11-11.md) e as [pendências AWS/segurança](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md) devem ser revisadas antes de executar serviços ou implantação.
 
 **Pré-requisitos antes de subir o painel**
 
@@ -145,7 +147,7 @@ Para cobrir o estado sem apagar o que já estava no Oracle:
 python -m src.ingestao.overnight
 ```
 
-O módulo força `RECORTE=regioes` em processo (mesmo se o `.env` estiver em `sudoeste`), usa `SIA_MESES=12` e **não** dá `DELETE` em `REABMAP_MUNICIPIO` nem em `REABMAP_SIA_MENSAL`: a gravação SIA é só por inserção. Competências ou linhas que já existem são preservadas. Ao terminar a ingestão, o overnight roda sozinho `limpar` → `treino` → `índice`.
+O módulo força `RECORTE=regioes` em processo e usa `SIA_MESES=12`. A persistência auditada valida o lote SIA inteiro antes de qualquer publicação, preserva linhas idênticas e bloqueia revisões não autorizadas, inclusive de metadados. Não exclui históricos ausentes na coleta. O overnight ainda encadeia `limpar` → `treino` → `índice`; não é um comando de auditoria e não foi executado na integração.
 
 Logs: [`logs/ingestao_parana_overnight.log`](logs/ingestao_parana_overnight.log) e `logs/overnight_stdout.log` (arquivos `*.log` ficam no `.gitignore`).
 
@@ -164,7 +166,7 @@ python -m src.modelo.treino
 python -m src.indice
 ```
 
-(`python -m src.pipeline` **sempre** chama `baixar.executar()` de novo; a gravação, porém, é só por inserção e não apaga competências já salvas.)
+(`python -m src.pipeline` chama `baixar.executar()` novamente; a seleção de competências, os limites de arquivos e a política de revisões devem ser definidos explicitamente. Reprocessamento não implica autorização para sobrescrever dados.)
 
 ## 3. Fontes oficiais (dados reais)
 
@@ -216,7 +218,7 @@ SELECT COUNT(DISTINCT ano_mes) FROM reabmap_sia_mensal;
 SELECT COUNT(*) FROM reabmap_sia_mensal;
 ```
 
-A ingestão SIA grava **competência a competência**, só por inserção: linhas já existentes são preservadas e as tabelas deixam de ficar vazias enquanto o FTP ainda baixa os meses seguintes. Não há `DELETE` em `REABMAP_MUNICIPIO` nem em `REABMAP_SIA_MENSAL` na ingestão noturna (nem no `baixar` retomável).
+A ingestão auditada valida todas as competências selecionadas e envia um lote único para persistência. Falhas tardias, sobreposições e revisões pendentes bloqueiam a publicação integral; registros ausentes não são inventados nem viram zero. Revisões exigem aprovação explícita e comparação com o plano preparado. Produção aprovada (`PA_QTDAPR`) e município de residência (`PA_MUNPCN`) não usam campos alternativos silenciosamente. Leituras da API não criam tabelas, adicionam colunas ou preenchem históricos. A mesorregião ausente no schema não dispara migração automática.
 
 ## 5. Pipeline
 
@@ -226,7 +228,7 @@ python -m src.pipeline
 
 Ordem em `src/pipeline.py`:
 
-1. **Ingestão** (`src.ingestao.baixar`) — IBGE + DATASUS SIA (`PAPR`) + CNES (`PFPR`) → `REABMAP_MUNICIPIO` / `REABMAP_SIA_MENSAL` (completa o que falta; não apaga competências já gravadas).
+1. **Ingestão** (`src.ingestao.baixar`) — IBGE + DATASUS SIA (`PAPR`) + CNES (`PFPR`) → `REABMAP_MUNICIPIO` / `REABMAP_SIA_MENSAL`, sob validação, controle de revisões e preservação dos históricos.
 2. **Tratamento** (`src.tratamento.limpar`) — `ler_painel` no Oracle; espera `n_municipios_esperado()` do `RECORTE` (37, 399 ou 5.571); **recusa** `simulado=true`.
 3. **Treino** (`src.modelo.treino`) — lê o painel **direto do Oracle** (`REABMAP_SIA_MENSAL` + `REABMAP_MUNICIPIO`, sem CSV); lookback 3 / horizonte 3; compara com média móvel; grava `REABMAP_PREDICAO` + `models/metricas.json`.
 4. **Índice** (`src.indice`) — grava `REABMAP_INDICE`.
@@ -235,13 +237,24 @@ A ingestão noturna (`python -m src.ingestao.overnight`) segue a mesma cadeia de
 
 ## 6. Modelo e índice de vazio
 
+> **Bloco 3B — correção local de metodologia temporal (11/11/2026):** a
+> implementação atual reserva as últimas 3 competências exclusivamente para
+> validação, ajusta scalers apenas no período de treino e **reajusta os modelos
+> com todo o histórico observado** para prever os três meses seguintes.
+> `src.modelo.validacao_temporal.avaliar_e_prever()` permite testes sintéticos
+> sem Oracle ou escrita. **Os resultados numéricos abaixo e o arquivo
+> `models/metricas.json` são anteriores a essa correção e não demonstram
+> desempenho do código atualizado.** Não houve reprocessamento oficial,
+> validação VAL-01 nem treino LSTM real nesta auditoria.
+> Detalhes: `docs/AUDITORIA_ML_BLOCO3B.md`.
+
 - Entrada: `ler_painel()` consulta o Oracle FIAP diretamente; nenhum arquivo intermediário
-- Lookback **3** meses → horizonte **3** meses (com 12 competências há mais janelas de treino/teste por município do que o mínimo de 9)
+- Lookback **3** meses → horizonte **3** meses; mínimo **9 competências contínuas**. Com 36 competências são 28 janelas de treino retrospectivo por município e uma janela de avaliação (últimos 3 meses).
 - Referência de comparação: **média móvel** dos últimos 3 meses, por MAE e MAPE
 - Ridge como baseline de apoio
-- LSTM (quando TensorFlow está instalado; `requirements.txt` deixa opcional) usa **StandardScaler por município** na série e `inverse_transform` na previsão, para voltar à escala de atendimentos. Sem TensorFlow, segue a Ridge
+- LSTM (quando TensorFlow estiver disponível) utiliza scaler por município ajustado só no histórico de treino na avaliação; no reajuste final usa toda a série observada. Sem TensorFlow, a Ridge é declarada explicitamente como modelo principal (não é reportada como LSTM).
 - MAPE ignora meses com zero atendimentos (evita divisão por zero) e **infla em municípios pequenos**; o MAE é a métrica principal para comparar os modelos
-- Métricas em `models/metricas.json`, incluindo `lstm_vence_media_movel_mae`
+- Métricas em `models/metricas.json`, incluindo períodos efetivos de treino, teste e previsão; `lstm_vence_media_movel_mae` fica `null` quando a LSTM não é executada. O arquivo versionado ainda contém resultados antigos até novo treino autorizado.
 
 **Correção da escala da LSTM (Sudoeste, 37 municípios):** MAE da LSTM **397,57**, contra 412,01 da média móvel e 421,32 da Ridge.
 
@@ -255,44 +268,58 @@ A ingestão noturna (`python -m src.ingestao.overnight`) segue a mesma cadeia de
 
 Nesta carga estadual a LSTM **não venceu** a média móvel no MAE. Próximos passos: mais histórico, features de CNES e população, e normalização por habitante.
 
-### Índice de vazio (cálculo)
+### Índice comparativo de pressão potencial (Bloco 3C)
 
-Implementação: [`src/indice.py`](src/indice.py) (`python -m src.indice`). Saída em `REABMAP_INDICE` (um registro por município do recorte).
+Implementação: [`src/indice.py`](src/indice.py) e testes sintéticos em
+[`tests/test_indice_auditoria.py`](tests/test_indice_auditoria.py). A coluna
+`indice_vazio` é mantida no Oracle/API/React por **compatibilidade histórica**,
+mas o número **não mede clinicamente vazio assistencial, demanda reprimida nem
+necessidade não atendida**. O indicador apenas ordena municípios por uma combinação
+**relativa ao conjunto analisado** de produção de fisioterapia prevista, densidade
+de fisioterapeutas e proporção de idosos. Produção SIA aprovada não equivale a
+necessidade epidemiológica total, e baixo registro pode refletir acesso restrito.
 
-O índice é um **proxy relativo** (0–100), não meta clínica do SUS: compara municípios **entre si** na mesma rodada de cálculo. Valores altos indicam combinação de **demanda prevista alta por habitante**, **oferta CNES baixa por habitante** e **população envelhecida** (peso menor).
+`calcular_indice(predicoes, municipios, painel, ...)` é uma função **sem acesso ao
+Oracle e sem gravações**. Antes do cálculo, exige:
 
-**Entradas por município**
+- Painel SIA íntegro por município e competência (Bloco 3A), sem fabricação de
+  zeros, lacunas, duplicidades ou flags simuladas.
+- Cadastro municipal único, completo e consistente com o painel validado; população
+  positiva, sem `clip(lower=1)`; taxa CNES por 10 mil coerente.
+- Exatamente **três previsões consecutivas, posteriores à última competência SIA**,
+  por município. Valores negativos, nulos ou infinitos, períodos históricos,
+  duplicações, ausências e municípios fora do escopo bloqueiam o índice.
+- Cobertura da referência territorial/temporal informada. A contagem mínima de
+  399 municípios, isoladamente, **não autentica** o catálogo oficial do Paraná.
 
-| Campo | Origem |
-|--------|--------|
-| `demanda_3m` | Soma dos 3 meses **previstos** em `REABMAP_PREDICAO` |
-| `populacao`, `fisioterapeutas`, `fisios_por_10k`, `pct_idosos` | `REABMAP_MUNICIPIO` (IBGE + CNES na ingestão) |
+Após validar as entradas, o cálculo preserva os campos existentes do contrato:
 
-**Passos**
+1. `demanda_3m = previsto_mês_1 + previsto_mês_2 + previsto_mês_3` (volume
+   **previsto de produção**, não demanda clínica não atendida).
+2. `demanda_por_10k = demanda_3m / populacao × 10.000`.
+3. `bruto = z(demanda_por_10k) − z(fisios_por_10k) + 0,5 × z(pct_idosos)`.
+   Cada `z` usa média e desvio populacional (`ddof=0`) dos municípios da rodada;
+   o atributo `pct_idosos` permanece proporção de **0 a 1**, não porcentagem.
+4. Min–max do escore `bruto` para a faixa de **0 a 100**, com arredondamento
+   de 1 casa. Se todos os escores forem idênticos, retorna **50** para todos.
+5. Faixas operacionais: **baixa** até 33,0; **média** acima de 33,0 até 66,0;
+   **alta** acima de 66,0. Os limiares são convenções analíticas, não regras
+   clínicas de regulação do SUS.
 
-1. `demanda_por_10k = (demanda_3m ÷ população) × 10.000` (população mínima 1 para evitar divisão por zero).
-2. Para todos os municípios da rodada, padronização **z-score** (média e desvio populacional, `ddof=0`):
-   - `bruto = z(demanda_por_10k) − z(fisios_por_10k) + 0,5 × z(pct_idosos)`
-   - Na prática: `fisios_por_10k` e `pct_idosos` ausentes entram como 0 antes do `z`.
-3. **Min–max** entre o menor e o maior `bruto` da rodada:  
-   `indice_vazio = (bruto − min) ÷ (max − min) × 100`, arredondado em **1 casa**.  
-   Se todos os `bruto` forem iguais, `indice_vazio = 50`.
-4. **Prioridade** (`pd.cut`): `baixa` &lt; 33, `media` 33–66, `alta` &gt; 66.
+A ordenação é **relativa à rodada** e pode variar quando mudam os municípios,
+o cadastro ou os modelos, mesmo sem mudança clínica real. A função registra
+metadados de auditoria na saída em memória; o esquema Oracle atual ainda não
+versiona os insumos nem o período do índice. Os registros de `REABMAP_INDICE`
+são gravados por `executar()` **somente após** o cálculo/validação; essa chamada,
+assim como `python -m src.indice` ou `python -m src.pipeline`, **faz escrita no
+Oracle**. Não executar como teste local. Para teste seguro usar três DataFrames
+sintéticos injetados e `persistir=False`.
 
-Intuição em uma linha: **mais demanda prevista por 10 mil**, **menos fisios por 10 mil** e **mais idosos** → índice sobe após a normalização.
-
-**Painel FisioMAPA e API (`/api/board`):**
-
-| O quê | Origem no board |
-|--------|------------------|
-| `indice_vazio`, `prioridade`, `demanda_3m`, `demanda_por_10k` | `REABMAP_INDICE` (demanda = soma das 3 previsões **na época** de `src.indice`) |
-| Barras tracejadas e `predicoes[]` | `REABMAP_PREDICAO` (leitura direta, atual) |
-| `fisioterapeutas`, `populacao` | `REABMAP_MUNICIPIO` |
-| `fisios_por_10k` no JSON do board | **Recálculo na API** só para exibição: `fisioterapeutas ÷ população × 10.000` com o cadastro atual. **Não** vem de `REABMAP_PREDICAO`. |
-
-A parte de **demanda** do índice sempre nasce das previsões (tabela de predição), gravada no índice quando você roda `python -m src.indice`. Já a taxa de **oferta** (`fisios_por_10k`) no índice foi calculada com o CNES daquela rodada; o painel pode mostrar uma taxa CNES+IBGE mais nova sem mudar o `indice_vazio` até recalcular o índice.
-
-**Recálculo:** após novo treino ou mudança relevante em CNES/população, pipeline → `python -m src.indice` (também na ingestão noturna).
+**Risco residual importante:** a API `/api/board` ainda lê o índice e as previsões
+como tabelas independentes. Sem metadados/versionamento persistidos, não é
+possível comprovar que um índice armazenado foi gerado da mesma rodada das
+previsões exibidas. Uma validação real de atualidade e uma publicação atômica
+continuam pendentes; consultar [`docs/AUDITORIA_INDICE_BLOCO3C.md`](docs/AUDITORIA_INDICE_BLOCO3C.md).
 
 ## 7. Interface (FisioMAPA)
 
@@ -305,7 +332,7 @@ O que o painel traz:
 - Filtros de **Região**, **Estado** e **Cidade** (a visualização e o mapa acompanham a seleção)
 - Competências com **nome do mês** (ex.: jan/2026), não só o código `YYYY-MM`
 - Mês com total abaixo de 30% da mediana marcado como **preliminar** (em 10/11/2026, **ago/2026**, por defasagem de publicação no DATASUS)
-- Demanda observada dos últimos 3 meses usa só as **3 últimas competências completas** (não mistura o mês preliminar)
+- A demanda observada usa as últimas competências numericamente validadas; volume baixo ou presença dos 399 municípios não comprovam completude oficial. A API publica diagnóstico separado e não classifica competências por uma heurística de volume.
 - **MAE** da LSTM como métrica principal (o MAPE aparece só como apoio, porque sobe em municípios pequenos)
 - Nota sobre **fisioterapeutas por 10 mil habitantes**: a [Portaria GM/MS 1.631/2015](https://bvsms.saude.gov.br/bvs/saudelegis/gm/2015/prt1631_01_10_2015.html) traz parâmetros indicativos do SUS, **sem** uma razão obrigatória de estoque; o [COFFITO (2015)](https://www.coffito.gov.br/nsite/?p=2602) citou a OMS com 1 fisioterapeuta para cada 1.000 habitantes (10 por 10 mil); a [Fisioterapia em Movimento (2022)](https://www.scielo.br/j/fm/a/nxfcXvVx4bHTsh8vkB3fJkB/?lang=pt) cita 1 para cada 1.500 habitantes (cerca de 6,7 por 10 mil); a OMS, em documento de 2018 sobre reabilitação, afirma que **não há um mínimo universalmente acordado**
 
@@ -364,7 +391,9 @@ Não existem mais `data/raw` nem `data/processed`: a PoC não gera CSV. Microdad
 Publicação: [`AWS_COLOCAR.md`](AWS_COLOCAR.md). Banco da aplicação = Oracle FIAP (não RDS).
 
 ```bash
-python -m pytest -q
+python -m unittest discover -s tests -p 'test_painel*.py' -v
+python -m unittest discover -s tests -p 'test_sia*.py' -v
+python -m unittest discover -s tests -p 'test_cnes*.py' -v
 ```
 
 **Limitações honestas**
@@ -372,7 +401,7 @@ python -m pytest -q
 - FTP do DATASUS é lento; cada `PAPR*.dbc` estadual é grande e, descompactado, o `.dbf` pode estourar disco se alguém gravar cache permanente (o código oficial usa só temp e apaga).
 - `python -m src.pipeline` reinsere a ingestão, mas sem apagar o que já está no Oracle — após o banco preenchido, prefira limpar + treino + índice, ou o overnight quando for completar meses/regiões.
 - LSTM opcional (sem TensorFlow a baseline Ridge segue). Na carga estadual de 10/11/2026 a LSTM não superou a média móvel no MAE.
-- A competência mais recente pode chegar incompleta (ago/2026 marcado como preliminar no FisioMAPA). Mais meses deixam a métrica mais estável, mas a série ainda é curta.
+- Competências recentes podem ser revisadas ou incompletas; essa condição exige evidência da fonte. O painel não a deduz apenas do volume. A capacidade local de 36 meses não comprova a disponibilidade de 36 meses oficiais.
 - Dupla de integrantes (regra GS pede 3–5 — confirmar com a tutoria).
 
 **LGPD:** sem nome, CPF, prontuário ou geolocalização de pessoa. Segredos só no `.env`.

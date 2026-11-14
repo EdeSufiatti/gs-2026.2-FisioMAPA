@@ -1,5 +1,8 @@
 # Segredos e ambiente
 .env
+.env.*
+!.env.example
+!.env.*.example
 src/api/.env
 .venv/
 venv/
@@ -9,11 +12,14 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Dados locais (a PoC persiste no Oracle FIAP, não em CSV)
+# Dados: pipeline operacional Oracle FIAP e análises acadêmicas em CSV
 data/raw/**
 data/processed/**
 data/sample/**
 *.csv
+# Exceções: dados necessários à reprodução acadêmica da EDA
+!/data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv
+!/data/qualidade_datasus/FisioMAPA_SIA_2023_09_a_2026_08_qualidade.csv
 *.zip
 *.parquet
 *.h5
@@ -40,6 +46,6 @@ data/cache/**
 # Logs locais
 data/pipeline.log
 *.log
-
-
-tests/
+/logs/
+# Evidências locais de auditoria: backups e exportações Oracle
+data/auditoria_20261114_lote*/

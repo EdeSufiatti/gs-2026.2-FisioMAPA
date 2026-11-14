@@ -25,7 +25,7 @@ export async function fetchBoard(_refresh = false): Promise<BoardPayload> {
     throw new Error('API indisponível — rode .\\.venv\\Scripts\\python.exe -m src.api.app')
   }
   if (!res.ok) {
-    throw new Error('A API não leu o Oracle. O board não usa snapshot.')
+    throw new Error('Dados indisponíveis ou bloqueados pela validação de qualidade. Consulte a auditoria técnica.')
   }
   return parseJson(res)
 }

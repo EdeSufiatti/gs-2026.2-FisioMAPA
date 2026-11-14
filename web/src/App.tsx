@@ -485,6 +485,11 @@ export default function App() {
         </div>
       )}
 
+      <div className="banner info">
+        Dados aprovados na validação local. A procedência oficial, a completude das competências
+        e a validação empírica dos modelos aguardam auditoria com dados reais.
+      </div>
+
       {filtroVazio && (
         <div className="banner warn filter-empty">
           <span>

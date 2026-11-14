@@ -1,7 +1,8 @@
 """Conexão com o Oracle FIAP (oracle.fiap.com.br:1521/ORCL).
 
-Credenciais em `src/api/.env` (ORACLE_*). O `.env` da raiz só entra se a API não
-definir a mesma chave. Nunca grave senha no código.
+Configuração carregada somente ao conectar, com prioridade para variáveis já
+definidas no processo; depois `src/api/.env`, depois `.env` da raiz.
+Importar este módulo não lê arquivos de credenciais. Nunca grave senha no código.
 O modo thin do oracledb não exige Oracle Instant Client.
 """
 from __future__ import annotations
@@ -16,9 +17,10 @@ from dotenv import load_dotenv
 RAIZ = Path(__file__).resolve().parents[2]
 _API_ENV = RAIZ / "src" / "api" / ".env"
 _ROOT_ENV = RAIZ / ".env"
-# Pipeline: .env na raiz. Oracle (API + qualquer módulo que conecte): src/api/.env prevalece.
-load_dotenv(_ROOT_ENV)
-load_dotenv(_API_ENV, override=True)
+def _carregar_configuracao() -> None:
+    # Não substitui variáveis injetadas no processo (por exemplo, pelo serviço).
+    load_dotenv(_API_ENV, override=False)
+    load_dotenv(_ROOT_ENV, override=False)
 
 
 def dsn() -> str:
@@ -29,6 +31,7 @@ def dsn() -> str:
 
 
 def conectar(tentativas: int = 5, espera_s: float = 8.0):
+    _carregar_configuracao()
     user = os.getenv("ORACLE_USER")
     password = os.getenv("ORACLE_PASSWORD")
     if not user or not password:

@@ -6,7 +6,6 @@ import sys
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
-from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 _RAIZ = Path(__file__).resolve().parents[2]
@@ -14,15 +13,10 @@ if str(_RAIZ) not in sys.path:
     sys.path.insert(0, str(_RAIZ))
 
 from src.api.dados import montar_board
+from src.api.dados import DadosBoardInvalidosError
+from src.tratamento.painel import PainelInvalidoError
 
 app = FastAPI(title="FisioMAPA API", version="1.0.0")
-app.add_middleware(
-    CORSMiddleware,
-    allow_origins=["*"],
-    allow_methods=["*"],
-    allow_headers=["*"],
-)
-
 
 @app.get("/api/health")
 def health():
@@ -31,11 +25,23 @@ def health():
 
 @app.get("/api/board")
 def board():
-    """Payload do command-center — sempre lê o Oracle (sem cache em memória)."""
+    """Publica apenas leituras aprovadas na validação local do painel."""
     try:
         return montar_board()
-    except Exception as exc:
-        raise HTTPException(status_code=503, detail=f"Falha ao ler Oracle: {exc}") from exc
+    except (PainelInvalidoError, DadosBoardInvalidosError):
+        raise HTTPException(
+            status_code=503,
+           detail={
+               "codigo": "dados_bloqueados",
+                "mensagem": "Dados indisponíveis por inconsistências de validação.",
+              },
+        ) from None
+    except Exception:
+        # Exceções de conexão podem conter DSN, usuário e outros segredos.
+        raise HTTPException(status_code=503, detail={
+            "codigo": "fonte_indisponivel",
+            "mensagem": "Dados indisponíveis para leitura. Consulte a auditoria técnica.",
+        }) from None
 
 
 def _montar_spa() -> None:

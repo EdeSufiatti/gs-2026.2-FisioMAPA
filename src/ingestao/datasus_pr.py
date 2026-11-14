@@ -16,11 +16,13 @@ import sys
 import tempfile
 import time
 import urllib.request
-from collections import defaultdict
 from ftplib import FTP
 from pathlib import Path
 
 import pandas as pd
+
+from src.ingestao.cnes_contagem import resumir_registros_cnes
+from src.ingestao.sia_qualidade import competencia_do_nome_sia, resumir_registros_sia
 
 FTP_HOST = "ftp.datasus.gov.br"
 HTTP_BASE = "http://ftp.datasus.gov.br"
@@ -36,11 +38,11 @@ UFS_SIGLA = [
 
 
 def ano_mes_do_sia(nome: str) -> str | None:
-    """Extrai AAAA-MM do nome PA{UF}{AA}{MM}[letra].dbc."""
-    m = re.search(r"PA[A-Z]{2}(\d{2})(\d{2})", nome, re.I)
-    if not m:
+    """Extrai AAAA-MM apenas de um nome SIA completo com mês válido."""
+    try:
+        return competencia_do_nome_sia(nome)
+    except ValueError:
         return None
-    return f"{2000 + int(m.group(1))}-{m.group(2)}"
 
 
 def _ftp() -> FTP:
@@ -176,7 +178,16 @@ def _ibge7(codigo6, mapa: dict[str, int]) -> int | None:
 
 
 def mapa_ibge6_para_7(codigos7: list[int]) -> dict[str, int]:
-    return {str(int(c))[:6]: int(c) for c in codigos7}
+    # A relação depende de um catálogo: rejeitar formato inválido e colisões.
+    mapa = {}
+    for codigo in codigos7:
+        texto = str(codigo)
+        if not re.fullmatch(r"[1-9][0-9]{6}", texto):
+            raise ValueError("Catálogo IBGE exige códigos inteiros de sete dígitos.")
+        if texto[:6] in mapa:
+            raise ValueError("Catálogo IBGE duplicado ou ambíguo em seis dígitos.")
+        mapa[texto[:6]] = int(texto)
+    return mapa
 
 
 def _dbc_para_dbf_temp(dbc: Path, pasta: Path) -> Path:
@@ -188,50 +199,34 @@ def _dbc_para_dbf_temp(dbc: Path, pasta: Path) -> Path:
 
 
 def _agregar_sia_streaming(dbf: Path, nome: str, mapa: dict[str, int]) -> pd.DataFrame:
-    """Lê o DBF em streaming e agrega só SIGTAP 03.02 — não carrega o arquivo inteiro em RAM."""
+    """Valida e agrega produção aprovada por residência, sem imputar registros."""
+    competencia_arquivo = competencia_do_nome_sia(nome)
     from dbfread import DBF
 
     tabela = DBF(str(dbf), encoding="iso-8859-1", load=False)
     campos = {c.upper(): c for c in tabela.field_names}
     proc = campos.get("PA_PROC_ID")
-    qtd = campos.get("PA_QTDAPR") or campos.get("PA_QTDPRO")
-    mun = campos.get("PA_MUNPCN") or campos.get("PA_UFMUN")
+    # Produção realizada e município do estabelecimento não são substitutos
+    # automáticos de produção aprovada e município de residência.
+    qtd = campos.get("PA_QTDAPR")
+    mun = campos.get("PA_MUNPCN")
     cmp_col = campos.get("PA_CMP")
-    if not proc or not qtd or not mun:
-        raise RuntimeError(f"{nome} sem colunas SIA-PA: {tabela.field_names}")
-
-    ano_mes_arquivo = ano_mes_do_sia(nome)
-    somas: dict[tuple[int, str], float] = defaultdict(float)
-
-    for row in tabela:
-        codigo_proc = str(row.get(proc) or "")
-        if not codigo_proc.startswith(SIGTAP_FISIO):
-            continue
-        codigo = _ibge7(row.get(mun), mapa)
-        if codigo is None:
-            continue
-        if cmp_col and row.get(cmp_col) is not None:
-            cmp = re.sub(r"\D", "", str(row.get(cmp_col)))[:6]
-            if len(cmp) == 6:
-                ano_mes = f"{cmp[:4]}-{cmp[4:6]}"
-            else:
-                ano_mes = ano_mes_arquivo or "0000-00"
-        else:
-            ano_mes = ano_mes_arquivo or "0000-00"
-        try:
-            valor = float(row.get(qtd) or 0)
-        except (TypeError, ValueError):
-            valor = 0.0
-        if valor > 0:
-            somas[(int(codigo), ano_mes)] += valor
-
-    if not somas:
-        return pd.DataFrame(columns=["codigo_ibge", "ano_mes", "atendimentos"])
-    linhas = [
-        {"codigo_ibge": k[0], "ano_mes": k[1], "atendimentos": int(round(v))}
-        for k, v in somas.items()
-    ]
-    return pd.DataFrame(linhas)
+    if not proc or not qtd or not mun or not cmp_col:
+        raise RuntimeError(
+            f"{nome} exige PA_PROC_ID, PA_QTDAPR, PA_MUNPCN e PA_CMP: {tabela.field_names}"
+        )
+    resumo = resumir_registros_sia(
+        tabela, mapa, competencia_arquivo=competencia_arquivo, nome_arquivo=nome,
+        campo_procedimento=proc, campo_quantidade=qtd, campo_municipio=mun,
+        campo_competencia=cmp_col,
+    )
+    agreg = pd.DataFrame(resumo.linhas, columns=[
+        "codigo_ibge", "ano_mes", "atendimentos", "fonte", "qualidade", "registros_observados",
+    ])
+    agreg["simulado"] = False
+    agreg.attrs["arquivo"] = nome
+    agreg.attrs["auditoria_sia"] = dict(resumo.contadores)
+    return agreg
 
 
 def _temp_dir_ingestao() -> Path:
@@ -245,6 +240,7 @@ def _temp_dir_ingestao() -> Path:
 
 def processar_sia_arquivo(nome: str, mapa: dict[str, int]) -> pd.DataFrame:
     """Baixa 1 PAPR, agrega fisioterapia, apaga arquivos locais e devolve só o agregado."""
+    competencia_do_nome_sia(nome)  # Rejeitar nome/competência antes de qualquer I/O.
     try:
         from src.ingestao.disco import aguardar_espaco
 
@@ -266,8 +262,28 @@ def processar_sia_arquivo(nome: str, mapa: dict[str, int]) -> pd.DataFrame:
     return agreg
 
 
+class ContagemCNESIncompletaError(RuntimeError):
+    """Impede publicar registros sem ID como uma contagem de profissionais."""
+
+    def __init__(self, nome: str, resumo: dict[int, dict[str, int]]) -> None:
+        # Apenas agregados municipais; nenhum identificador profissional é exposto.
+        self.resumo = {codigo: dict(valores) for codigo, valores in resumo.items()}
+        sem_id = sum(valores["sem_identificador"] for valores in resumo.values())
+        municipios = sum(valores["sem_identificador"] > 0 for valores in resumo.values())
+        super().__init__(
+            f"{nome}: {sem_id} registros CNES sem identificador em {municipios} municípios. "
+            "Contagem não publicada: definir metodologia para os registros sem identificação. "
+            "Resumo municipal disponível no atributo 'resumo' da exceção."
+        )
+
+
 def processar_cnes_arquivo(nome: str, mapa: dict[str, int]) -> pd.Series:
-    """Baixa 1 PFPR, conta CBO 2236, apaga arquivos locais."""
+    """Conta IDs únicos da família CBO 2236 por município e apaga arquivos locais.
+
+    Mantém a Series inteira legada apenas quando todos os registros filtrados
+    têm ID. Caso contrário, lança ContagemCNESIncompletaError com o resumo
+    agregado, sem converter registros sem ID em pessoas ou zeros.
+    """
     from dbfread import DBF
 
     try:
@@ -292,24 +308,22 @@ def processar_cnes_arquivo(nome: str, mapa: dict[str, int]) -> pd.Series:
         if not cbo or not mun:
             raise RuntimeError(f"{nome} sem colunas CNES-PF: {tabela.field_names}")
 
-        # Contagem sem guardar CPF/nome no resultado.
-        vistos: dict[int, set] = defaultdict(set)
-        totais: dict[int, int] = defaultdict(int)
-        for row in tabela:
-            codigo_cbo = re.sub(r"\D", "", str(row.get(cbo) or ""))
-            if not codigo_cbo.startswith(CBO_FISIO):
-                continue
-            codigo = _ibge7(row.get(mun), mapa)
-            if codigo is None:
-                continue
-            if prof and row.get(prof) is not None:
-                vistos[int(codigo)].add(str(row.get(prof)))
-            else:
-                totais[int(codigo)] += 1
-        if vistos:
-            contagem = pd.Series({k: len(v) for k, v in vistos.items()}, dtype=int)
-        else:
-            contagem = pd.Series(totais, dtype=int)
+        def registros_fisioterapia():
+            for row in tabela:
+                codigo_cbo = re.sub(r"\D", "", str(row.get(cbo) or ""))
+                if not codigo_cbo.startswith(CBO_FISIO):
+                    continue
+                codigo = _ibge7(row.get(mun), mapa)
+                if codigo is not None:
+                    yield int(codigo), row.get(prof) if prof else None
+
+        resumo = resumir_registros_cnes(registros_fisioterapia())
+        if any(valores["sem_identificador"] for valores in resumo.values()):
+            raise ContagemCNESIncompletaError(nome, resumo)
+        contagem = pd.Series(
+            {codigo: valores["identificados"] for codigo, valores in resumo.items()},
+            dtype=int,
+        )
     contagem = contagem.rename("fisioterapeutas")
     print(f"CNES {nome}: fisioterapeutas em {int((contagem > 0).sum())} municípios (cache apagado)", flush=True)
     return contagem
@@ -325,19 +339,23 @@ def baixar_cnes_fisioterapeutas(codigos7: list[int]) -> pd.Series:
         try:
             nomes = _meses_recentes(_listar(CNES_PF_DIR, f"PF{uf}"), f"PF{uf}", 1)
         except Exception as exc:
-            print(f"Aviso: não listei PF{uf}: {exc}", flush=True)
-            continue
+            raise RuntimeError(f"Falha de obtenção CNES PF{uf}; consolidação interrompida.") from exc
         if not nomes:
-            print(f"Aviso: DATASUS não listou PF{uf}.", flush=True)
-            continue
+            raise RuntimeError(f"Arquivo CNES PF{uf} ausente; consolidação interrompida.")
         try:
             partes.append(processar_cnes_arquivo(nomes[-1], mapa))
+        except ContagemCNESIncompletaError:
+            # Não permitir que um arquivo incompleto seja omitido e depois vire
+            # zero no merge de baixar.py; a decisão metodológica está pendente.
+            raise
         except Exception as exc:
-            print(f"Falha no CNES {nomes[-1]}: {exc} — seguindo", flush=True)
+            raise RuntimeError(f"Falha de processamento CNES PF{uf}; consolidação interrompida.") from exc
     if not partes:
         raise RuntimeError("O FTP do DATASUS não listou arquivos CNES-PF utilizáveis.")
     juntos = pd.concat(partes)
-    return juntos.groupby(juntos.index).sum().rename("fisioterapeutas")
+    if not juntos.index.is_unique:
+        raise ValueError("Município CNES repetido entre arquivos; não somar estoques.")
+    return juntos.sort_index().rename("fisioterapeutas")
 
 
 # Compatibilidade com imports antigos do pipeline.

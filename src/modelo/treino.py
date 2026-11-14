@@ -1,188 +1,81 @@
-"""Treina a LSTM lendo direto do Oracle FIAP (sem CSV) e compara com média móvel.
+"""Treinamento retrospectivo + previsões futuras de 3 meses para FisioMAPA.
 
-Fonte: REABMAP_SIA_MENSAL + REABMAP_MUNICIPIO, via src.db.persistencia.ler_painel().
-Comparação por MAE e MAPE contra a média móvel dos últimos meses (e Ridge como apoio).
-Grava previsões em REABMAP_PREDICAO.
+Use `avaliar_e_prever` para cálculo puro, sem Oracle ou escrita. A função
+`executar` mantém compatibilidade com o pipeline; persistir=True efetua
+escritas reais no Oracle e no disco, portanto exige autorização operacional.
 """
 from __future__ import annotations
 
 import json
 
-import joblib
-import numpy as np
 import pandas as pd
-from sklearn.linear_model import Ridge
-from sklearn.metrics import mean_absolute_error
-from sklearn.preprocessing import StandardScaler
 
-from src.caminhos import MODELS_DIR, garantir_pastas
-from src.db.persistencia import gravar_predicoes, ler_painel, registrar_log
-
-# 3 meses de histórico + 3 de horizonte: com 9 competências no Oracle
-# cada município rende 4 janelas (3 de treino, 1 de teste).
-LOOKBACK = 3
-HORIZONTE = 3
-JANELA_MEDIA_MOVEL = 3
+from src.modelo.validacao_temporal import (
+    HORIZONTE, JANELA_MEDIA_MOVEL, LOOKBACK,
+    _janelas, _mape, _media_movel, avaliar_e_prever,
+)
 
 
-def _mape(y_true, y_pred) -> float:
-    y_true = np.asarray(y_true, dtype=float)
-    y_pred = np.asarray(y_pred, dtype=float)
-    mask = np.abs(y_true) > 0  # meses sem produção não entram no MAPE
-    if not mask.any():
-        return float("nan")
-    return float(np.mean(np.abs(y_true[mask] - y_pred[mask]) / np.abs(y_true[mask])) * 100)
+def executar(
+    painel: pd.DataFrame | None = None, *,
+    persistir: bool = True,
+    usar_lstm: bool = True,
+    codigos_esperados=None,
+    competencias_esperadas=None,
+    minimo_municipios: int | None = None,
+) -> dict:
+    """Valida, avalia e projeta; só persiste após cálculo integral bem-sucedido.
 
-
-def _media_movel(x: np.ndarray, janela: int = JANELA_MEDIA_MOVEL) -> np.ndarray:
-    """Prevê os próximos HORIZONTE meses repetindo a média dos últimos `janela` meses."""
-    media = x[:, -janela:].mean(axis=1, keepdims=True)
-    return np.repeat(media, HORIZONTE, axis=1)
-
-
-def _janelas(valores: np.ndarray, lookback: int = LOOKBACK, horizonte: int = HORIZONTE):
-    xs, ys = [], []
-    for i in range(len(valores) - lookback - horizonte + 1):
-        xs.append(valores[i : i + lookback])
-        ys.append(valores[i + lookback : i + lookback + horizonte])
-    if not xs:
-        return np.empty((0, lookback)), np.empty((0, horizonte))
-    return np.asarray(xs, dtype=float), np.asarray(ys, dtype=float)
-
-
-def _tentar_lstm(x_train, y_train, x_test):
-    try:
-        import tensorflow as tf
-        from tensorflow.keras import Sequential
-        from tensorflow.keras.layers import Dense, LSTM
-    except ImportError:
-        return None, "tensorflow_ausente"
-    tf.keras.utils.set_random_seed(42)
-    modelo = Sequential([
-        LSTM(16, input_shape=(LOOKBACK, 1)),
-        Dense(HORIZONTE),
-    ])
-    modelo.compile(optimizer="adam", loss="mse")
-    modelo.fit(x_train[..., np.newaxis], y_train, epochs=8, batch_size=32, verbose=0)
-    pred = modelo.predict(x_test[..., np.newaxis], verbose=0)
-    return pred, modelo
-
-
-def executar(painel: pd.DataFrame | None = None) -> dict:
-    garantir_pastas()
+    Com `painel` informado e `persistir=False`, não acessa o Oracle nem grava
+    métricas/modelos. Sem painel, a leitura real é explícita e necessária.
+    O pipeline histórico chama esta função com persistir=True.
+    """
     if painel is None:
+        from src.db.persistencia import ler_painel
         painel = ler_painel()
-    if painel.empty:
-        raise RuntimeError("Sem painel no Oracle para treinar.")
 
-    xs_train, ys_train, xs_test, ys_test = [], [], [], []
-    xs_train_l, ys_train_l, xs_test_l = [], [], []
-    scalers_mun = []
-    chaves_teste = []
-    for codigo, grupo in painel.groupby("codigo_ibge"):
-        grupo = grupo.sort_values("ano_mes")
-        valores = grupo["atendimentos"].to_numpy(dtype=float)
-        x, y = _janelas(valores)
-        if len(x) < 4:
-            continue
-        mun_scaler = StandardScaler()
-        mun_scaler.fit(valores.reshape(-1, 1))
-        x_l = mun_scaler.transform(x.reshape(-1, 1)).reshape(x.shape)
-        y_l = mun_scaler.transform(y.reshape(-1, 1)).reshape(y.shape)
-        xs_train.append(x[:-1])
-        ys_train.append(y[:-1])
-        xs_test.append(x[-1:])
-        ys_test.append(y[-1:])
-        xs_train_l.append(x_l[:-1])
-        ys_train_l.append(y_l[:-1])
-        xs_test_l.append(x_l[-1:])
-        scalers_mun.append(mun_scaler)
-        chaves_teste.append((int(codigo), grupo["municipio"].iloc[-1], grupo["ano_mes"].iloc[-1]))
+    # Regra mínima do recorte para chamadas operacionais sem catálogo explícito.
+    # Referência numérica não certifica a identidade dos 399 municípios do PR.
+    if codigos_esperados is None and minimo_municipios is None:
+        from src.ingestao.recorte import CODIGOS_SUDOESTE, n_municipios_esperado, recorte_atual
+        minimo_municipios = n_municipios_esperado()
+        if recorte_atual() == "sudoeste":
+            codigos_esperados = CODIGOS_SUDOESTE
 
-    if not xs_train:
-        raise RuntimeError(
-            "Série SIA insuficiente para janelas de 3+3 meses. "
-            "Aumente SIA_MESES no .env (mínimo 9) e rode de novo a ingestão."
-        )
-
-    x_train = np.vstack(xs_train)
-    y_train = np.vstack(ys_train)
-    x_test = np.vstack(xs_test)
-    y_test = np.vstack(ys_test)
-
-    scaler = StandardScaler()
-    x_train_s = scaler.fit_transform(x_train)
-    x_test_s = scaler.transform(x_test)
-
-    pred_mm = _media_movel(x_test)
-
-    baseline = Ridge(alpha=1.0)
-    baseline.fit(x_train_s, y_train)
-    pred_base = baseline.predict(x_test_s)
-
-    # Cada município tem a própria escala: a LSTM aprende em unidade
-    # padronizada e as previsões voltam a atendimentos com inverse_transform.
-    pred_lstm, artefato_lstm = _tentar_lstm(
-        np.vstack(xs_train_l), np.vstack(ys_train_l), np.vstack(xs_test_l)
+    resultado = avaliar_e_prever(
+        painel, codigos_esperados=codigos_esperados,
+        competencias_esperadas=competencias_esperadas,
+        minimo_municipios=minimo_municipios, usar_lstm=usar_lstm,
     )
-    usou_lstm = pred_lstm is not None and artefato_lstm not in (None, "tensorflow_ausente")
-    if not usou_lstm:
-        pred_lstm = pred_base
-        motivo = "baseline_ridge (instale tensorflow para ativar a LSTM)"
-    else:
-        pred_lstm = np.vstack([
-            sc.inverse_transform(np.asarray(linha, dtype=float).reshape(-1, 1)).ravel()
-            for sc, linha in zip(scalers_mun, pred_lstm)
-        ])
-        motivo = "lstm"
+    if not persistir:
+        return resultado.metricas
 
-    def _res(pred) -> dict:
-        return {
-            "mae": round(float(mean_absolute_error(y_test, pred)), 2),
-            "mape": round(_mape(y_test, pred), 2),
-        }
+    # Operações com efeitos colaterais, não executadas por testes locais.
+    import joblib
+    from src.caminhos import MODELS_DIR
+    from src.db.persistencia import gravar_predicoes, registrar_log
 
-    metricas = {
-        "lookback": LOOKBACK,
-        "horizonte": HORIZONTE,
-        "n_municipios_teste": int(len(chaves_teste)),
-        "media_movel": {**_res(pred_mm), "janela_meses": JANELA_MEDIA_MOVEL},
-        "baseline_ridge": _res(pred_base),
-        "modelo_principal": motivo,
-        "lstm_ou_equivalente": _res(pred_lstm),
-        "simulado": False,
-        "origem": "oracle.fiap.com.br (REABMAP_SIA_MENSAL + REABMAP_MUNICIPIO, sem CSV)",
-    }
-    principal = metricas["lstm_ou_equivalente"]["mae"]
-    metricas["lstm_vence_media_movel_mae"] = bool(principal < metricas["media_movel"]["mae"])
-
-    predicoes = []
-    for (codigo, nome, ultimo), y0, p_base, p_princ in zip(
-        chaves_teste, y_test, pred_base, pred_lstm
-    ):
-        meses_futuros = pd.period_range(ultimo, periods=HORIZONTE + 1, freq="M")[1:]
-        for passo, mes in enumerate(meses_futuros):
-            predicoes.append({
-                "codigo_ibge": codigo,
-                "municipio": nome,
-                "ano_mes": str(mes),
-                "previsto": float(max(0, p_princ[passo])),
-                "previsto_baseline": float(max(0, p_base[passo])),
-                "simulado": False,
-            })
-
-    n = gravar_predicoes(pd.DataFrame(predicoes))
     MODELS_DIR.mkdir(parents=True, exist_ok=True)
-    joblib.dump(
-        {"scaler": scaler, "baseline": baseline, "usou_lstm": usou_lstm},
-        MODELS_DIR / "modelo_baseline.joblib",
-    )
+    artefatos = resultado.artefatos
+    joblib.dump({
+        "scaler": artefatos["scaler_ridge"],
+        "baseline": artefatos["ridge"],
+        "scalers_municipais_por_codigo": artefatos["scalers_municipais_por_codigo"],
+        "usou_lstm": resultado.metricas["modelo_principal"] == "lstm",
+        "versao_metodologia": resultado.metricas["versao_metodologia"],
+        "ultimo_mes_observado": resultado.metricas["meses_teste"][-1],
+    }, MODELS_DIR / "modelo_baseline.joblib")
+    if artefatos["modelo_lstm"] is not None:
+        artefatos["modelo_lstm"].save(MODELS_DIR / "modelo_lstm.keras")
     (MODELS_DIR / "metricas.json").write_text(
-        json.dumps(metricas, ensure_ascii=False, indent=2), encoding="utf-8"
+        json.dumps(resultado.metricas, ensure_ascii=False, indent=2), encoding="utf-8",
     )
-    registrar_log("treino", "ok", n, f"modelo={motivo}")
-    return metricas
+    n = gravar_predicoes(resultado.predicoes)
+    registrar_log("treino", "ok", n, f"modelo={resultado.metricas['modelo_principal']}")
+    return resultado.metricas
 
 
 if __name__ == "__main__":
+    # Executar o módulo sem argumentos mantém o fluxo operacional original
+    # (Oracle + gravações). Nunca usar como teste local.
     print(json.dumps(executar(), ensure_ascii=False, indent=2))

@@ -8,6 +8,7 @@ export interface Municipio {
   fisios_por_10k?: number | null
   /** Taxa gravada no REABMAP_INDICE quando diverge do recálculo CNES+IBGE */
   fisios_por_10k_indice?: number | null
+  /** Proporção IBGE 0–1; converter para % somente na apresentação. */
   pct_idosos?: number | null
   indice_vazio: number
   prioridade: Prioridade
@@ -60,6 +61,9 @@ export interface BoardMeta {
   sia_competencia_ate?: string
   cnes_ingestao_em?: string
   cnes_ingestao_obs?: string
+  completude_oficial?: string
+  procedencia_oficial?: string
+  validacao_empirica?: string
 }
 
 export interface Metricas {
