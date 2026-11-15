@@ -12,11 +12,11 @@
 
 | Integrante | Registro acadêmico (RM) |
 |---|---|
-| [Nome completo 1] | [RM] |
-| [Nome completo 2] | [RM] |
-| [Nome completo 3] | [RM] |
-| [Nome completo 4] | [RM] |
-| [Nome completo 5] | [RM] |
+| Edemir Sufiatti | RM571375 |
+| Carlos Magnus Costa Amaral | RM573978 |
+| Georgia Mendes Rocha | RM573281 |
+| Kaique Savi | [RM pendente] |
+| Marina Leme Soares | RM570461 |
 
 **Tutora:** Nicolly Cândida Rodrigues de Souza ·
 **Coordenador do curso:** André Godoi Chiovato.
