@@ -262,21 +262,24 @@ def ler_municipios(*, preservar_flags: bool = False) -> pd.DataFrame:
 def ler_sia() -> pd.DataFrame:
     return _ler_sql(
         """
-        SELECT codigo_ibge, ano_mes, atendimentos, fonte, simulado
+        SELECT codigo_ibge, ano_mes, atendimentos, status_dado, fonte, simulado
         FROM reabmap_sia_mensal
         ORDER BY codigo_ibge, ano_mes
         """,
-        ["codigo_ibge", "ano_mes", "atendimentos", "fonte", "simulado"],
+        ["codigo_ibge", "ano_mes", "atendimentos", "status_dado", "fonte", "simulado"],
     )
 
 
 def ler_painel() -> pd.DataFrame:
-    """Lê cada linha SIA, inclusive sem cadastro, preservando a flag para validar."""
+    """Lê cada linha SIA, inclusive sem cadastro, preservando a flag para validar.
+
+    ATENDIMENTOS NULL (STATUS_DADO='sem_valor_exibido_tabnet') permanece nulo.
+    """
     return _ler_sql(
         """
         SELECT s.codigo_ibge, m.municipio, s.ano_mes, s.atendimentos,
                m.lat, m.lon, m.populacao, m.pct_idosos, m.fisioterapeutas,
-               m.fisios_por_10k, s.simulado
+               m.fisios_por_10k, s.simulado, s.status_dado
         FROM reabmap_sia_mensal s
         LEFT JOIN reabmap_municipio m ON m.codigo_ibge = s.codigo_ibge
         ORDER BY s.codigo_ibge, s.ano_mes
@@ -284,7 +287,7 @@ def ler_painel() -> pd.DataFrame:
         [
             "codigo_ibge", "municipio", "ano_mes", "atendimentos",
             "lat", "lon", "populacao", "pct_idosos", "fisioterapeutas",
-            "fisios_por_10k", "simulado",
+            "fisios_por_10k", "simulado", "status_dado",
         ],
         converter_simulado=False,
     )
@@ -308,11 +311,13 @@ def ler_predicoes(*, preservar_flags: bool = False) -> pd.DataFrame:
     """Lê previsões; a opção de flags brutas permite validação na API."""
     return _ler_sql(
         """
-        SELECT codigo_ibge, municipio, ano_mes, previsto, previsto_baseline, simulado
+        SELECT codigo_ibge, municipio, ano_mes, previsto, previsto_baseline,
+               previsto_lstm, modelo_principal, simulado
         FROM reabmap_predicao
         ORDER BY codigo_ibge, ano_mes
         """,
-        ["codigo_ibge", "municipio", "ano_mes", "previsto", "previsto_baseline", "simulado"],
+        ["codigo_ibge", "municipio", "ano_mes", "previsto", "previsto_baseline",
+         "previsto_lstm", "modelo_principal", "simulado"],
         converter_simulado=not preservar_flags,
     )
 
@@ -374,6 +379,8 @@ def gravar_predicoes(df: pd.DataFrame) -> int:
             str(rec["ano_mes"]),
             _valor_previsao(rec.get("previsto"), "previsto"),
             _valor_previsao(rec.get("previsto_baseline"), "previsto_baseline", opcional=True),
+            _valor_previsao(rec.get("previsto_lstm"), "previsto_lstm", opcional=True),
+            None if rec.get("modelo_principal") is None else str(rec["modelo_principal"])[:40],
             _bool_int(rec.get("simulado", False)),
             agora,
         ])
@@ -383,8 +390,9 @@ def gravar_predicoes(df: pd.DataFrame) -> int:
             cur.executemany(
                 """
                 INSERT INTO reabmap_predicao
-                (codigo_ibge, municipio, ano_mes, previsto, previsto_baseline, simulado, atualizado_em)
-                VALUES (:1, :2, :3, :4, :5, :6, :7)
+                (codigo_ibge, municipio, ano_mes, previsto, previsto_baseline,
+                 previsto_lstm, modelo_principal, simulado, atualizado_em)
+                VALUES (:1, :2, :3, :4, :5, :6, :7, :8, :9)
                 """,
                 binds,
             )
