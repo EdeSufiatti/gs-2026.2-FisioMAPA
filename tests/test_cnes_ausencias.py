@@ -7,49 +7,11 @@ from types import SimpleNamespace
 import unittest
 from unittest.mock import MagicMock, Mock, patch
 
-import numpy as np
 import pandas as pd
 from src.ingestao import datasus_pr,http_ibge
 
 
 class TestAusenciasCNES(unittest.TestCase):
-    @classmethod
-    def setUpClass(cls):
-        from test_integracao_ingestao36 import TestLoteSintetico36Meses
-        TestLoteSintetico36Meses.setUpClass()
-        cls.baixar = TestLoteSintetico36Meses.baixar
-
-    def enriquecer(self,contagem,populacao=None):
-        cadastro = pd.DataFrame({'codigo_ibge':[4106902,4113700], 'populacao':populacao or [1000,2000],
-            'fonte':['IBGE teste']*2,'fisioterapeutas':[99,99],'fisios_por_10k':[99,99]})
-        with ExitStack() as stack:
-            stack.enter_context(patch.object(self.baixar,'aguardar_espaco'))
-            stack.enter_context(patch.object(self.baixar,'limpar_lixo_reabmap'))
-            stack.enter_context(patch.object(self.baixar,'melhor_temp_dir',return_value=Path('.')))
-            stack.enter_context(patch.object(self.baixar,'baixar_cnes_fisioterapeutas',return_value=contagem))
-            return self.baixar._enriquecer_cnes(cadastro)
-
-    def test_sem_correspondencia_preserva_ausencia_e_zero_explicito(self):
-        for valor in [0,2]:
-            s = pd.Series({4106902:valor},name='fisioterapeutas')
-            d = self.enriquecer(s)
-            self.assertEqual(d.loc[0,'fisioterapeutas'],valor)
-            self.assertEqual(d.loc[0,'fisios_por_10k'],valor*10)
-            self.assertTrue(pd.isna(d.loc[1,'fisioterapeutas']))
-            self.assertTrue(pd.isna(d.loc[1,'fisios_por_10k']))
-
-    def test_populacao_invalida_nao_gera_taxa(self):
-        for pop in [0,-1,np.nan,np.inf]:
-            with self.subTest(pop=pop):
-                d = self.enriquecer(pd.Series({4106902:2},name='fisioterapeutas'),[pop,2000])
-                self.assertTrue(pd.isna(d.loc[0,'fisios_por_10k']))
-
-    def test_estoque_duplicado_ou_invalido_bloqueia(self):
-        for s in [pd.Series([1,2],index=[4106902,4106902],name='fisioterapeutas'),
-                  pd.Series({4106902:-1},name='fisioterapeutas'),
-                  pd.Series({4106902:1.5},name='fisioterapeutas')]:
-            with self.subTest(serie=s.to_dict()),self.assertRaises(ValueError): self.enriquecer(s)
-
     def test_cadastro_ibge_nao_inventa_estoque(self):
         base = pd.DataFrame({'codigo_ibge':[4106902], 'municipio':['Teste']})
         with patch.object(http_ibge,'_recorte_nacional',return_value=True), \

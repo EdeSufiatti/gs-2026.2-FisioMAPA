@@ -1,0 +1,231 @@
+﻿{
+  "metricas": {
+    "versao_metodologia": "protocolo-notebook02-v1",
+    "gerado_em": "2026-11-15T11:46:15",
+    "commit_codigo": "bcae97d",
+    "fonte_dados": "Oracle FIAP REABMAP_SIA_MENSAL (carga do CSV canônico da EDA, SHA-256 376126023ed39b8f…)",
+    "unidade": "procedimentos aprovados (SIA/SUS, SIGTAP 0302) por município de residência e mês de processamento",
+    "nao_equivale_a": [
+      "pacientes",
+      "demanda reprimida",
+      "necessidade assistencial"
+    ],
+    "serie": {
+      "municipios": 397,
+      "competencias": 36,
+      "ausencias_declaradas": 3634,
+      "zeros_armazenados": 0,
+      "competencia_incompleta_excluida": "2026-08",
+      "tratamento_ausencias": "preservadas como nulas; somente janelas completas",
+      "identica_ao_csv_eda": true,
+      "forma": [
+        397,
+        36
+      ]
+    },
+    "protocolo": {
+      "lookback": 3,
+      "horizonte": 3,
+      "min_janelas_treino": 8,
+      "transformacao": "log1p + StandardScaler (ajuste)",
+      "lstm": "LSTM(16)+Dense(3), Adam(1e-3), MSE, EarlyStopping(val_loss, patience=7), 50 épocas, batch 32, seed 42",
+      "ridge": "Ridge(alpha=1.0)",
+      "media_movel": "média dos 3 meses de entrada"
+    },
+    "academico": {
+      "descricao": "Reprodução do teste do notebook 02 (trilha acadêmica, não é desempenho da aplicação em produção)",
+      "meses_teste": [
+        "2026-05",
+        "2026-06",
+        "2026-07"
+      ],
+      "diagnostico": {
+        "municipios_elegiveis": 197,
+        "amostras_janelas": 4622,
+        "amostras_ajuste": 4066,
+        "amostras_validacao": 187,
+        "janelas_intermediarias_descartadas": 369,
+        "scaler_media_log1p": 5.1316,
+        "scaler_desvio_log1p": 2.0923,
+        "corte_ajuste": "2026-01",
+        "corte_treino": "2026-04",
+        "meses_entrada": [
+          "2026-02",
+          "2026-03",
+          "2026-04"
+        ],
+        "meses_saida": [
+          "2026-05",
+          "2026-06",
+          "2026-07"
+        ],
+        "lstm_epocas_executadas": 50,
+        "lstm_melhor_epoca": 50,
+        "lstm_menor_val_loss": 0.286646,
+        "tensorflow": "2.21.0",
+        "observacoes_teste": 591
+      },
+      "metricas": {
+        "media_movel": {
+          "mae": 212.6,
+          "rmse": 603.81,
+          "por_mes": {
+            "2026-05": {
+              "mae": 185.32,
+              "rmse": 531.28
+            },
+            "2026-06": {
+              "mae": 202.27,
+              "rmse": 512.69
+            },
+            "2026-07": {
+              "mae": 250.2,
+              "rmse": 740.72
+            }
+          }
+        },
+        "ridge": {
+          "mae": 328.64,
+          "rmse": 1649.72,
+          "por_mes": {
+            "2026-05": {
+              "mae": 261.98,
+              "rmse": 1307.58
+            },
+            "2026-06": {
+              "mae": 319.89,
+              "rmse": 1539.56
+            },
+            "2026-07": {
+              "mae": 404.05,
+              "rmse": 2021.06
+            }
+          }
+        },
+        "lstm": {
+          "mae": 249.14,
+          "rmse": 1315.1,
+          "por_mes": {
+            "2026-05": {
+              "mae": 232.65,
+              "rmse": 1252.21
+            },
+            "2026-06": {
+              "mae": 215.32,
+              "rmse": 894.31
+            },
+            "2026-07": {
+              "mae": 299.46,
+              "rmse": 1679.47
+            }
+          }
+        }
+      },
+      "comparacao_eda": {
+        "media_movel": {
+          "eda": {
+            "mae": 212.6,
+            "rmse": 603.81
+          },
+          "reproduzido": {
+            "mae": 212.6,
+            "rmse": 603.81
+          },
+          "dif_mae": 0.0,
+          "dif_rmse": 0.0
+        },
+        "lstm": {
+          "eda": {
+            "mae": 249.14,
+            "rmse": 1315.1
+          },
+          "reproduzido": {
+            "mae": 249.14,
+            "rmse": 1315.1
+          },
+          "dif_mae": 0.0,
+          "dif_rmse": 0.0
+        },
+        "ridge": {
+          "eda": {
+            "mae": 328.64,
+            "rmse": 1649.72
+          },
+          "reproduzido": {
+            "mae": 328.64,
+            "rmse": 1649.72
+          },
+          "dif_mae": 0.0,
+          "dif_rmse": 0.0
+        }
+      },
+      "modelo_menor_mae": "media_movel"
+    },
+    "operacional": {
+      "descricao": "Previsão publicada no Oracle e exibida na aplicação",
+      "meses_entrada": [
+        "2026-05",
+        "2026-06",
+        "2026-07"
+      ],
+      "meses_previstos": [
+        "2026-08",
+        "2026-09",
+        "2026-10"
+      ],
+      "municipios_com_previsao": 216,
+      "municipios_sem_previsao": 181,
+      "criterio": "entrada mai–jul/2026 completa e ≥8 janelas completas de treino até jul/2026",
+      "modelo_publicado": "media_movel",
+      "modelo_publicado_nome": "Média móvel 3 meses",
+      "criterio_modelo": "menor MAE no teste acadêmico (mai–jul/2026)",
+      "diagnostico": {
+        "municipios_elegiveis": 216,
+        "amostras_janelas": 5453,
+        "amostras_ajuste": 4858,
+        "amostras_validacao": 204,
+        "janelas_intermediarias_descartadas": 391,
+        "scaler_media_log1p": 4.9926,
+        "scaler_desvio_log1p": 2.12,
+        "corte_ajuste": "2026-04",
+        "corte_treino": "2026-07",
+        "meses_entrada": [
+          "2026-05",
+          "2026-06",
+          "2026-07"
+        ],
+        "meses_saida": [
+          "2026-08",
+          "2026-09",
+          "2026-10"
+        ],
+        "lstm_epocas_executadas": 30,
+        "lstm_melhor_epoca": 23,
+        "lstm_menor_val_loss": 0.196337,
+        "tensorflow": "2.21.0"
+      },
+      "observacao_agosto": "ago/2026 observado é parcial (competência incompleta); não comparar com a previsão de agosto."
+    },
+    "modelo_principal": "media_movel",
+    "simulado": false,
+    "indice": {
+      "metodologia": "indice-relativo-v1 (experimental)",
+      "municipios": 216,
+      "meses_previstos": [
+        "2026-08",
+        "2026-09",
+        "2026-10"
+      ],
+      "conceito": "ordenacao_relativa_exploratoria_nao_clinica_nao_validada",
+      "escala": "minmax_relativa_a_rodada",
+      "pesos": {
+        "previstos_por_10k": 1.0,
+        "fisioterapeutas_cnes_por_10k": -1.0,
+        "pct_idosos": 0.5
+      },
+      "municipios_sem_indice": "sem previsão válida (série incompleta) — não imputado"
+    }
+  },
+  "n_predicoes": 648,
+  "n_indice": 216
+}

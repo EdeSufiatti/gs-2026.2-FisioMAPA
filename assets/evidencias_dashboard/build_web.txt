@@ -1,0 +1,7 @@
+commit 17da34f + alterações locais não commitadas (correção dos gráficos de previsão)  2026-11-15 19:37:59 (America/Sao_Paulo)
+computing gzip size...
+dist/index.html                   1.23 kB │ gzip:   0.65 kB
+dist/assets/index-BoXMiU6J.css   46.23 kB │ gzip:  12.96 kB
+dist/assets/index-C7TcQAHp.js   409.73 kB │ gzip: 124.80 kB
+
+✓ built in 1.15s

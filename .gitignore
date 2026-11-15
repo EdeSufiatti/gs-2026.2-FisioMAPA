@@ -49,3 +49,5 @@ data/pipeline.log
 /logs/
 # Evidências locais de auditoria: backups e exportações Oracle
 data/auditoria_20261114_lote*/
+# Backups locais do Oracle (dados + DDL) antes de recargas
+/backups/

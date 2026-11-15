@@ -209,6 +209,75 @@ def calcular_indice(
     return saida
 
 
+def calcular_indice_operacional(
+    predicoes: pd.DataFrame, municipios: pd.DataFrame, *, meses_previstos,
+) -> pd.DataFrame:
+    """Índice EXPERIMENTAL só para municípios com previsão válida nos 3 meses.
+
+    Alinhado à EDA: municípios sem janela completa não recebem previsão nem
+    índice (nada de zero imputado). Mesma fórmula de ``calcular_indice``:
+    z(previstos/10 mil hab.) − z(fisioterapeutas CNES/10 mil hab.) + 0,5·z(% idosos),
+    reescalado min–max para 0–100 *dentro desta rodada*. É uma ordenação relativa
+    para exploração, não classificação clínica nem medida validada de necessidade.
+    """
+    futuros = tuple(str(m) for m in meses_previstos)
+    if len(futuros) != HORIZONTE_INDICE:
+        raise IndiceInvalidoError("Informe exatamente 3 meses previstos.")
+    _tabela(predicoes, "previsões", {"codigo_ibge", "municipio", "ano_mes", "previsto", "simulado"})
+    _tabela(municipios, "cadastro", {"codigo_ibge", "municipio", "simulado", *ATRIBUTOS_MUNICIPAIS})
+    cadastro = {}
+    for linha in municipios.to_dict("records"):
+        try:
+            codigo = _codigo(linha["codigo_ibge"])
+        except IndiceInvalidoError:
+            continue  # catálogo nacional: fora do PR não participa
+        cadastro[codigo] = linha
+    valores: dict[tuple[int, str], Decimal] = {}
+    for linha in predicoes.to_dict("records"):
+        codigo = _codigo(linha["codigo_ibge"])
+        if codigo not in cadastro:
+            raise IndiceInvalidoError("Previsão com município ausente do cadastro.")
+        _sem_simulacao(linha["simulado"], "previsão")
+        mes = validar_competencia(linha["ano_mes"])
+        if mes not in futuros or (codigo, mes) in valores:
+            raise IndiceInvalidoError("Previsão fora do horizonte ou duplicada.")
+        valores[(codigo, mes)] = _numero(linha["previsto"], "previsto", minimo=0)
+    codigos = sorted({c for c, _ in valores})
+    if any((c, m) not in valores for c in codigos for m in futuros):
+        raise IndiceInvalidoError("Município com previsão incompleta para os 3 meses.")
+    linhas = []
+    for codigo in codigos:
+        cad = cadastro[codigo]
+        _sem_simulacao(cad["simulado"], "cadastro")
+        populacao = _numero(cad["populacao"], "populacao", inteiro=True, minimo=1)
+        demanda = sum((valores[(codigo, m)] for m in futuros), Decimal(0))
+        linhas.append({
+            "codigo_ibge": codigo, "municipio": cad["municipio"],
+            "demanda_3m": float(demanda),
+            "demanda_por_10k": float(demanda * Decimal(10000) / populacao),
+            "fisios_por_10k": float(_numero(cad["fisios_por_10k"], "fisios_por_10k")),
+            "pct_idosos": float(_numero(cad["pct_idosos"], "pct_idosos")),
+            "simulado": False,
+        })
+    saida = pd.DataFrame(linhas)
+    bruto = _z(saida["demanda_por_10k"]) - _z(saida["fisios_por_10k"]) + 0.5 * _z(saida["pct_idosos"])
+    minimo, maximo = float(bruto.min()), float(bruto.max())
+    saida["indice_vazio"] = 50.0 if maximo == minimo else ((bruto - minimo) / (maximo - minimo) * 100).round(1)
+    saida["prioridade"] = pd.cut(saida["indice_vazio"], bins=[-0.1, 33, 66, 100.1],
+                                 labels=["baixa", "media", "alta"]).astype(str)
+    saida = saida.loc[:, list(CAMPOS_INDICE)].sort_values(
+        ["indice_vazio", "codigo_ibge"], ascending=[False, True]).reset_index(drop=True)
+    saida.attrs["auditoria_indice"] = {
+        "metodologia": "indice-relativo-v1 (experimental)",
+        "municipios": len(codigos), "meses_previstos": list(futuros),
+        "conceito": "ordenacao_relativa_exploratoria_nao_clinica_nao_validada",
+        "escala": "minmax_relativa_a_rodada",
+        "pesos": {"previstos_por_10k": 1.0, "fisioterapeutas_cnes_por_10k": -1.0, "pct_idosos": 0.5},
+        "municipios_sem_indice": "sem previsão válida (série incompleta) — não imputado",
+    }
+    return saida
+
+
 def executar(
     predicoes: pd.DataFrame | None = None,
     municipios: pd.DataFrame | None = None,

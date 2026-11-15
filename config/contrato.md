@@ -12,4 +12,4 @@ Envelope: dados **reais** agregados; `simulado=0` no Oracle. Sem CSV de negócio
 empírica demonstradas antes da EDA, treinamento e avaliação. Testes sintéticos
 validam exclusivamente o software. `pct_idosos` é proporção de 0 a 1 na ingestão,
 persistência, preparação, API e índice; somente a interface exibe porcentagem.
-API/React são a interface oficial; Streamlit permanece arquivado para regressões.
+API/React são a interface oficial.

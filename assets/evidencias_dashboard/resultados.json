@@ -1,0 +1,266 @@
+{
+  "ambiente": {
+    "data_execucao": "2026-11-15 20:36:16 (America/Sao_Paulo, UTC-3)",
+    "sistema": "Windows 10 (10.0.19045)",
+    "python": "3.12.10",
+    "node": "v24.13.1",
+    "navegador": "Chromium 159.0.8154.6 (Playwright, headless)",
+    "branch": "feature/alinhamento-eda-oracle-dashboard",
+    "commit": "17da34f",
+    "api": "http://127.0.0.1:8000 (FastAPI/uvicorn, Oracle FIAP)",
+    "frontend": "http://127.0.0.1:5173 (Vite dev server, React)"
+  },
+  "resumo": {
+    "testes": 19,
+    "ok": 19,
+    "falhas": 0
+  },
+  "resultados": [
+    {
+      "id": "API-01",
+      "teste": "GET /api/board responde com a série do contrato EDA",
+      "resultado": "ok",
+      "observado": {
+        "linhas_sia": 14292,
+        "municipios_serie": 397,
+        "cadastro_pr": 399,
+        "fora_da_serie": [
+          "Flórida",
+          "Rio Bom"
+        ]
+      },
+      "captura": null
+    },
+    {
+      "id": "API-02",
+      "teste": "Ausências chegam como null com status declarado (nunca zero)",
+      "resultado": "ok",
+      "observado": {
+        "nulos": 3634,
+        "zeros": 0
+      },
+      "captura": null
+    },
+    {
+      "id": "API-03",
+      "teste": "Soma observada idêntica à EDA (7.335.994)",
+      "resultado": "ok",
+      "observado": {
+        "soma": 7335994
+      },
+      "captura": null
+    },
+    {
+      "id": "API-04",
+      "teste": "Ago/2026 sinalizado como competência incompleta e fora dos 3 meses",
+      "resultado": "ok",
+      "observado": {
+        "competencia_incompleta": "2026-08",
+        "meses_obs_3": [
+          "2026-05",
+          "2026-06",
+          "2026-07"
+        ],
+        "disponibilidade_ago": {
+          "com_valor": 299,
+          "sem_valor": 98,
+          "municipios": 397
+        }
+      },
+      "captura": null
+    },
+    {
+      "id": "API-05",
+      "teste": "Indicadores publicam unidade, período e fonte",
+      "resultado": "ok",
+      "observado": {
+        "municipios": "municípios | set/2023–ago/2026",
+        "procedimentos": "procedimentos aprovados | set/2023–ago/2026",
+        "procedimentos_3m": "procedimentos aprovados | mai/2026–jul/2026",
+        "previsao_3m": "procedimentos aprovados previstos | ago/2026–out/2026",
+        "fisioterapeutas": "profissionais CBO 2236 | última ingestão CNES",
+        "indice": "pontos 0–100 relativos | ago/2026–out/2026"
+      },
+      "captura": null
+    },
+    {
+      "id": "API-06",
+      "teste": "Métricas acadêmicas reproduzem o notebook 02",
+      "resultado": "ok",
+      "observado": {
+        "media_movel": [
+          212.6,
+          603.81
+        ],
+        "ridge": [
+          328.64,
+          1649.72
+        ],
+        "lstm": [
+          249.14,
+          1315.1
+        ]
+      },
+      "captura": null
+    },
+    {
+      "id": "API-07",
+      "teste": "Previsões operacionais só para municípios elegíveis (sem imputação)",
+      "resultado": "ok",
+      "observado": {
+        "predicoes": 648,
+        "municipios_com_previsao": 216,
+        "meses": [
+          "2026-08",
+          "2026-09",
+          "2026-10"
+        ]
+      },
+      "captura": null
+    },
+    {
+      "id": "UI-01",
+      "teste": "Carregamento, KPIs com unidade/período e faixa de leitura (EDA, ago/2026, índice experimental)",
+      "resultado": "ok",
+      "observado": {
+        "kpis": [
+          "MUNICÍPIOS\n397\nsérie 397 · cadastro 399",
+          "PROCEDIMENTOS APROVADOS\n7.248.172\nset/23–jul/26 · SIA/SUS · 3.536 de 13.895 células sem valor (fora da soma)",
+          "FISIOTERAPEUTAS (CNES)\n9.172\nprofissionais CBO 2236 · ingestão 11/11/2026 11:07",
+          "ÍNDICE EXPERIMENTAL MED / MÉDIA\n55,5 / 55,9\n216 com índice · 28 faixa alta · ago/2026–out/2026",
+          "MAIORES ÍNDICES (EXPERIMENTAL)\nSão Jorge do Patrocínio · Cianorte · Quarto Centenário"
+        ],
+        "banners": [
+          "LEITURA\n\nSérie da EDA\nSIA/SUS · SIGTAP 0302 · residência · mês de processamento\n397 de 399\nfora da série: Flórida, Rio Bom\n3.634 lacunas\nsem valor na fonte — não viram zero\nago/2026 incompleto\nmês parcial, fora dos totais de 3 meses\nÍndice experimental\nordenação desta rodada · não é classificação clínica"
+        ]
+      },
+      "captura": "01_visao_geral.png"
+    },
+    {
+      "id": "UI-02",
+      "teste": "Ranking lista municípios do filtro (página inicial de 60)",
+      "resultado": "ok",
+      "observado": {
+        "linhas_ranking_visiveis": 60,
+        "total": " · 397"
+      },
+      "captura": null
+    },
+    {
+      "id": "UI-03",
+      "teste": "Mapa renderiza marcadores (com e sem índice)",
+      "resultado": "ok",
+      "observado": {
+        "marcadores": 397
+      },
+      "captura": null
+    },
+    {
+      "id": "UI-04",
+      "teste": "Filtro de mesorregião (Centro Ocidental Paranaense) atualiza KPIs, mapa e ranking",
+      "resultado": "ok",
+      "observado": {
+        "kpi_municipios": "25",
+        "esperado": 25
+      },
+      "captura": "02_filtro_mesorregiao.png"
+    },
+    {
+      "id": "UI-05",
+      "teste": "Filtro de faixa: só 'sem índice' mostra municípios sem previsão válida",
+      "resultado": "ok",
+      "observado": {
+        "kpi_municipios": "181",
+        "esperado_sem_indice": 181
+      },
+      "captura": "03_filtro_sem_indice.png"
+    },
+    {
+      "id": "UI-06",
+      "teste": "Lacunas visíveis (s/v) e sem índice para Altamira do Paraná",
+      "resultado": "ok",
+      "observado": {
+        "barras_lacuna": 22,
+        "esperado": 22
+      },
+      "captura": "04_municipio_com_lacunas.png"
+    },
+    {
+      "id": "UI-07",
+      "teste": "Série + previsão ago–out/2026 visível (não só no DOM) e ago/2026 destacado para Cianorte",
+      "resultado": "ok",
+      "observado": {
+        "barras_previsao": 3,
+        "barras_incompletas": 1,
+        "barras_previsao_visiveis": 3,
+        "altura_faixa_graficos_px": 158,
+        "barras": [
+          {
+            "mes": "ago/26",
+            "altura_px": 73,
+            "no_viewport_da_serie": true,
+            "nao_encoberta": true
+          },
+          {
+            "mes": "set/26",
+            "altura_px": 73,
+            "no_viewport_da_serie": true,
+            "nao_encoberta": true
+          },
+          {
+            "mes": "out/26",
+            "altura_px": 73,
+            "no_viewport_da_serie": true,
+            "nao_encoberta": true
+          }
+        ]
+      },
+      "captura": "05_municipio_serie_previsao.png"
+    },
+    {
+      "id": "UI-08",
+      "teste": "Faixa de modelos separa teste acadêmico e previsão operacional",
+      "resultado": "ok",
+      "observado": {
+        "texto": "Teste acadêmico (notebook 02) · 197 municípios · 591 obs. · mai/26, jun/26, jul/26 · MAE/RMSE em procedimentos aprovados. Não é desempenho medido da aplicação em produção. MÉDIA MÓVEL 3M PUBLICADO MAE 213 RMSE 604 LSTM MAE 249 RMSE 1.315 RIDGE MAE 329 RMSE 1.650 Previsão operacional: Média móvel 3 meses · ago/26, set/26, out/26 · 216 municípios com previsão · 181 sem previsão (série incompleta, nada imputado) · treino 2026-11-15 20:14:07 · commit 17da34f"
+      },
+      "captura": null
+    },
+    {
+      "id": "UI-12",
+      "teste": "Clique no marcador de Cianorte abre o cartão com os dados",
+      "resultado": "ok",
+      "observado": {
+        "cartao": "Cianorte (PR) Noroeste Paranaense ÍNDICE TERRITORIAL (EXPERIMENTAL) 96,1 ALTA PROCEDIMENTOS APROVADOS Observados · mai/26 · jun/26 · jul/26 Total observado 32.109 Previstos (3 meses) 32.109 ago/26 10.703 set/26 10.703 out/26 10.703 36/36 competências com valor Não equivalem a pacientes nem a demanda. OFERTA E POPULAÇÃO Fisioterapeutas CNES 82 Habitantes (IBGE) 83.579 Por 10 mil hab. 9,81 % idosos (60+) 17,3% ×"
+      },
+      "captura": "07_mapa_clique.png"
+    },
+    {
+      "id": "UI-09",
+      "teste": "Busca sem resultado mostra aviso e opção de limpar filtros",
+      "resultado": "ok",
+      "observado": {
+        "aviso": "Nenhum município com nome “zzzz-inexistente”.\nLimpar filtros"
+      },
+      "captura": "06_busca_sem_resultado.png"
+    },
+    {
+      "id": "UI-10",
+      "teste": "Erro da API (503 simulado) mostra mensagem e botão 'Tentar de novo'",
+      "resultado": "ok",
+      "observado": {
+        "mensagem": "Dados indisponíveis ou bloqueados pela validação de qualidade. Consulte a auditoria técnica."
+      },
+      "captura": null
+    },
+    {
+      "id": "UI-11",
+      "teste": "Console do navegador sem erros durante a navegação",
+      "resultado": "ok",
+      "observado": {
+        "erros": []
+      },
+      "captura": null
+    }
+  ]
+}

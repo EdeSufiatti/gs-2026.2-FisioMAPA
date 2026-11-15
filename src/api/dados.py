@@ -103,18 +103,66 @@ def enriquecer(df: pd.DataFrame) -> pd.DataFrame:
 
 
 def competencias_status(painel: pd.DataFrame) -> tuple[list[str], list[str], list[str], dict[str, int]]:
-    """Competências observadas; volume não comprova revisão/completude oficial.
+    """Competências do painel e soma SOMENTE dos valores observados.
 
-    Mantém os quatro elementos do contrato legado, sem a heurística que
-    excluía meses de baixa produção. A segunda lista fica vazia porque não
-    dispomos de evidência oficial de competências preliminares.
+    Ausências declaradas (NULL) não entram na soma nem viram zero; a contagem
+    de municípios com/sem valor vem de ``disponibilidade_mensal``. A segunda
+    lista (preliminares) fica vazia: incompletude é sinalizada à parte
+    (``competencia_incompleta``), com base na EDA.
     """
     if painel is None or painel.empty:
         return [], [], [], {}
-    totais = painel.groupby("ano_mes")["atendimentos"].sum().sort_index()
-    totais.index = totais.index.astype(str)
+    valores = pd.to_numeric(painel["atendimentos"], errors="coerce")
+    totais = valores.groupby(painel["ano_mes"].astype(str)).sum(min_count=0).sort_index()
     meses = list(totais.index)
     return meses, [], meses.copy(), {m: int(v) for m, v in totais.items()}
+
+
+def disponibilidade_mensal(painel: pd.DataFrame) -> dict[str, dict[str, int]]:
+    if painel is None or painel.empty:
+        return {}
+    valores = pd.to_numeric(painel["atendimentos"], errors="coerce")
+    grupos = valores.groupby(painel["ano_mes"].astype(str))
+    return {
+        mes: {"com_valor": int(g.notna().sum()), "sem_valor": int(g.isna().sum()),
+              "municipios": int(len(g))}
+        for mes, g in sorted(grupos)
+    }
+
+
+# Contrato visual: cada indicador publica unidade, período e fonte (orientação
+# da documentação). "Procedimentos aprovados" não equivale a pacientes, demanda
+# reprimida ou necessidade de atendimento.
+COMPETENCIA_INCOMPLETA = "2026-08"
+AVISO_INDICE = (
+    "Índice territorial experimental: ordenação relativa (0–100) dentro desta rodada, "
+    "combinando procedimentos previstos por 10 mil hab., fisioterapeutas CNES por 10 mil hab. "
+    "e % de idosos. Não é classificação clínica nem medida validada de necessidade assistencial."
+)
+
+
+def _indicadores(meses: list[str], meses_obs_3: list[str], meses_prev: list[str]) -> dict[str, dict]:
+    periodo_serie = f"{rotulo_mes(meses[0])}–{rotulo_mes(meses[-1])}" if meses else "—"
+    periodo_obs = f"{rotulo_mes(meses_obs_3[0])}–{rotulo_mes(meses_obs_3[-1])}" if meses_obs_3 else "—"
+    periodo_prev = f"{rotulo_mes(meses_prev[0])}–{rotulo_mes(meses_prev[-1])}" if meses_prev else "—"
+    fonte_sia = "SIA/SUS (DATASUS) via TabNet, SIGTAP 0302, residência, mês de processamento; Oracle FIAP"
+    return {
+        "municipios": {"rotulo": "Municípios", "unidade": "municípios",
+                       "periodo": periodo_serie, "fonte": "Cadastro IBGE + série SIA da EDA"},
+        "procedimentos": {"rotulo": "Procedimentos aprovados", "unidade": "procedimentos aprovados",
+                          "periodo": periodo_serie, "fonte": fonte_sia,
+                          "nota": "Soma apenas valores observados; meses sem valor exibido pela fonte não entram (não viram zero). Não equivale a pacientes ou demanda."},
+        "procedimentos_3m": {"rotulo": "Procedimentos aprovados (3 meses)", "unidade": "procedimentos aprovados",
+                             "periodo": periodo_obs, "fonte": fonte_sia,
+                             "nota": "Só quando os 3 meses têm valor observado."},
+        "previsao_3m": {"rotulo": "Procedimentos previstos (3 meses)", "unidade": "procedimentos aprovados previstos",
+                        "periodo": periodo_prev, "fonte": "Modelo operacional (protocolo do notebook 02) sobre a série Oracle",
+                        "nota": "Só municípios com janelas completas; os demais ficam sem previsão."},
+        "fisioterapeutas": {"rotulo": "Fisioterapeutas (CNES)", "unidade": "profissionais CBO 2236",
+                            "periodo": "última ingestão CNES", "fonte": "CNES (DATASUS); oferta total, não só SUS"},
+        "indice": {"rotulo": "Índice territorial (experimental)", "unidade": "pontos 0–100 relativos",
+                   "periodo": periodo_prev, "fonte": "Cálculo FisioMAPA (REABMAP_INDICE)", "nota": AVISO_INDICE},
+    }
 
 
 def _meta_fontes_dados(meses: list[str]) -> dict[str, Any]:
@@ -239,8 +287,10 @@ def _validar_consumidores(indice: pd.DataFrame, pred: pd.DataFrame, painel: pd.D
         flag = linha["simulado"]
         if not isinstance(flag, (bool, Integral)) or flag != 0:
             registrar("indice_simulado_ou_flag_invalida", posicao)
-    if vistos != set(cadastro.index):
-        problemas["indice_cobertura_divergente"] = sorted(set(cadastro.index) - vistos)
+    # Contrato EDA: índice só existe para municípios com previsão válida; um
+    # município sem índice permanece sem índice (não recebe zero).
+    if not vistos <= set(cadastro.index):
+        problemas["indice_cobertura_divergente"] = sorted(vistos - set(cadastro.index))
 
     if not isinstance(pred, pd.DataFrame) or pred.columns.duplicated().any():
         raise DadosBoardInvalidosError({"predicoes_estrutura_invalida": True})
@@ -254,16 +304,16 @@ def _validar_consumidores(indice: pd.DataFrame, pred: pd.DataFrame, painel: pd.D
             try:
                 codigo = _codigo(linha["codigo_ibge"])
                 competencia = validar_competencia(linha["ano_mes"])
-                if codigo not in vistos or (codigo, competencia) in chaves:
+                if codigo not in cadastro.index or (codigo, competencia) in chaves:
                     raise ValueError("Chave inválida ou duplicada.")
                 chaves.add((codigo, competencia))
                 if linha["municipio"] != cadastro.loc[codigo, "municipio"]:
                     raise ValueError("Cadastro divergente.")
-                for campo in ("previsto", "previsto_baseline"):
+                for campo in ("previsto", "previsto_baseline", "previsto_lstm"):
                     if campo not in linha:
                         continue
                     valor = linha[campo]
-                    if campo == "previsto_baseline" and pd.api.types.is_scalar(valor) and pd.isna(valor):
+                    if campo != "previsto" and pd.api.types.is_scalar(valor) and pd.isna(valor):
                         # Baseline opcional: NULL continua ausente, sem virar zero.
                         continue
                     if _numero(valor) < 0:
@@ -312,6 +362,12 @@ def _ler_oracle() -> tuple[pd.DataFrame, pd.DataFrame, pd.DataFrame, str]:
     ):
         raise DadosBoardInvalidosError({"cadastro_simulado_ou_flag_invalida": True})
     painel.attrs["codigos_cadastro"] = tuple(_codigo(c) for c in cadastro["codigo_ibge"])
+    if "municipio" in cadastro:
+        painel.attrs["cadastro_pr"] = cadastro[["codigo_ibge", "municipio"]].copy()
+    if "mesorregiao" in cadastro:
+        painel.attrs["mesorregiao_por_codigo"] = {
+            int(c): m for c, m in zip(cadastro["codigo_ibge"], cadastro["mesorregiao"])
+        }
     return indice, pred, painel, "oracle"
 
 
@@ -321,66 +377,101 @@ def carregar_fontes(preferir_snapshot: bool = False) -> tuple[pd.DataFrame, pd.D
     return _ler_oracle()
 
 
+def _municipios_fora_da_serie(painel: pd.DataFrame) -> list[dict[str, Any]]:
+    cadastro = painel.attrs.get("cadastro_pr")
+    if cadastro is None or cadastro.empty:
+        return []
+    serie = {int(c) for c in painel["codigo_ibge"]}
+    fora = cadastro.loc[~cadastro["codigo_ibge"].astype(int).isin(serie)]
+    return [{"codigo_ibge": int(r.codigo_ibge), "municipio": str(r.municipio),
+             "motivo": "ausente da extração TabNet usada pela EDA; sem linhas artificiais"}
+            for r in fora.itertuples()]
+
+
 def montar_board(
     preferir_snapshot: bool = False, *, codigos_esperados=None,
-    competencias_esperadas=None, minimo_municipios: int = META_PR,
+    competencias_esperadas=None, minimo_municipios: int | None = None,
+    aceitar_ausencias_declaradas: bool = True,
 ) -> dict[str, Any]:
+    """Board da interface oficial (React + FastAPI) sobre o Oracle.
+
+    Escopo padrão = municípios presentes na série SIA (397, contrato EDA) e as
+    36 competências 2023-09..2026-08. Ausências declaradas pela fonte seguem
+    nulas até o JSON; somas usam somente valores observados.
+    """
     indice, pred, painel, origem = carregar_fontes(preferir_snapshot=preferir_snapshot)
+    fora_serie = _municipios_fora_da_serie(painel)
+    if codigos_esperados is None:
+        codigos_esperados = sorted({_codigo(c) for c in painel["codigo_ibge"]}) if not painel.empty else None
+    if competencias_esperadas is None and not painel.empty:
+        from src.ingestao.carga_eda import COMPETENCIAS
+        competencias_esperadas = COMPETENCIAS
+    if minimo_municipios is None:
+        minimo_municipios = len(codigos_esperados) if codigos_esperados else META_PR
 
     painel = preparar_painel(
-        painel,
-        codigos_esperados=(codigos_esperados if codigos_esperados is not None
-                          else painel.attrs.get("codigos_cadastro")),
+        painel, codigos_esperados=codigos_esperados,
         competencias_esperadas=competencias_esperadas,
         minimo_municipios=minimo_municipios,
+        aceitar_ausencias_declaradas=aceitar_ausencias_declaradas,
     )
     _validar_consumidores(indice, pred, painel)
 
-    n_mun_indice = int(indice["codigo_ibge"].nunique()) if not indice.empty else 0
     n_mun_sia = int(painel["codigo_ibge"].nunique()) if not painel.empty else 0
-    cobertura = min(n_mun_indice, n_mun_sia)
+    cobertura = n_mun_sia
 
     meses, preliminares, observadas, totais_mes = competencias_status(painel)
-    meses_obs_3 = observadas[-3:]
-    obs_3 = (
-        painel[painel["ano_mes"].astype(str).isin(meses_obs_3)]
-        .groupby("codigo_ibge")["atendimentos"]
-        .sum()
-        if meses_obs_3 and not painel.empty
-        else pd.Series(dtype=float)
-    )
+    completas = [m for m in observadas if m != COMPETENCIA_INCOMPLETA]
+    meses_obs_3 = completas[-3:]
+    valores = pd.to_numeric(painel["atendimentos"], errors="coerce")
+    recorte3 = painel["ano_mes"].astype(str).isin(meses_obs_3)
+    grupo3 = valores[recorte3].groupby(painel.loc[recorte3, "codigo_ibge"])
+    obs_3 = grupo3.sum(min_count=1).where(grupo3.count() == len(meses_obs_3))
+    n_com = valores.notna().groupby(painel["codigo_ibge"]).sum()
+    n_sem = valores.isna().groupby(painel["codigo_ibge"]).sum()
 
-    municipios: list[dict[str, Any]] = []
+    base = enriquecer(painel.drop_duplicates("codigo_ibge")
+                      [["codigo_ibge", "municipio", "lat", "lon", "populacao", "pct_idosos",
+                        "fisioterapeutas", "fisios_por_10k"]].copy())
+    base = base.drop(columns=["mesorregiao"])
+    meso = painel.attrs.get("mesorregiao_por_codigo") or {}
     if not indice.empty:
-        base = indice.copy()
-        base["demanda_obs_3m"] = base["codigo_ibge"].map(obs_3)
-        municipios = _df_records(base)
+        cols_ind = ["codigo_ibge", "demanda_3m", "demanda_por_10k", "indice_vazio", "prioridade"]
+        base = base.merge(indice[cols_ind], on="codigo_ibge", how="left")
+        if "mesorregiao" in indice:
+            meso.update({int(c): m for c, m in zip(indice["codigo_ibge"], indice["mesorregiao"])})
+    else:
+        for c in ("demanda_3m", "demanda_por_10k", "indice_vazio", "prioridade"):
+            base[c] = None
+    base["mesorregiao"] = base["codigo_ibge"].map(lambda c: _rotulo_meso(meso.get(int(c))))
+    if base["mesorregiao"].eq("—").any():
+        from src.ingestao.mesorregioes_pr_map import MESORREGIAO_POR_CODIGO
+        base["mesorregiao"] = [m if m != "—" else _rotulo_meso(MESORREGIAO_POR_CODIGO.get(int(c)))
+                               for c, m in zip(base["codigo_ibge"], base["mesorregiao"])]
+    base["prioridade"] = base["prioridade"].where(base["prioridade"].notna(), "sem_indice")
+    base["tem_previsao"] = base["codigo_ibge"].isin(set(pred["codigo_ibge"]) if not pred.empty else set())
+    base["demanda_obs_3m"] = base["codigo_ibge"].map(obs_3)
+    base["competencias_com_valor"] = base["codigo_ibge"].map(n_com).astype(int)
+    base["competencias_sem_valor"] = base["codigo_ibge"].map(n_sem).astype(int)
+    base = base.sort_values(["indice_vazio", "municipio"], ascending=[False, True], na_position="last")
+    municipios = _df_records(base)
 
     predicoes = _df_records(pred) if not pred.empty else []
-    sia = _df_records(
-        painel[["codigo_ibge", "municipio", "ano_mes", "atendimentos", "simulado"]]
-        if not painel.empty
-        else painel
-    )
+    sia_cols = ["codigo_ibge", "municipio", "ano_mes", "atendimentos", "simulado"]
+    if "status_dado" in painel.columns:
+        sia_cols.append("status_dado")
+    sia = _df_records(painel[sia_cols] if not painel.empty else painel)
 
     metricas = carregar_metricas()
     modelo_raw = str(metricas.get("modelo_principal", "—"))
-    if modelo_raw.strip().lower() == "lstm":
-        modelo_label = "LSTM (TensorFlow)"
-    elif "baseline" in modelo_raw.lower() or "ridge" in modelo_raw.lower():
-        modelo_label = "Baseline Ridge"
-    else:
-        modelo_label = modelo_raw or "—"
+    rotulos_modelo = {"lstm": "LSTM", "media_movel": "Média móvel 3 meses", "ridge": "Ridge"}
+    modelo_label = rotulos_modelo.get(modelo_raw.strip().lower(), modelo_raw or "—")
+    meses_prev = sorted({str(p["ano_mes"]) for p in predicoes})
 
-    mesorregioes = sorted(
-        {
-            str(m.get("mesorregiao"))
-            for m in municipios
-            if m.get("mesorregiao") and m.get("mesorregiao") != "—"
-        }
-    )
-
+    mesorregioes = sorted({str(m.get("mesorregiao")) for m in municipios
+                           if m.get("mesorregiao") and m.get("mesorregiao") != "—"})
     fontes = _meta_fontes_dados(meses)
+    n_cadastro = len(painel.attrs.get("codigos_cadastro") or ()) or None
 
     return {
         "meta": {
@@ -391,23 +482,40 @@ def montar_board(
             "origem": origem,
             "parcial": cobertura < minimo_municipios,
             "validacao_painel": painel.attrs["validacao_painel"],
+            "contrato_dados": "eda-2026-11-15",
+            "escopo": {
+                "municipios_cadastro_pr": n_cadastro,
+                "municipios_serie": n_mun_sia,
+                "fora_da_serie": fora_serie,
+                "municipios_com_previsao": int(base["tem_previsao"].sum()),
+                "municipios_com_indice": int(base["indice_vazio"].notna().sum()),
+            },
+            "unidade_serie": "procedimentos aprovados",
+            "competencia_incompleta": COMPETENCIA_INCOMPLETA if COMPETENCIA_INCOMPLETA in meses else None,
+            "aviso_competencia_incompleta": (
+                "ago/2026 está incompleto na fonte (mês de processamento parcial); exibido à parte e fora dos indicadores de 3 meses."
+            ),
+            "disponibilidade_mes": disponibilidade_mensal(painel),
+            "ausencias_declaradas": int(painel.attrs["validacao_painel"]["contadores"].get("ausencias_declaradas", 0)),
+            "indicadores": _indicadores(meses, meses_obs_3, meses_prev),
+            "indice_experimental": True,
+            "aviso_indice": AVISO_INDICE,
             "completude_oficial": "nao_verificada",
             "procedencia_oficial": "nao_verificada",
             "validacao_empirica": "nao_verificada",
-            "classificacao_competencias": "observadas_validadas_localmente",
+            "classificacao_competencias": "observadas_com_ausencias_declaradas",
             "meses_demanda_observada": len(meses_obs_3),
             "predicoes_disponiveis": not pred.empty,
             "escopo_territorial": "UF_41_Parana",
-            "referencia_municipal": "cadastro_atual_sem_comprovacao_oficial",
-            "referencia_temporal": ("explicita" if competencias_esperadas is not None
-                                    else "intervalo_observado_inferido"),
+            "referencia_temporal": "explicita",
             "indice_origem": "valores_armazenados_sem_recalculo",
-            "metricas_origem": "artefato_local_sem_validacao_empirica",
+            "metricas_origem": "models/metricas.json (protocolo do notebook 02)",
             "meses": meses,
             "meses_rotulo": [rotulo_mes(m) for m in meses],
             "preliminares": preliminares,
             "meses_obs_3": meses_obs_3,
             "meses_obs_3_rotulo": [rotulo_mes(m) for m in meses_obs_3],
+            "meses_previstos": meses_prev,
             "totais_mes": totais_mes,
             "mesorregioes": mesorregioes,
             "modelo_label": modelo_label,

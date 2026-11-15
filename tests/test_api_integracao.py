@@ -120,9 +120,55 @@ class TestBoardSintetico(unittest.TestCase):
         with self.assertRaises(PainelInvalidoError):
             self.board()
 
-    def test_cobertura_inferior_ao_minimo399_padrao_bloqueia(self):
-        with self.assertRaises(PainelInvalidoError):
+    def test_padrao_exige_as_36_competencias_do_contrato_eda(self):
+        # Sem critérios explícitos, o board usa 2023-09..2026-08 (CSV da EDA).
+        with self.assertRaises(PainelInvalidoError) as contexto:
             dados.montar_board()
+        self.assertTrue(contexto.exception.relatorio["pares_ausentes"])
+
+    def test_ausencia_declarada_permanece_nula_e_nao_entra_na_soma(self):
+        painel = self.fontes[2]
+        painel["atendimentos"] = painel["atendimentos"].astype(object)
+        painel["status_dado"] = "observado"
+        painel.loc[0, "atendimentos"] = None
+        painel.loc[0, "status_dado"] = "sem_valor_exibido_tabnet"
+        board = self.board()
+        self.assertIsNone(board["sia"][0]["atendimentos"])
+        self.assertEqual(board["sia"][0]["status_dado"], "sem_valor_exibido_tabnet")
+        self.assertEqual(board["meta"]["totais_mes"]["2026-01"], 100)
+        self.assertEqual(board["meta"]["disponibilidade_mes"]["2026-01"],
+                         {"com_valor": 1, "sem_valor": 1, "municipios": 2})
+        self.assertEqual(board["meta"]["ausencias_declaradas"], 1)
+        primeiro = next(m for m in board["municipios"] if m["codigo_ibge"] == CODIGOS[0])
+        self.assertIsNone(primeiro["demanda_obs_3m"])  # 3 meses incompletos: sem soma
+        self.assertEqual(primeiro["competencias_sem_valor"], 1)
+        json.dumps(board, allow_nan=False)
+
+    def test_ausencia_sem_status_declarado_continua_bloqueando(self):
+        painel = self.fontes[2]
+        painel["atendimentos"] = painel["atendimentos"].astype(object)
+        painel["status_dado"] = "observado"
+        painel.loc[0, "atendimentos"] = None
+        with self.assertRaises(PainelInvalidoError):
+            self.board()
+
+    def test_competencia_incompleta_fica_fora_dos_3_meses(self):
+        meses = ("2026-06", "2026-07", "2026-08")
+        for fonte in (self.fontes[2],):
+            fonte["ano_mes"] = fonte["ano_mes"].map(dict(zip(MESES, meses)))
+        self.fontes[1]["ano_mes"] = "2026-09"
+        board = self.board(competencias_esperadas=meses)
+        self.assertEqual(board["meta"]["competencia_incompleta"], "2026-08")
+        self.assertEqual(board["meta"]["meses_obs_3"], ["2026-06", "2026-07"])
+
+    def test_indicadores_publicam_unidade_periodo_e_fonte(self):
+        meta = self.board()["meta"]
+        for chave, ind in meta["indicadores"].items():
+            with self.subTest(indicador=chave):
+                self.assertTrue(ind["unidade"] and ind["periodo"] and ind["fonte"])
+        self.assertIn("procedimentos aprovados", meta["indicadores"]["procedimentos"]["unidade"])
+        self.assertTrue(meta["indice_experimental"])
+        self.assertIn("não é classificação clínica", meta["aviso_indice"].lower())
 
     def test_nao_exige36_meses_nem_cria_meses_faltantes(self):
         for fonte in (self.fontes[2],):
@@ -136,10 +182,22 @@ class TestBoardSintetico(unittest.TestCase):
             self.board(competencias_esperadas=(*MESES, "2026-04"))
 
     def test_indice_ausente_nao_recebe_demanda_zero(self):
+        # Contrato EDA: município sem previsão válida fica sem índice (nulo).
         self.fontes[0].drop(index=0, inplace=True)
-        with self.assertRaises(dados.DadosBoardInvalidosError) as contexto:
+        board = self.board()
+        sem = next(m for m in board["municipios"] if m["codigo_ibge"] == CODIGOS[0])
+        self.assertIsNone(sem["indice_vazio"])
+        self.assertIsNone(sem["demanda_3m"])
+        self.assertEqual(sem["prioridade"], "sem_indice")
+        self.assertEqual(board["meta"]["escopo"]["municipios_com_indice"], 1)
+
+    def test_indice_fora_do_painel_bloqueia(self):
+        fontes = list(self.fontes)
+        fontes[0] = pd.concat([fontes[0], fontes[0].iloc[[0]].assign(codigo_ibge=4102752)],
+                              ignore_index=True)
+        self.carregar.return_value = tuple(fontes)
+        with self.assertRaises(dados.DadosBoardInvalidosError):
             self.board()
-        self.assertIn("indice_cobertura_divergente", contexto.exception.relatorio)
 
     def test_indice_duplicado_bloqueia(self):
         fontes = list(self.fontes)
@@ -268,8 +326,22 @@ class TestFronteiraOracleFalsa(unittest.TestCase):
         painel.attrs["codigos_cadastro"] = (*CODIGOS, 4102752)
         with patch.object(dados, "carregar_fontes", return_value=(indice, pred, painel, origem)):
             with self.assertRaises(PainelInvalidoError) as contexto:
-                dados.montar_board(minimo_municipios=2)
+                dados.montar_board(codigos_esperados=painel.attrs["codigos_cadastro"],
+                                   competencias_esperadas=MESES, minimo_municipios=2)
         self.assertEqual(contexto.exception.relatorio["municipios_ausentes"], (4102752,))
+
+    def test_escopo_padrao_publica_municipio_do_cadastro_fora_da_serie(self):
+        indice, pred, painel, origem = fontes_sinteticas()
+        painel.attrs["codigos_cadastro"] = (*CODIGOS, 4108106)
+        painel.attrs["cadastro_pr"] = pd.DataFrame({"codigo_ibge": [*CODIGOS, 4108106],
+                                                    "municipio": ["A", "B", "Flórida"]})
+        with patch.object(dados, "carregar_fontes", return_value=(indice, pred, painel, origem)), \
+                patch.object(dados, "carregar_metricas", return_value={}), \
+                patch.object(dados, "_meta_fontes_dados", return_value={}):
+            board = dados.montar_board(competencias_esperadas=MESES)
+        self.assertEqual(board["meta"]["escopo"]["municipios_serie"], 2)
+        self.assertEqual(board["meta"]["escopo"]["municipios_cadastro_pr"], 3)
+        self.assertEqual([f["codigo_ibge"] for f in board["meta"]["escopo"]["fora_da_serie"]], [4108106])
 
     def test_metadados_usam_select_sem_publicar_texto_livre_do_log(self):
         modulo = types.ModuleType("src.db.persistencia")

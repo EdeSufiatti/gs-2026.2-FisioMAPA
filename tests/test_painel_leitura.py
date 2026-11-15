@@ -16,14 +16,14 @@ import pandas as pd
 COLUNAS = [
     "codigo_ibge", "municipio", "ano_mes", "atendimentos",
     "lat", "lon", "populacao", "pct_idosos", "fisioterapeutas",
-    "fisios_por_10k", "simulado",
+    "fisios_por_10k", "simulado", "status_dado",
 ]
 
 
 def linha(codigo=4106902, mes="2026-01", quantidade=0, simulado=0):
     return (
         codigo, "Município sintético", mes, quantidade,
-        -25.4, -49.2, 1000, 10.0, 1, 10.0, simulado,
+        -25.4, -49.2, 1000, 10.0, 1, 10.0, simulado, "observado",
     )
 
 
@@ -141,8 +141,8 @@ class TestLeituraPainelSomenteSelect(unittest.TestCase):
 
     def test_outro_getter_preserva_conversao_booleana_existente(self):
         self.linhas = [
-            (4106902, "2026-01", 0, "fonte sintética", 0),
-            (4113700, "2026-01", 12, "fonte sintética", 1),
+            (4106902, "2026-01", 0, "observado", "fonte sintética", 0),
+            (4113700, "2026-01", 12, "observado", "fonte sintética", 1),
         ]
         sia = self.persistencia.ler_sia()
         self.assertEqual(sia["simulado"].tolist(), [False, True])

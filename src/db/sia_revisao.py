@@ -1,7 +1,10 @@
 """Validação e planejamento SIA puros, sem acesso ao Oracle ou alteração de dados.
 
 Uma linha representa uma quantidade observada de um município/competência.
-Ausência explícita não é persistível no esquema atual (ATENDIMENTOS NOT NULL).
+Caminho LEGADO (microdados PAPR): grava só observações. Desde o alinhamento
+com a EDA (2026-11-15) a série oficial vem de `src.ingestao.carga_eda`, que
+grava ausências como ATENDIMENTOS NULL + STATUS_DADO; um histórico com NULL
+bloqueia este planejamento (ValueError), em vez de ser sobrescrito.
 Revisões são apresentadas para análise; este módulo não as executa.
 """
 from __future__ import annotations
