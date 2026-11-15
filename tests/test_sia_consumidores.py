@@ -59,7 +59,7 @@ class TestContratosConsumidoresSIA(unittest.TestCase):
             ),
         }
         with patch.dict(sys.modules, {**pacotes, **etapas}), patch.object(
-            sys, "argv", ["pipeline_sintetico"],
+            sys, "argv", ["pipeline_sintetico", "legado"],
         ):
             pipeline = carregar_alias("src/pipeline.py", "_pipeline_sia_consumidores")
             with self.assertRaises(RevisaoSIAPendenteError) as contexto:
@@ -75,11 +75,11 @@ class TestContratosConsumidoresSIA(unittest.TestCase):
         colunas = [
             "codigo_ibge", "municipio", "ano_mes", "atendimentos",
             "lat", "lon", "populacao", "pct_idosos", "fisioterapeutas",
-            "fisios_por_10k", "simulado",
+            "fisios_por_10k", "simulado", "status_dado",
         ]
         linhas = [
-            (4106902, "Municipio sintetico", "2026-01", 0, -25.4, -49.2, 1000, 10.0, 1, 10.0, 0),
-            (4106902, "Municipio sintetico", "2026-03", 12, -25.4, -49.2, 1000, 10.0, 1, 10.0, 0),
+            (4106902, "Municipio sintetico", "2026-01", 0, -25.4, -49.2, 1000, 10.0, 1, 10.0, 0, "observado"),
+            (4106902, "Municipio sintetico", "2026-03", 12, -25.4, -49.2, 1000, 10.0, 1, 10.0, 0, "observado"),
         ]
         consultas = []
 

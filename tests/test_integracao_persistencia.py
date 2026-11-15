@@ -161,7 +161,7 @@ class TestIntegracaoPersistenciaSomenteLeitura(unittest.TestCase):
         for leitor, base, posicao in (
             ("ler_municipios", self.linha_municipio(None), 10),
             ("ler_indice", self.linha_indice(None), 8),
-            ("ler_predicoes", (4106902, "Município sintético", "2026-02", 10, 10, 0), 5),
+            ("ler_predicoes", (4106902, "Município sintético", "2026-02", 10, 10, None, None, 0), 7),
         ):
             with self.subTest(leitor=leitor):
                 self.linhas = []
@@ -177,7 +177,7 @@ class TestIntegracaoPersistenciaSomenteLeitura(unittest.TestCase):
         for leitor, base, posicao in (
             ("ler_municipios", self.linha_municipio(None), 10),
             ("ler_indice", self.linha_indice(None), 8),
-            ("ler_predicoes", (4106902, "Município sintético", "2026-02", 10, 10, 0), 5),
+            ("ler_predicoes", (4106902, "Município sintético", "2026-02", 10, 10, None, None, 0), 7),
         ):
             with self.subTest(leitor=leitor):
                 self.linhas = []
@@ -191,12 +191,13 @@ class TestIntegracaoPersistenciaSomenteLeitura(unittest.TestCase):
 
     def test_painel_preserva_contrato_auditado_sem_descoberta_de_mesorregiao(self):
         self.linhas = [
-            (4106902, None, "2026-01", -1, None, None, None, None, None, None, None),
+            (4106902, None, "2026-01", -1, None, None, None, None, None, None, None, None),
         ]
         painel = self.persistencia.ler_painel()
         self.assertEqual(list(painel.columns), [
             "codigo_ibge", "municipio", "ano_mes", "atendimentos", "lat", "lon",
             "populacao", "pct_idosos", "fisioterapeutas", "fisios_por_10k", "simulado",
+            "status_dado",
         ])
         self.assertEqual(painel.loc[0, "atendimentos"], -1)
         self.assertIsNone(painel.loc[0, "simulado"])

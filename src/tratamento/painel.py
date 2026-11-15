@@ -31,6 +31,10 @@ ATRIBUTOS_MUNICIPAIS = (
 # Meia unidade da última casa, mais 1e-12 absoluto para representação numérica.
 # Não se usa tolerância relativa, que permitiria erros maiores em taxas altas.
 TOLERANCIA_TAXA_10K = Decimal("0.005000000001")
+# Ausência declarada pela fonte (TabNet não exibiu valor). Só é aceita quando o
+# chamador declara explicitamente o contrato alinhado à EDA; nunca vira zero.
+STATUS_OBSERVADO = "observado"
+STATUS_AUSENTE_DECLARADO = "sem_valor_exibido_tabnet"
 LIMITES_ATRIBUTOS = {
     "pct_idosos": (0, 1), "lat": (-90, 90), "lon": (-180, 180),
 }
@@ -137,6 +141,7 @@ def auditar_painel(
     codigos_esperados: Iterable[int] | None = None,
     competencias_esperadas: Iterable[str] | None = None,
     minimo_municipios: int | None = None,
+    aceitar_ausencias_declaradas: bool = False,
 ) -> dict:
     """Devolve diagnóstico sem alterar o DataFrame e sem corrigir seus valores.
 
@@ -148,6 +153,10 @@ def auditar_painel(
     Janelas de até 36 meses são suportadas sem exigir ou fabricar esse histórico.
     Limites e taxa municipal são validados sem modificar os valores recebidos.
     pct_idosos é a proporção IBGE de 0 a 1; porcentagem é apenas apresentação.
+    Com ``aceitar_ausencias_declaradas=True`` (contrato EDA), uma quantidade NULL
+    com ``status_dado='sem_valor_exibido_tabnet'`` é ausência legítima da fonte:
+    permanece NULL, é contada à parte e não bloqueia o painel. Qualquer outra
+    ausência continua bloqueando. Status e quantidade precisam ser coerentes.
     """
     codigos_ref, meses_ref, minimo = _referencias(
         codigos_esperados, competencias_esperadas, minimo_municipios,
@@ -178,7 +187,9 @@ def auditar_painel(
             "meses_observados": 0, "meses_esperados": len(meses_ref or ()),
             "capacidade_testada_meses": 36, "disponibilidade_real": "nao_verificada",
         },
+        "aceita_ausencias_declaradas": bool(aceitar_ausencias_declaradas),
         "contadores": {"zeros_armazenados": 0, "quantidades_ausentes": 0,
+                       "ausencias_declaradas": 0,
                        "quantidades_invalidas": 0, "duplicidades": 0, "pares_ausentes": 0},
     }
     ocorrencias: dict[str, list[int]] = defaultdict(list)
@@ -198,7 +209,8 @@ def auditar_painel(
     meses_por_codigo: dict[int, set[str]] = defaultdict(set)
     codigos_por_mes: dict[str, set[int]] = defaultdict(set)
     quantidades_por_status = {
-        status: defaultdict(set) for status in ("valida", "ausente", "invalida")
+        status: defaultdict(set)
+        for status in ("valida", "ausente", "invalida", "ausente_declarada")
     }
     cadastro_por_codigo: dict[int, dict[str, set]] = defaultdict(lambda: defaultdict(set))
     posicoes_por_codigo: dict[int, list[int]] = defaultdict(list)
@@ -216,10 +228,15 @@ def auditar_painel(
         except ValueError:
             ocorrencias["competencias_invalidas"].append(posicao)
         quantidade = registro["atendimentos"]
+        status_dado = registro.get("status_dado") if "status_dado" in registro else None
         status_quantidade = "valida"
         if _nulo(quantidade) or (isinstance(quantidade, str) and not quantidade.strip()):
-            ocorrencias["quantidades_ausentes"].append(posicao)
-            status_quantidade = "ausente"
+            if aceitar_ausencias_declaradas and status_dado == STATUS_AUSENTE_DECLARADO:
+                status_quantidade = "ausente_declarada"
+                relatorio["contadores"]["ausencias_declaradas"] += 1
+            else:
+                ocorrencias["quantidades_ausentes"].append(posicao)
+                status_quantidade = "ausente"
         else:
             try:
                 valor = validar_quantidade(quantidade)
@@ -227,6 +244,8 @@ def auditar_painel(
             except ValueError:
                 ocorrencias["quantidades_invalidas"].append(posicao)
                 status_quantidade = "invalida"
+            if status_dado is not None and not _nulo(status_dado) and status_dado != STATUS_OBSERVADO:
+                ocorrencias["status_dado_inconsistente"].append(posicao)
         flag = registro["simulado"]
         if not isinstance(flag, (bool, Integral)) or flag not in (0, 1):
             ocorrencias["flags_invalidas"].append(posicao)
@@ -339,6 +358,9 @@ def auditar_painel(
             "competencias_com_quantidade_ausente": tuple(sorted(
                 quantidades_por_status["ausente"].get(codigo, set()) & meses_esperados
             )),
+            "competencias_com_ausencia_declarada": tuple(sorted(
+                quantidades_por_status["ausente_declarada"].get(codigo, set()) & meses_esperados
+            )),
             "competencias_com_quantidade_invalida": tuple(sorted(
                 quantidades_por_status["invalida"].get(codigo, set()) & meses_esperados
             )),
@@ -377,7 +399,14 @@ def preparar_painel(painel: pd.DataFrame, **criterios) -> pd.DataFrame:
         raise PainelInvalidoError(relatorio)
     preparado = painel.copy(deep=True)
     preparado["codigo_ibge"] = [_codigo(valor) for valor in painel["codigo_ibge"]]
-    preparado["atendimentos"] = [validar_quantidade(valor) for valor in painel["atendimentos"]]
+    if criterios.get("aceitar_ausencias_declaradas"):
+        # Ausência declarada permanece None (JSON null), nunca zero.
+        preparado["atendimentos"] = pd.Series(
+            [None if _nulo(valor) else validar_quantidade(valor) for valor in painel["atendimentos"]],
+            index=painel.index, dtype=object,
+        )
+    else:
+        preparado["atendimentos"] = [validar_quantidade(valor) for valor in painel["atendimentos"]]
     preparado["simulado"] = [bool(valor) for valor in painel["simulado"]]
     preparado = preparado.sort_values(["codigo_ibge", "ano_mes"]).reset_index(drop=True)
     preparado.attrs = deepcopy(painel.attrs)
