@@ -1,0 +1,38 @@
+{
+  "data_referencia": "2026-11-14",
+  "timezone": "America/Bahia",
+  "escopo": "Complemento documental autorizado: preservação das reservas 8.1, 8.2 e 8.3 da dashboard e documentação acadêmica do painel LSTM.",
+  "verificacoes": {
+    "secoes_8_1_e_8_2_integralmente_preservadas": true,
+    "texto_anterior_8_3_preservado": true,
+    "tres_marcadores_de_reserva": true,
+    "secao_academica_presente": true,
+    "indice_git_preservado": true,
+    "links_documentais_com_destino": true,
+    "evidencias_anteriores_preservadas": true,
+    "apenas_dois_documentos_alterados": true
+  },
+  "arquivos_conferidos": 150,
+  "arquivos_preservados": 148,
+  "documentos_alterados": [
+    {
+      "arquivo": "README_FisioMAPA_revisado.md",
+      "sha256_antes": "fd90c8101f4b901d62881f2b3c06cb8bdffbf0877f2f2a8dccee43fcf632a19b",
+      "sha256_depois": "fc07a4ccb70a8e3f0a26c3e0b558a31b6aa6cc9d16278cfa4053583d509f6c3d"
+    },
+    {
+      "arquivo": "docs/AUDITORIA_PIPELINE_GS_2026_2.md",
+      "sha256_antes": "c74c43550ccd3042e6349e1c9cf257be9c09cf561d49cc986f76414b6c29ef18",
+      "sha256_depois": "7b1ea81000ca42db6d06d69cb9b22eb104e3e4894f1eb1d18d46366df8e9cf80"
+    }
+  ],
+  "reservas": {
+    "8.1": "Pendente de complementação pela frente da dashboard",
+    "8.2": "Pendente de complementação pela frente da dashboard",
+    "8.3": "Pendente de complementação pela frente da dashboard"
+  },
+  "criterio_aceite": "A revisão documental pode ser concluída com reservas. O README definitivo depende das evidências da frente responsável e de sua consistência com a aplicação.",
+  "notebook_dados_modelos_react_api_e_manifestos_anteriores_preservados": true,
+  "testes_funcionais_notebooks_rede_oracle_treinamento_executados": false,
+  "nota": "Verificações estáticas desta complementação não renovam os resultados dos 180 testes do lote inicial. Os manifestos anteriores permanecem como registros históricos."
+}
