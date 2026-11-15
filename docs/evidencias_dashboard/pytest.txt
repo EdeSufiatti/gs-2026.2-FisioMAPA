@@ -1,0 +1,5 @@
+﻿commit 44090d5  2026-11-15 11:56:24 (America/Sao_Paulo)
+    df = pd.DataFrame(rows, columns=cols)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+458 passed, 6 skipped, 4 warnings, 725 subtests passed in 42.22s

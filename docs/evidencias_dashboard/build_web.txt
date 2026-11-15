@@ -1,0 +1,7 @@
+﻿commit 44090d5  2026-11-15 11:57:07 (America/Sao_Paulo)
+computing gzip size...
+dist/index.html                   1.22 kB │ gzip:   0.64 kB
+dist/assets/index-BPDuZvs_.css   45.61 kB │ gzip:  12.81 kB
+dist/assets/index-DXO8Vlca.js   408.45 kB │ gzip: 124.39 kB
+
+✓ built in 291ms
