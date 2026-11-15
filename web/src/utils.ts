@@ -1,13 +1,15 @@
 import type { Municipio, Prioridade } from './types'
 
 export function fmtInt(valor: unknown): string {
+  if (valor == null || valor === '') return '—'
   const n = Number(valor)
   if (!Number.isFinite(n)) return '—'
   return Math.round(n).toLocaleString('pt-BR')
 }
 
-/** Atendimentos: inteiro quando a série é contagem; 1 casa quando o modelo devolve fração. */
+/** Procedimentos: inteiro quando a série é contagem; 1 casa quando o modelo devolve fração. */
 export function fmtAtend(valor: unknown): string {
+  if (valor == null || valor === '') return '—'
   const n = Number(valor)
   if (!Number.isFinite(n)) return '—'
   if (Math.abs(n - Math.round(n)) < 0.05) return Math.round(n).toLocaleString('pt-BR')
@@ -15,6 +17,7 @@ export function fmtAtend(valor: unknown): string {
 }
 
 export function fmtNum(valor: unknown, casas = 1): string {
+  if (valor == null || valor === '') return '—'
   const n = Number(valor)
   if (!Number.isFinite(n)) return '—'
   return n.toLocaleString('pt-BR', {
@@ -30,6 +33,7 @@ export function fmtProporcao(valor: unknown): string {
 }
 
 export function fmtMae(valor: unknown): string {
+  if (valor == null || valor === '') return '—'
   const n = Number(valor)
   if (!Number.isFinite(n)) return '—'
   return n.toLocaleString('pt-BR', { maximumFractionDigits: 0 })
@@ -80,49 +84,79 @@ export function matchMunicipio(m: Municipio, busca: string): boolean {
   return normalizarTexto(m.municipio || '').includes(q)
 }
 
-export function filterMunicipios(
-  lista: Municipio[],
-  opts: {
-    mesos: string[]
-    busca: string
-    faixa: [number, number]
-    prios: Set<string>
-  },
-): Municipio[] {
+export interface FiltroMunicipios {
+  mesos: string[]
+  busca: string
+  faixa: [number, number]
+  prios: Set<string>
+}
+
+/** Índice nulo = sem previsão válida (não imputado). Só a pílula "sem índice" o inclui. */
+function passaIndice(m: Municipio, opts: FiltroMunicipios): boolean {
+  if (m.indice_vazio == null || !Number.isFinite(Number(m.indice_vazio))) {
+    return opts.prios.has('sem_indice')
+  }
+  const idx = Number(m.indice_vazio)
+  if (!(idx >= opts.faixa[0] && idx <= opts.faixa[1])) return false
+  return !opts.prios.size || opts.prios.has(String(m.prioridade))
+}
+
+/** Ordena por índice (nulos por último) e depois por nome. */
+export function ordenarPorIndice(a: Municipio, b: Municipio): number {
+  const ia = a.indice_vazio == null ? -1 : Number(a.indice_vazio)
+  const ib = b.indice_vazio == null ? -1 : Number(b.indice_vazio)
+  if (ib !== ia) return ib - ia
+  return (a.municipio || '').localeCompare(b.municipio || '', 'pt-BR')
+}
+
+export function filterMunicipios(lista: Municipio[], opts: FiltroMunicipios): Municipio[] {
   return lista
     .filter((m) => {
       if (opts.mesos.length && !opts.mesos.includes(m.mesorregiao || '')) return false
       if (!matchMunicipio(m, opts.busca)) return false
-      const idx = Number(m.indice_vazio)
-      if (!(idx >= opts.faixa[0] && idx <= opts.faixa[1])) return false
-      if (opts.prios.size && !opts.prios.has(String(m.prioridade))) return false
-      return true
+      return passaIndice(m, opts)
     })
-    .sort((a, b) => Number(b.indice_vazio) - Number(a.indice_vazio))
+    .sort(ordenarPorIndice)
 }
 
 /** Nome bate, mas faixa/prioridade/meso excluem. */
-export function matchesForaDoFiltro(
-  lista: Municipio[],
-  opts: {
-    mesos: string[]
-    busca: string
-    faixa: [number, number]
-    prios: Set<string>
-  },
-): Municipio[] {
+export function matchesForaDoFiltro(lista: Municipio[], opts: FiltroMunicipios): Municipio[] {
   const q = opts.busca.trim()
   if (!q) return []
   return lista
     .filter((m) => matchMunicipio(m, q))
     .filter((m) => {
       if (opts.mesos.length && !opts.mesos.includes(m.mesorregiao || '')) return true
-      const idx = Number(m.indice_vazio)
-      if (!(idx >= opts.faixa[0] && idx <= opts.faixa[1])) return true
-      if (opts.prios.size && !opts.prios.has(String(m.prioridade))) return true
-      return false
+      return !passaIndice(m, opts)
     })
-    .sort((a, b) => Number(b.indice_vazio) - Number(a.indice_vazio))
+    .sort(ordenarPorIndice)
+}
+
+/** Soma só valores observados e conta células sem valor (nunca soma ausência como zero). */
+export function somaObservada(valores: (number | null | undefined)[]): {
+  soma: number | null
+  comValor: number
+  semValor: number
+} {
+  let soma = 0
+  let comValor = 0
+  let semValor = 0
+  for (const v of valores) {
+    if (v == null || !Number.isFinite(Number(v))) {
+      semValor += 1
+    } else {
+      soma += Number(v)
+      comValor += 1
+    }
+  }
+  return { soma: comValor ? soma : null, comValor, semValor }
+}
+
+export function rotuloPrioridade(p: string | undefined | null): string {
+  if (p === 'media') return 'média'
+  if (p === 'sem_indice') return 'sem índice'
+  if (p === 'alta' || p === 'baixa') return p
+  return p || '—'
 }
 
 const MESES_CURTO = [
@@ -231,24 +265,30 @@ export function rotuloMesLongo(raw: string): string {
 
 export function tituloBarra(
   raw: string,
-  valor: number,
+  valor: number | null,
   tipo: 'observado' | 'previsto',
-  preliminar = false,
+  opts: { incompleta?: boolean; semValor?: number; total?: number } = {},
 ): string {
   const quando = rotuloMesLongo(raw)
-  const n = fmtAtend(valor)
-  const base =
-    tipo === 'previsto'
-      ? `${quando}: ${n} atendimentos · previsão do modelo`
-      : `${quando}: ${n} atendimentos (procedimentos SIA) · observado, série real`
-  return preliminar ? `${base} · competência preliminar` : base
+  if (tipo === 'previsto') {
+    return `${quando}: ${fmtAtend(valor)} procedimentos aprovados previstos · modelo operacional`
+  }
+  if (valor == null) {
+    return `${quando}: sem valor exibido pela fonte (TabNet) — lacuna, não é zero`
+  }
+  let base = `${quando}: ${fmtAtend(valor)} procedimentos aprovados (SIA/SUS) · observado`
+  if (opts.semValor && opts.total) {
+    base += ` · soma parcial: ${opts.semValor} de ${opts.total} municípios sem valor exibido`
+  }
+  if (opts.incompleta) base += ' · competência incompleta (fora dos indicadores de 3 meses)'
+  return base
 }
 
-/** Modelo que gera a barra tracejada. Ridge/baseline antes de LSTM: o fallback cita os dois. */
+/** Identificador do modelo (metricas.json / Oracle). */
 export function modeloAtivo(raw: string): 'lstm' | 'mm' | 'ridge' | null {
   const s = (raw || '').toLowerCase()
   if (s.includes('ridge') || s.includes('baseline')) return 'ridge'
-  if (s.includes('média') || s.includes('media') || s.includes('móvel') || s.includes('movel')) {
+  if (s.includes('media') || s.includes('média') || s.includes('movel') || s.includes('móvel')) {
     return 'mm'
   }
   if (s.includes('lstm')) return 'lstm'

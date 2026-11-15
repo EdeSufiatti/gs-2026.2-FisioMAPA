@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef } from 'react'
 import { CircleMarker, MapContainer, Popup, TileLayer, Tooltip, useMap } from 'react-leaflet'
 import type { CircleMarker as LeafletCircleMarker } from 'leaflet'
 import type { Municipio, Predicao } from '../types'
-import { centroMapa, coordenadaMapaValida, corPrioridade, fmtNum } from '../utils'
+import { centroMapa, coordenadaMapaValida, corPrioridade, fmtNum, rotuloPrioridade } from '../utils'
 import { MunDetail } from './MunDetail'
 import 'leaflet/dist/leaflet.css'
 
@@ -20,7 +20,8 @@ function PontoMapa({
   onSelect: (m: Municipio) => void
 }) {
   const ref = useRef<LeafletCircleMarker | null>(null)
-  const idx = Number(m.indice_vazio)
+  const temIndice = m.indice_vazio != null && Number.isFinite(Number(m.indice_vazio))
+  const idx = temIndice ? Number(m.indice_vazio) : 0
 
   useEffect(() => {
     if (active) ref.current?.openPopup()
@@ -30,11 +31,11 @@ function PontoMapa({
     <CircleMarker
       ref={ref}
       center={[Number(m.lat), Number(m.lon)]}
-      radius={(active ? 7 : 4) + idx / 22}
+      radius={(active ? 7 : 4) + (temIndice ? idx / 22 : 0)}
       pathOptions={{
         color: corPrioridade(m.prioridade),
         fillColor: corPrioridade(m.prioridade),
-        fillOpacity: active ? 0.95 : 0.72,
+        fillOpacity: temIndice ? (active ? 0.95 : 0.72) : 0.35,
         weight: active ? 2.5 : 1,
       }}
       eventHandlers={{ click: () => onSelect(m) }}
@@ -42,7 +43,7 @@ function PontoMapa({
       <Tooltip direction="top" offset={[0, -6]} opacity={0.96} className="mun-tooltip">
         <strong>{m.municipio}</strong>
         {' · '}
-        {fmtNum(idx)} ({m.prioridade || '—'})
+        {temIndice ? `${fmtNum(idx)} (${rotuloPrioridade(m.prioridade)})` : 'sem índice (série incompleta)'}
       </Tooltip>
       <Popup
         className="mun-popup"
@@ -152,10 +153,12 @@ export function MapPanel({
         ))}
       </MapContainer>
       <div className="map-legend" aria-hidden>
-        <div className="legend-title">Índice de vazio (0–100)</div>
+        <div className="legend-title">Índice territorial experimental (0–100)</div>
         <div className="legend-row"><span className="dot alta" /> Alta ≥ 66</div>
         <div className="legend-row"><span className="dot media" /> Média 33–66</div>
         <div className="legend-row"><span className="dot baixa" /> Baixa &lt; 33</div>
+        <div className="legend-row"><span className="dot sem_indice" /> Sem índice (série incompleta)</div>
+        <div className="legend-note">Relativo à rodada; não é classificação clínica.</div>
       </div>
       {selected && (
         <aside className="map-detail-float" aria-live="polite">

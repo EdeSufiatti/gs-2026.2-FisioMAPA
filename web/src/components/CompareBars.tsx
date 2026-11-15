@@ -1,48 +1,54 @@
 import { fmtAtend } from '../utils'
 
-/** Soma dos últimos meses reais (SIA) contra a soma da previsão de 3 meses. */
+/**
+ * Soma observada dos 3 últimos meses completos × soma prevista dos 3 meses seguintes,
+ * calculadas sobre o MESMO conjunto de municípios (com previsão e com os 3 meses observados).
+ */
 export function CompareBars({
   observado,
   previsto,
   janelaObs,
   janelaPrev,
+  nMunicipios,
 }: {
-  observado: number
+  observado: number | null
   previsto: number | null
   janelaObs: string
   janelaPrev: string
+  nMunicipios: number
 }) {
+  const obsN = observado ?? 0
   const prevN = previsto ?? 0
-  const max = Math.max(1, observado, previsto == null ? 0 : prevN)
-  const tipObs = `${janelaObs}: ${fmtAtend(observado)} atendimentos (procedimentos SIA) · observado, série real`
+  const max = Math.max(1, obsN, prevN)
+  const unidade = 'procedimentos aprovados'
+  const tipObs =
+    observado == null
+      ? 'Sem municípios com os 3 meses observados e previsão neste recorte'
+      : `${janelaObs}: ${fmtAtend(obsN)} ${unidade} · observado (${nMunicipios} municípios)`
   const tipPrev =
     previsto == null
-      ? 'Sem meses de previsão neste recorte'
-      : `${janelaPrev}: ${fmtAtend(prevN)} atendimentos · previsão do modelo`
-  const delta = previsto == null ? null : prevN - observado
+      ? 'Sem previsão neste recorte (série sem janelas completas)'
+      : `${janelaPrev}: ${fmtAtend(prevN)} ${unidade} previstos (${nMunicipios} municípios)`
+  const delta = previsto == null || observado == null ? null : prevN - obsN
 
   return (
-    <figure
-      className="compare"
-      aria-label="Comparação entre atendimentos observados recentes e previsão de 3 meses"
-      title={
-        delta == null
-          ? tipObs
-          : `${tipObs}. ${tipPrev}. Diferença: ${delta >= 0 ? '+' : ''}${fmtAtend(delta)} atendimentos.`
-      }
-    >
+    <figure className="compare" aria-label="Observado recente × previsão de 3 meses" title={`${tipObs}. ${tipPrev}.`}>
       <figcaption className="compare-cap">
         <strong>Observado × previsto</strong>
-        <span>soma de atendimentos</span>
+        <span>{unidade} · {nMunicipios} mun. com previsão</span>
       </figcaption>
       <div className="compare-bars" role="list">
         <div className="compare-col" role="listitem" title={tipObs} aria-label={tipObs}>
-          <span className="compare-val">{fmtAtend(observado)}</span>
+          <span className="compare-val">{observado == null ? '—' : fmtAtend(obsN)}</span>
           <div className="compare-plot">
-            <div className="compare-bar" style={{ height: `${(observado / max) * 100}%` }} />
+            {observado == null ? (
+              <div className="compare-bar empty" />
+            ) : (
+              <div className="compare-bar" style={{ height: `${(obsN / max) * 100}%` }} />
+            )}
           </div>
           <span className="compare-lbl">
-            Reais
+            Observado
             <small>{janelaObs}</small>
           </span>
         </div>
@@ -62,12 +68,9 @@ export function CompareBars({
         </div>
       </div>
       {delta != null && (
-        <p
-          className={`compare-delta ${delta >= 0 ? 'up' : 'down'}`}
-          title="Diferença entre a soma prevista e a soma observada nos últimos meses"
-        >
+        <p className={`compare-delta ${delta >= 0 ? 'up' : 'down'}`} title="Soma prevista − soma observada">
           Δ {delta >= 0 ? '+' : ''}
-          {fmtAtend(delta)} atend.
+          {fmtAtend(delta)} proc.
         </p>
       )}
     </figure>

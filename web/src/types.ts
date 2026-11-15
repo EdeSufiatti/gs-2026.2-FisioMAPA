@@ -1,16 +1,16 @@
-export type Prioridade = 'alta' | 'media' | 'baixa' | string
+export type Prioridade = 'alta' | 'media' | 'baixa' | 'sem_indice' | string
 
 export interface Municipio {
   codigo_ibge: number
   municipio: string
+  /** Soma dos procedimentos aprovados PREVISTOS para os 3 meses (nome histórico do campo). */
   demanda_3m?: number | null
   demanda_por_10k?: number | null
   fisios_por_10k?: number | null
-  /** Taxa gravada no REABMAP_INDICE quando diverge do recálculo CNES+IBGE */
-  fisios_por_10k_indice?: number | null
   /** Proporção IBGE 0–1; converter para % somente na apresentação. */
   pct_idosos?: number | null
-  indice_vazio: number
+  /** Índice territorial experimental 0–100; null = sem previsão válida (não imputado). */
+  indice_vazio: number | null
   prioridade: Prioridade
   simulado?: boolean | number | null
   lat?: number | null
@@ -21,7 +21,11 @@ export interface Municipio {
   estado?: string
   regiao?: string
   mesorregiao?: string
+  /** Procedimentos aprovados observados nos 3 últimos meses completos; null se algum mês sem valor. */
   demanda_obs_3m?: number | null
+  tem_previsao?: boolean
+  competencias_com_valor?: number
+  competencias_sem_valor?: number
 }
 
 export interface Predicao {
@@ -30,6 +34,8 @@ export interface Predicao {
   ano_mes: string
   previsto: number
   previsto_baseline?: number | null
+  previsto_lstm?: number | null
+  modelo_principal?: string | null
   simulado?: boolean | number | null
 }
 
@@ -37,8 +43,24 @@ export interface SiaLinha {
   codigo_ibge: number
   municipio?: string
   ano_mes: string
-  atendimentos: number
+  /** null = a fonte (TabNet) não exibiu valor; nunca tratar como zero. */
+  atendimentos: number | null
+  status_dado?: 'observado' | 'sem_valor_exibido_tabnet' | string
   simulado?: boolean | number | null
+}
+
+export interface Indicador {
+  rotulo: string
+  unidade: string
+  periodo: string
+  fonte: string
+  nota?: string
+}
+
+export interface ForaDaSerie {
+  codigo_ibge: number
+  municipio: string
+  motivo: string
 }
 
 export interface BoardMeta {
@@ -53,7 +75,24 @@ export interface BoardMeta {
   preliminares: string[]
   meses_obs_3: string[]
   meses_obs_3_rotulo: string[]
+  meses_previstos?: string[]
   totais_mes: Record<string, number>
+  disponibilidade_mes?: Record<string, { com_valor: number; sem_valor: number; municipios: number }>
+  ausencias_declaradas?: number
+  competencia_incompleta?: string | null
+  aviso_competencia_incompleta?: string
+  indicadores?: Record<string, Indicador>
+  indice_experimental?: boolean
+  aviso_indice?: string
+  escopo?: {
+    municipios_cadastro_pr: number | null
+    municipios_serie: number
+    fora_da_serie: ForaDaSerie[]
+    municipios_com_previsao: number
+    municipios_com_indice: number
+  }
+  unidade_serie?: string
+  contrato_dados?: string
   mesorregioes: string[]
   modelo_label: string
   modelo_raw: string
@@ -66,17 +105,35 @@ export interface BoardMeta {
   validacao_empirica?: string
 }
 
+export interface MetricaModelo {
+  mae?: number
+  rmse?: number
+  por_mes?: Record<string, { mae: number; rmse: number }>
+}
+
 export interface Metricas {
-  lookback?: number
-  horizonte?: number
-  n_municipios_teste?: number
-  media_movel?: { mae?: number; mape?: number; janela_meses?: number }
-  baseline_ridge?: { mae?: number; mape?: number }
+  versao_metodologia?: string
+  gerado_em?: string
+  commit_codigo?: string | null
+  unidade?: string
   modelo_principal?: string
-  lstm_ou_equivalente?: { mae?: number; mape?: number }
-  simulado?: boolean
-  origem?: string
-  lstm_vence_media_movel_mae?: boolean
+  academico?: {
+    descricao?: string
+    meses_teste?: string[]
+    diagnostico?: { municipios_elegiveis?: number; observacoes_teste?: number }
+    metricas?: Record<string, MetricaModelo>
+    modelo_menor_mae?: string
+  }
+  operacional?: {
+    meses_entrada?: string[]
+    meses_previstos?: string[]
+    municipios_com_previsao?: number
+    municipios_sem_previsao?: number
+    modelo_publicado?: string
+    modelo_publicado_nome?: string
+    criterio?: string
+    criterio_modelo?: string
+  }
 }
 
 export interface BoardPayload {

@@ -1578,3 +1578,34 @@ button, input, select {
     grid-template-rows: auto minmax(0, 1fr) minmax(0, 30%);
   }
 }
+
+/* ===== Alinhamento EDA (2026-11-15): lacunas, somas parciais, competência incompleta,
+   municípios sem índice e separação acadêmico × operacional ===== */
+.swatch.partial { background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+.swatch.gap,
+.spark-bar.gap {
+  background: repeating-linear-gradient(
+    45deg,
+    transparent 0 3px,
+    color-mix(in srgb, var(--muted, #5c6b7a) 45%, transparent) 3px 5px
+  );
+  border: 1px dashed color-mix(in srgb, var(--muted, #5c6b7a) 60%, transparent);
+}
+.spark-bar.gap { opacity: 0.55; }
+.spark-bar.partial { background: color-mix(in srgb, var(--accent) 45%, var(--panel)); }
+.spark-col.gap .spark-val { font-style: italic; opacity: 0.75; }
+.dot.sem_indice { background: #9aa5b1; }
+.pill.sem_indice.on { background: color-mix(in srgb, #9aa5b1 18%, var(--panel)); border-color: color-mix(in srgb, #9aa5b1 40%, var(--panel)); }
+.rank-idx.sem_indice,
+.mun-prio.sem_indice,
+.mun-lead.sem_indice .mun-lead-n { color: #7b8794; }
+.legend-note { font-size: 0.7rem; opacity: 0.75; margin-top: 4px; max-width: 190px; }
+.model-strip { flex-wrap: wrap; }
+.model-strip > p.model-strip-title {
+  flex: 1 1 100%;
+  margin: 2px 0;
+  font-size: 0.75rem;
+  line-height: 1.35;
+  opacity: 0.85;
+}
+.mun-lead-k em { font-style: normal; font-size: 0.75em; opacity: 0.75; }
