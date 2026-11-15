@@ -1,425 +1,692 @@
-# FIAP - Faculdade de Informática e Administração Paulista
+# FIAP — Faculdade de Informática e Administração Paulista
 
 <p align="center">
   <a href="https://www.fiap.com.br/"><img src="assets/logo-fiap.png" alt="Logotipo da FIAP" width="300"></a>
 </p>
 
-# ReabMap PR
-## Onde a fisioterapia do SUS deve faltar no Paraná
+# FisioMAPA — PR
+
+**Dados territoriais e avaliação de previsões para apoiar a gestão pública da fisioterapia no SUS do Paraná**
 
 **Global Solution 2026.2 — CitizenTech · Tecnólogo em Inteligência Artificial · Turma 1TIAOA · Fase 7**
 
-| Integrantes | Registro acadêmico | Frente |
-|---|---|---|
-| Edemir Sufiatti | RM571375 | Pipeline, Oracle FIAP, API/SPA e publicação |
-| Georgia Mendes Rocha | RM573281 | CRISP-DM, EDA e rede neural (em conjunto com Edemir) |
+| Integrante | Registro acadêmico (RM) |
+|---|---|
+| [Nome completo 1] | [RM] |
+| [Nome completo 2] | [RM] |
+| [Nome completo 3] | [RM] |
+| [Nome completo 4] | [RM] |
+| [Nome completo 5] | [RM] |
 
-Tutora: Nicolly Cândida Rodrigues de Souza · Coordenador: André Godoi Chiovato
+**Tutora:** Nicolly Cândida Rodrigues de Souza ·
+**Coordenador do curso:** André Godoi Chiovato.
 
-> Repositório **privado**. Compartilhar apenas com [fiap-tutoria](https://github.com/fiap-tutoria). Código congela em 17/11/2026; documentação/vídeo em 18/11; entrega em 19/11.
+**Vídeo de apresentação:** [link a inserir após publicação e conferência].
 
----
+**Repositório GitHub:** [EdeSufiatti/gs-2026.2-FisioMAPA](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA) — endereço de referência
+
+## 1. Apresentação, problema e beneficiários
+
+A gestão pública da fisioterapia no SUS precisa acompanhar a produção dos serviços ao longo do tempo e reconhecer diferenças entre territórios. Para gestores municipais e regionais, equipes de planejamento e profissionais de informação em saúde, um total estadual não esclarece quais municípios concentram registros, onde ocorreram mudanças e quais períodos permitem comparações. Registros administrativos distribuídos por municípios e competências precisam ser organizados, contextualizados e apresentados de forma interpretável para apoiar essa investigação.
+
+O **FisioMAPA** é uma prova de conceito que reúne tratamento de dados, análise exploratória e avaliação de previsões para estudar a produção ambulatorial de fisioterapia no Paraná. A proposta é transformar séries administrativas em evidências consultáveis, identificando território, período, magnitude da mudança e disponibilidade dos registros. Essas informações permitem formular perguntas para equipes locais, selecionar casos para conferência e acompanhar sua evolução no planejamento público.
+
+**Pergunta orientadora:** Como a análise territorial e temporal da produção ambulatorial de fisioterapia, associada a métodos de Inteligência Artificial, pode produzir evidências para apoiar o planejamento e o monitoramento dos serviços públicos de saúde no Paraná?
+
+A base acadêmica reúne **397 municípios, 14.292 registros e 36 competências mensais, de setembro/2023 a agosto/2026**. A variável analisada é a **quantidade de procedimentos ambulatoriais aprovados**: uma pessoa pode realizar vários procedimentos; esse volume não representa pacientes únicos, demanda reprimida ou necessidade clínica não atendida.
+
+As realizações documentadas incluem:
+
+- **Análise temporal e territorial:** comparação de períodos equivalentes, resultados municipais e das dez mesorregiões históricas do IBGE, com identificação de mudanças expressivas e concentração da produção. Os períodos, coortes e valores estão na seção 4.
+- **Avaliação preditiva:** comparação entre média móvel, Ridge e LSTM, com teste retrospectivo e experimentos de backtesting. A média móvel apresentou os menores erros no teste principal; a seção 5 apresenta as métricas e os demais recortes.
+- **Exploração acadêmica:** Painel de Confiabilidade Territorial no notebook LSTM, com disponibilidade histórica e evidências de avaliação por município. A interação ao reabrir o notebook ainda requer validação, conforme a seção 5.4.
+- **Componentes operacionais:** arquitetura com Oracle, FastAPI e React, descrita na seção 7. A validação integrada da interface e as evidências de demonstração dependem da frente responsável pela dashboard, nas reservas da seção 8.
+
+A trilha acadêmica combina Python, análise de qualidade, visualização e Machine Learning; a trilha operacional organiza a persistência e o acesso aos produtos pela aplicação. A contribuição demonstrada é a análise auditável dos registros e dos erros dos modelos. Seu uso pode apoiar monitoramento e investigação territorial; efeitos sobre acesso, tempo de espera ou trabalho das equipes dependem de avaliação própria.
+
+Cidadãos e comunidades são o público que se pretende alcançar por meio de um planejamento mais bem informado. A evolução tecnológica contempla harmonização de fontes, avaliação preditiva e indicadores assistenciais, com requisitos e critérios apresentados na seção 14.
 
 ## Sumário
 
-- [1. Problema e pergunta](#1-problema-e-pergunta)
-- [2. Como rodar](#2-como-rodar)
-  - [**Iniciar o painel FisioMAPA**](#iniciar-o-painel-fisiomapa)
-- [3. Fontes oficiais (dados reais)](#3-fontes-oficiais-dados-reais)
-- [4. Oracle FIAP](#4-oracle-fiap)
-- [5. Pipeline](#5-pipeline)
-- [6. Modelo e índice de vazio](#6-modelo-e-índice-de-vazio)
-- [7. Interface (FisioMAPA)](#7-interface-fisiomapa)
-- [8. Arquitetura](#8-arquitetura)
-- [9. ODS, contrato e estrutura](#9-ods-contrato-e-estrutura)
-- [10. AWS, testes, limitações e entrega](#10-aws-testes-limitações-e-entrega)
+1. [Apresentação, problema e beneficiários](#1-apresentação-problema-e-beneficiários)
+2. [Objetivos e contribuição para CitizenTech](#2-objetivos-e-contribuição-para-citizentech)
+3. [Componentes implementados](#3-componentes-implementados)
+4. [Resultados e aplicações para a gestão pública](#4-resultados-e-aplicações-para-a-gestão-pública)
+5. [Machine Learning e Painel de Confiabilidade Territorial](#5-machine-learning-e-painel-de-confiabilidade-territorial)
+6. [Fontes, qualidade e interpretação dos dados](#6-fontes-qualidade-e-interpretação-dos-dados)
+7. [Arquitetura e pipeline](#7-arquitetura-e-pipeline)
+8. [Dashboard e evidências da interface](#8-dashboard-e-evidências-da-interface)
+9. [Execução da aplicação](#9-execução-da-aplicação)
+10. [Reprodutibilidade dos notebooks](#10-reprodutibilidade-dos-notebooks)
+11. [Estrutura do repositório](#11-estrutura-do-repositório)
+12. [Testes e evidências](#12-testes-e-evidências)
+13. [Limitações metodológicas](#13-limitações-metodológicas)
+14. [Roteiro de evolução tecnológica](#14-roteiro-de-evolução-tecnológica)
+15. [Histórico e integração](#15-histórico-e-integração)
+16. [ODS e referências de entrega](#16-ods-e-referências-de-entrega)
 
----
+## 2. Objetivos e contribuição para CitizenTech
 
-## 1. Problema e pergunta
+O projeto aplica tecnologia a uma necessidade concreta da gestão pública: interpretar registros de saúde com contexto territorial, qualidade explícita e evidências verificáveis.
 
-A fisioterapia no SUS não está igualmente disponível no território. Municípios envelhecem em ritmos diferentes, a produção ambulatorial oscila e a oferta de profissionais não acompanha. Gestores e serviços de reabilitação precisam ver **onde o vazio deve crescer**.
-
-> Em quais municípios do **Paraná** a demanda por fisioterapia no SUS deve pressionar mais a oferta nos próximos 3 meses?
-
-Meta da entrega: **399 municípios (UF 41)**. A PoC validou primeiro o **Sudoeste Paranaense (37 municípios, mesorregião IBGE 4107)** e a ingestão noturna de 10/11/2026 já cobriu o estado inteiro, com **12 competências** (setembro de 2025 a agosto de 2026).
-
-> **Sudoeste ≠ Sudeste; 37 ≠ 42.** O FisioMAPA usa **mesorregião IBGE**: Sudoeste Paranaense = **37** mun. (código 4107); Sudeste Paranaense = **21** mun. (4109). O número **42** refere-se à **AMSOP** (associação de municípios), definição distinta — não é o recorte do FisioMAPA.
-
-Não é prontuário. Não usa dado de paciente. Só **agregados municipais públicos**.
-
-## 2. Como rodar
-
-```bash
-python -m venv .venv
-.venv\Scripts\activate
-python -m pip install -r requirements.txt
-copy .env.example .env
-copy src\api\.env.example src\api\.env
-# ORACLE_USER e ORACLE_PASSWORD em src\api\.env (RM e senha do portal FIAP)
-
-python -m src.db.conexao
-python -m src.db.criar_schema
-python -m src.pipeline   # opcional se o Oracle já estiver populado
-cd web && npm install      # só na primeira vez do frontend
-```
-
-### Iniciar o painel FisioMAPA
-
-> **Interface oficial:** SPA **FisioMAPA** ([`web/`](web/README.md)) — Vite + React + Leaflet na porta **5173**, com API FastAPI na **8000**. O Streamlit em `src/dashboard` é legado arquivado para rastreabilidade e testes do Bloco 3A; não é a interface oficial. Consulte [o registro do legado](src/dashboard/README_LEGADO.md).
-
-> **Integração controlada de 11/11/2026:** API condicionada à validação local do painel; cobertura e procedência oficiais continuam pendentes em VAL-01. Os números históricos deste README foram recebidos da `origin/main` e não foram conferidos no Oracle nesta integração. As [decisões de conciliação](docs/INTEGRACAO_MAIN_2026-11-11.md) e as [pendências AWS/segurança](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md) devem ser revisadas antes de executar serviços ou implantação.
-
-**Pré-requisitos antes de subir o painel**
-
-| Item | O que fazer |
+| Objetivo | Contribuição desenvolvida |
 |---|---|
-| Python | `.venv` ativo e `pip install -r requirements.txt` |
-| Oracle | `src/api/.env` com `ORACLE_*` (copie de `src/api/.env.example`) |
-| Frontend | Uma vez: `cd web && npm install` |
+| Organizar dados relevantes ao problema | Painel acadêmico identificado por hash, camada de qualidade e arquitetura operacional com Oracle FIAP |
+| Explorar padrões antes de decidir | EDA temporal, municipal e regional, com coortes comparáveis e resultados preservados |
+| Avaliar a utilidade dos modelos | Comparação de média móvel, Ridge e LSTM, análise de erros, backtesting e sementes |
+| Apoiar interpretação responsável | QD-01 por pergunta, encaminhamentos documentais e painéis acadêmicos de confiabilidade |
+| Preparar uso e evolução | Contratos de dados, guia para gestores, documentação de execução e roteiro tecnológico |
 
-**Dois terminais (Windows ou qualquer SO)**
+A escolha de **Python/pandas/NumPy** atende ao tratamento e à análise; **Matplotlib** apresenta resultados estáticos da EDA; **scikit-learn e TensorFlow/Keras** permitem comparar referências simples e rede recorrente; **Plotly/ipywidgets** suportam exploração acadêmica; **Oracle/SQL, FastAPI e React** compõem a trilha operacional. A pertinência está no uso combinado dessas ferramentas, sem necessidade de implementar todas as tecnologias exemplificadas pelo enunciado.
 
-```powershell
-# Terminal 1 — raiz do repositório, .venv ativo
-python -m src.api.app
+No ecossistema proposto, equipes de informação conferem os registros; gestores e serviços contextualizam mudanças e fluxos; pesquisadores avaliam métodos; a frente da interface prepara a apresentação operacional. A ampliação do impacto depende dessa colaboração e da validação de utilidade com os usuários.
 
-# Terminal 2 — web/ (npm install só na 1ª vez; senão o `vite` não existe)
-cd web
-npm install
-npm run dev
-```
+## 3. Componentes implementados
 
-**Um comando no PowerShell (Windows)** — abre a API em outra janela e sobe o Vite no terminal atual (execute na **raiz** do repo, com `.venv` já ativo; na 1ª vez do front, rode `npm install` em `web/` antes):
-
-```powershell
-Start-Process powershell -ArgumentList '-NoExit','-Command',"Set-Location '$PWD'; .\.venv\Scripts\Activate.ps1; python -m src.api.app"
-cd web; if (-not (Test-Path node_modules)) { npm install }; npm run dev
-```
-
-**URLs**
-
-| O quê | Endereço |
-|---|---|
-| **Painel** | http://127.0.0.1:5173 |
-| **Board JSON** | http://127.0.0.1:8000/api/board |
-| Health da API | http://127.0.0.1:8000/api/health |
-
-O Vite faz proxy de `/api` → `127.0.0.1:8000`.
-
-**Opcional — build estático + snapshot (demo offline / S3)**
-
-```bash
-python scripts/export_snapshot.py    # grava web/public/data/snapshot.json
-cd web && npm run build                # saída em web/dist
-```
-
-Detalhes: [`web/README.md`](web/README.md) e [`AWS_COLOCAR.md`](AWS_COLOCAR.md).
-
-Variáveis de ambiente (arquivos **não** entram no Git):
-
-| Arquivo | Variáveis |
-|---|---|
-| `src/api/.env` | `ORACLE_*` — conexão FIAP (API, ingestão e treino via `conectar()`) |
-| `.env` (raiz) | `RECORTE`, `SIA_MESES`, `INGEST_*`, `MODELS_DIR` |
-
-| Variável (raiz) | Função |
-|---|---|
-| `RECORTE` | `sudoeste` (padrão no código, 37 mun.), `parana` (399 mun. numa tacada), `regioes` (Paraná mesorregião a mesorregião; o overnight força este modo) ou `brasil` (cadastro nacional) |
-| `SIA_MESES` | Competências SIA oficiais. Uso atual: **12** (set/2025 a ago/2026). Mínimo **9**: com lookback 3 + horizonte 3, rende 4 janelas por município |
-
-**Recortes** (`src/ingestao/recorte.py`)
-
-1. `RECORTE=sudoeste` — Sudoeste Paranaense (IBGE **4107**, **37** municípios): valida ingestão → Oracle → treino → interface.
-2. `RECORTE=parana` — estado inteiro (**399**) numa tacada (FTP lento).
-3. `RECORTE=regioes` — Paraná inteiro, **mesorregião a mesorregião**, com o Sudoeste por último (já costuma estar no Oracle e só completa o que faltar). É o modo da ingestão noturna.
-4. `RECORTE=brasil` — cadastro de todos os municípios. No Oracle há **5.571** municípios no cadastro IBGE, mas **só o Paraná tem série SIA** (399 municípios, 12 competências).
-
-O FTP do DATASUS só entrega `PAPR`/`PFPR` **estaduais**; filtramos os códigos IBGE do recorte após a agregação e gravamos **só o recorte** no Oracle.
-
-**Não há CSV em nenhuma etapa**: ingestão, tratamento, treino, índice e a API leem e gravam só no Oracle FIAP. Não há fluxo de amostra sintética. Microdados `.dbc`/`.dbf` vão para pasta temporária (`src/ingestao/disco.py` escolhe a unidade com mais espaço, nesta máquina `D:\ReabMapTemp`), são agregados e **apagados na hora** (cada `.dbf` descompactado pode passar de 1 GB — não use cache permanente em disco).
-
-### Ingestão noturna (Paraná, 12 meses)
-
-Para cobrir o estado sem apagar o que já estava no Oracle:
-
-```bash
-python -m src.ingestao.overnight
-```
-
-O módulo força `RECORTE=regioes` em processo e usa `SIA_MESES=12`. A persistência auditada valida o lote SIA inteiro antes de qualquer publicação, preserva linhas idênticas e bloqueia revisões não autorizadas, inclusive de metadados. Não exclui históricos ausentes na coleta. O overnight ainda encadeia `limpar` → `treino` → `índice`; não é um comando de auditoria e não foi executado na integração.
-
-Logs: [`logs/ingestao_parana_overnight.log`](logs/ingestao_parana_overnight.log) e `logs/overnight_stdout.log` (arquivos `*.log` ficam no `.gitignore`).
-
-**Execução de 10/11/2026** (horário de Brasília): início às 01:51, fim às **03:10**. Cada competência levou cerca de 6–7 minutos. Resultado no Oracle:
-
-- 399 municípios do Paraná com 12 competências (set/2025 a ago/2026)
-- 4.788 linhas em `REABMAP_SIA_MENSAL` (4.455 novas, 333 preservadas — as do Sudoeste que já existiam)
-- CNES (fisioterapeutas) atualizado para os 399 municípios
-- Índice recalculado: 399 linhas
-
-Se a ingestão já populou o Oracle e você **não** quer baixar de novo os meses SIA:
-
-```bash
-python -m src.tratamento.limpar
-python -m src.modelo.treino
-python -m src.indice
-```
-
-(`python -m src.pipeline` chama `baixar.executar()` novamente; a seleção de competências, os limites de arquivos e a política de revisões devem ser definidos explicitamente. Reprocessamento não implica autorização para sobrescrever dados.)
-
-## 3. Fontes oficiais (dados reais)
-
-Tudo que entra no banco é **público, documentado e real**. Não há amostra sintética no fluxo oficial.
-
-| Fonte | Como acessamos | O que grava | Recorte |
-|---|---|---|---|
-| **IBGE Localidades** | API `…/estados/41/municipios` (e malha nacional no modo `brasil`) | Código e nome | Cadastro PR (399) ou Brasil (5.571); filtro do `RECORTE` na ingestão |
-| **IBGE SIDRA 6579** | API agregados IBGE | População estimada | Idem |
-| **IBGE SIDRA 9514** | API agregados IBGE (Censo 2022) | `%` com 60 anos ou mais | Idem |
-| **IBGE Malhas** | API malhas UF 41 | Centroide lat/lon | Idem |
-| **DATASUS SIA/SUS** | FTP `ftp.datasus.gov.br` → `PAPR*.dbc` | Atendimentos de fisioterapia (SIGTAP **03.02**), por município e competência | Filtrado ao `RECORTE`; `SIA_MESES` competências (12 na carga atual, só PR) |
-| **DATASUS CNES** | FTP → `PFPR*.dbc` | Contagem de fisioterapeutas (CBO família **2236**), sem nome/CPF | Filtrado ao `RECORTE`; competência mais recente |
-
-Regras de interpretação (importantes na banca):
-
-- Estado da série SIA atual = **PR** (Paraná). Código IBGE da UF = **41**.
-- Prefixo **PA** em `PAPR` = tipo *Produção Ambulatorial* do SIA; **não** é o estado do Pará.
-- Coluna `simulado` no Oracle fica **0** na ingestão oficial (`src/tratamento` recusa linhas simuladas).
-- Código: `src/ingestao/http_ibge.py`, `src/ingestao/datasus_pr.py`, `src/ingestao/baixar.py`, `src/ingestao/recorte.py`, `src/ingestao/overnight.py`, `src/ingestao/disco.py`.
-
-## 4. Oracle FIAP
-
-Persistência **única** da PoC (sem RDS na AWS e sem CSV):
-
-- Host: `oracle.fiap.com.br:1521/ORCL`
-- Schema do aluno (credenciais só no `.env`)
-- Scripts:
-  - [`scripts/oracle/01_criar_tabelas.sql`](scripts/oracle/01_criar_tabelas.sql) / [`src/db/schema.sql`](src/db/schema.sql)
-  - [`scripts/oracle/02_consultar_objetos.sql`](scripts/oracle/02_consultar_objetos.sql)
-  - [`scripts/oracle/03_apagar_tabelas.sql`](scripts/oracle/03_apagar_tabelas.sql)
-
-| Objeto | Conteúdo |
-|---|---|
-| `REABMAP_MUNICIPIO` | Cadastro IBGE + oferta CNES (5.571 municípios no cadastro; SIA e índice cobrem os 399 do PR) |
-| `REABMAP_SIA_MENSAL` | Série SIA mensal (fisioterapia): 4.788 linhas (399 mun. × 12 competências) |
-| `REABMAP_PREDICAO` | Previsão dos 3 meses seguintes |
-| `REABMAP_INDICE` | Índice de vazio e prioridade (399 linhas, recalculado após a ingestão noturna) |
-| `REABMAP_INGESTAO_LOG` + `REABMAP_LOG_SEQ` | Auditoria das etapas |
-
-Criação: `python -m src.db.criar_schema`.
-
-Para conferir no SQL Developer:
-
-```sql
-SELECT table_name, num_rows FROM user_tables WHERE table_name LIKE 'REABMAP_%';
-SELECT COUNT(*) FROM reabmap_municipio;
-SELECT COUNT(DISTINCT ano_mes) FROM reabmap_sia_mensal;
-SELECT COUNT(*) FROM reabmap_sia_mensal;
-```
-
-A ingestão auditada valida todas as competências selecionadas e envia um lote único para persistência. Falhas tardias, sobreposições e revisões pendentes bloqueiam a publicação integral; registros ausentes não são inventados nem viram zero. Revisões exigem aprovação explícita e comparação com o plano preparado. Produção aprovada (`PA_QTDAPR`) e município de residência (`PA_MUNPCN`) não usam campos alternativos silenciosamente. Leituras da API não criam tabelas, adicionam colunas ou preenchem históricos. A mesorregião ausente no schema não dispara migração automática.
-
-## 5. Pipeline
-
-```bash
-python -m src.pipeline
-```
-
-Ordem em `src/pipeline.py`:
-
-1. **Ingestão** (`src.ingestao.baixar`) — IBGE + DATASUS SIA (`PAPR`) + CNES (`PFPR`) → `REABMAP_MUNICIPIO` / `REABMAP_SIA_MENSAL`, sob validação, controle de revisões e preservação dos históricos.
-2. **Tratamento** (`src.tratamento.limpar`) — `ler_painel` no Oracle; espera `n_municipios_esperado()` do `RECORTE` (37, 399 ou 5.571); **recusa** `simulado=true`.
-3. **Treino** (`src.modelo.treino`) — lê o painel **direto do Oracle** (`REABMAP_SIA_MENSAL` + `REABMAP_MUNICIPIO`, sem CSV); lookback 3 / horizonte 3; compara com média móvel; grava `REABMAP_PREDICAO` + `models/metricas.json`.
-4. **Índice** (`src.indice`) — grava `REABMAP_INDICE`.
-
-A ingestão noturna (`python -m src.ingestao.overnight`) segue a mesma cadeia depois do `baixar` em modo `regioes`: limpar → treino → índice, com log em `logs/ingestao_parana_overnight.log`.
-
-## 6. Modelo e índice de vazio
-
-> **Bloco 3B — correção local de metodologia temporal (11/11/2026):** a
-> implementação atual reserva as últimas 3 competências exclusivamente para
-> validação, ajusta scalers apenas no período de treino e **reajusta os modelos
-> com todo o histórico observado** para prever os três meses seguintes.
-> `src.modelo.validacao_temporal.avaliar_e_prever()` permite testes sintéticos
-> sem Oracle ou escrita. **Os resultados numéricos abaixo e o arquivo
-> `models/metricas.json` são anteriores a essa correção e não demonstram
-> desempenho do código atualizado.** Não houve reprocessamento oficial,
-> validação VAL-01 nem treino LSTM real nesta auditoria.
-> Detalhes: `docs/AUDITORIA_ML_BLOCO3B.md`.
-
-- Entrada: `ler_painel()` consulta o Oracle FIAP diretamente; nenhum arquivo intermediário
-- Lookback **3** meses → horizonte **3** meses; mínimo **9 competências contínuas**. Com 36 competências são 28 janelas de treino retrospectivo por município e uma janela de avaliação (últimos 3 meses).
-- Referência de comparação: **média móvel** dos últimos 3 meses, por MAE e MAPE
-- Ridge como baseline de apoio
-- LSTM (quando TensorFlow estiver disponível) utiliza scaler por município ajustado só no histórico de treino na avaliação; no reajuste final usa toda a série observada. Sem TensorFlow, a Ridge é declarada explicitamente como modelo principal (não é reportada como LSTM).
-- MAPE ignora meses com zero atendimentos (evita divisão por zero) e **infla em municípios pequenos**; o MAE é a métrica principal para comparar os modelos
-- Métricas em `models/metricas.json`, incluindo períodos efetivos de treino, teste e previsão; `lstm_vence_media_movel_mae` fica `null` quando a LSTM não é executada. O arquivo versionado ainda contém resultados antigos até novo treino autorizado.
-
-**Correção da escala da LSTM (Sudoeste, 37 municípios):** MAE da LSTM **397,57**, contra 412,01 da média móvel e 421,32 da Ridge.
-
-**Treino de 10/11/2026** (399 municípios do Paraná, lookback 3 / horizonte 3, dados reais do Oracle):
-
-| Modelo | MAE | MAPE |
+| Componente | Evidência existente | Estado documentado |
 |---|---|---|
+| Qualidade do CSV | [Script](scripts/qualidade_datasus_csv.py), [manifesto](data/qualidade_datasus/manifesto_qualidade.json) e testes | Distingue ausência/zero/positivo, valida identidade e acrescenta flags sem alterar os campos originais |
+| EDA e QD-01 | [Notebook EDA](notebooks/01_crisp_dm_eda.ipynb) e [suficiencia_eda.py](scripts/auditoria/suficiencia_eda.py) | Análises temporais, municipais e das dez mesorregiões; oito PNG e tabela de 397 encaminhamentos preservados |
+| Experimentação preditiva | [Notebook LSTM](notebooks/02_treinamento_lstm_auditoria.ipynb) | Treinamento e avaliações históricos de média móvel, Ridge e LSTM, com grupos e períodos identificados |
+| Painéis acadêmicos | Seções 18 e 21 do notebook LSTM | Código e saídas preservadas; interação ao reabrir ainda exige validação |
+| Fluxo operacional | [Pipeline](src/pipeline.py), [persistência](src/db/persistencia.py), [API](src/api/app.py) e [web/](web/) | Componentes existentes; funcionalidades e evidências da dashboard permanecem reservadas à frente responsável |
+| Interpretação dos indicadores | [Contrato](docs/CONTRATO_DADOS_E_INTERPRETACAO.md) e [guia do gestor](docs/GUIA_INTERPRETACAO_GESTOR.md) | Definem unidades, períodos, denominadores e limites do índice experimental |
+
+Implementação documentada, testes locais e homologação integrada são evidências distintas. O estado de cada uma está indicado nas seções 8 e 12.
+
+## 4. Resultados e aplicações para a gestão pública
+
+### 4.1 Síntese temporal e municipal
+
+Os resultados abaixo foram conferidos no código, nas interpretações e nas saídas preservadas da EDA. Os totais descritivos centrais também foram reconferidos por leitura independente do CSV, sem executar o notebook. A fonte contém **36 competências, de setembro/2023 a agosto/2026**; o recorte analítico principal usa **35 meses, até julho/2026**, mantendo agosto em análise separada.
+
+| Resultado efetivo | Período e denominador | Aplicação para o gestor |
+|---|---|---|
+| 397 municípios, 14.292 registros e 3.634 quantidades ausentes | Fonte integral, set/2023–ago/2026 | Distinguir presença da linha de disponibilidade do valor antes de comparar territórios |
+| 130 municípios com todos os 35 meses observados | Set/2023–jul/2026 | Acompanhar evolução em um grupo fixo, evitando que entradas e saídas de municípios alterem a composição |
+| Variação de **−2,81%**: 1.204.439 → 1.170.586 procedimentos | Fev–jul/2025 versus fev–jul/2026; mesmos 172 municípios com os 12 valores | Investigar uma mudança em períodos equivalentes, mantendo os 225 incompletos fora desse contraste |
+| Os dez maiores concentram **61,75%** do volume | Coorte de 130 municípios; 35 meses; 4.183.507 de 6.774.636 procedimentos | Reconhecer o peso de poucos municípios nos agregados e investigar a concentração |
+| Curitiba: **+128.997 procedimentos (+53,30%)** | Fev–jul/2025 versus 2026; 242.004 → 371.001 | Conferir as competências e solicitar contexto local para a elevação nos seis pares mensais |
+| Almirante Tamandaré: **−28.037 (−79,24%)** | Mesmo contraste; 35.383 → 7.346 | Investigar a redução recorrente e os processos administrativos associados |
+| 397 encaminhamentos documentais calculados | Um texto por município, com evidências, períodos e limites | Selecionar registros a conferir e organizar pedidos de esclarecimento |
+
+A comparação dos seis pares mensais identifica **25 municípios com redução em todos os pares, 19 com elevação, 17 classificados por concentração de pelo menos metade do movimento em um mês, 110 com demais combinações, um sem diferença e 225 com comparação incompleta**. Essas categorias cobrem os 397 municípios e orientam conferência documental.
+
+A camada de qualidade também sinaliza variações de pelo menos 50% em pares adjacentes observados, com base anterior positiva. Essa regra descritiva ajuda a localizar mudanças expressivas; não é um teste estatístico ou diagnóstico assistencial.
+
+O monitoramento pode combinar a série mensal, a comparação entre períodos equivalentes e a contribuição de cada município. Variações entre pontas e recorrências em seis pares não demonstram, isoladamente, tendência estrutural, sazonalidade estável ou causalidade. Os gráficos, critérios e casos detalhados permanecem nas seções 3, 4 e 6 da [EDA](notebooks/01_crisp_dm_eda.ipynb).
+
+### 4.2 Comparação regional: dez mesorregiões históricas do IBGE
+
+A seção **4.6 da EDA** associa os 397 municípios a dez mesorregiões por meio do catálogo local [mesorregioes_pr_map.py](src/ingestao/mesorregioes_pr_map.py). A correspondência IBGE7–IBGE6 é unívoca no catálogo de 399 municípios; a junção conserva as 13.895 linhas do recorte de 35 meses. O notebook registra a conferência anterior das associações contra o IBGE em 14/11/2026. A correspondência e as somas locais foram conferidas sem nova consulta externa.
+
+| Mesorregião | Municípios na fonte / catálogo | Comparáveis em fev–jul, 2025/2026 | Variação da soma na coorte comparável |
+|---|---:|---:|---:|
+| Centro Ocidental Paranaense | 25 / 25 | 13 | −1,55% |
+| Centro Oriental Paranaense | 14 / 14 | 7 | −11,75% |
+| Centro-Sul Paranaense | 29 / 29 | 18 | −39,47% |
+| Metropolitana de Curitiba | 37 / 37 | 30 | +13,97% |
+| Noroeste Paranaense | 61 / 61 | 16 | −13,92% |
+| Norte Central Paranaense | 77 / 79 | 29 | −5,92% |
+| Norte Pioneiro Paranaense | 46 / 46 | 10 | −52,56% |
+| Oeste Paranaense | 50 / 50 | 23 | +1,84% |
+| Sudeste Paranaense | 21 / 21 | 10 | −18,54% |
+| Sudoeste Paranaense | 37 / 37 | 16 | −11,80% |
+| **Total** | **397 / 399** | **172** | **−2,81% sobre as somas totais** |
+
+Os percentuais regionais não devem ser promediados para obter a variação do conjunto. Na Metropolitana de Curitiba, o aumento líquido de **61.220 procedimentos** coexistiu com aumento de 128.997 em Curitiba e saldo de −67.777 nos outros 29 municípios comparáveis. Isso direciona a investigação para a distribuição interna da mudança. No Norte Pioneiro, a queda de **27.614** refere-se a apenas 10 dos 46 municípios da fonte: a cobertura da comparação limita a extrapolação regional.
+
+Na coorte histórica de 130 completos, a Metropolitana de Curitiba reúne **37,47% do volume**, com 27 municípios; Curitiba responde por **59,19% dessa parcela regional**. São denominadores diferentes dos usados na comparação anual.
+
+A classificação é a de **mesorregiões históricas do IBGE**, distinta da divisão geográfica de 2017 e das **regiões/macrorregiões de saúde do SUS**. Flórida e Rio Bom pertencem ao catálogo do Norte Central, mas não ao CSV. A integração com a regionalização assistencial permanece proposta futura.
+
+### 4.3 Da evidência ao encaminhamento
+
+O gestor pode partir de um município ou mesorregião, conferir os meses disponíveis, localizar a mudança e verificar quais municípios contribuem para ela. Em seguida, pode solicitar à equipe local contexto sobre divulgação, registro e fluxos de atendimento e acompanhar a resposta em períodos posteriores.
+
+A tabela municipal fornece esse ponto de partida com evidência e limitação específicas; não foi integrada automaticamente à API ou ao React. O [guia de interpretação](docs/GUIA_INTERPRETACAO_GESTOR.md) detalha os encaminhamentos. O benefício científico efetivo é a análise auditável; a utilidade no trabalho cotidiano deverá ser medida conforme a seção 16.
+
+## 5. Machine Learning e Painel de Confiabilidade Territorial
+
+### 5.1 Protocolo acadêmico e seleção municipal
+
+O [notebook LSTM](notebooks/02_treinamento_lstm_auditoria.ipynb) usa os 35 meses até julho/2026. Cada janela reúne **três meses de entrada para prever três meses seguintes**, preservando as ausências.
+
+A seleção é: **397 municípios históricos → 252 com maio–julho/2026 observados → 215 com fevereiro–julho completos → 197 com pelo menos oito janelas históricas completas até abril/2026**. Os 18 restantes com teste completo têm histórico abaixo desse mínimo e foram avaliados separadamente. A disponibilidade dos meses futuros usada na seleção torna esse protocolo retrospectivo.
+
+| Etapa | Período-alvo e quantidade |
+|---|---|
+| Janelas históricas de seleção | 4.622, com último alvo até abril/2026 |
+| Ajuste efetivo | 4.066 janelas, com alvos até janeiro/2026 |
+| Validação | 187 janelas, alvos fevereiro–abril/2026 |
+| Janelas intermediárias excluídas | 369, para evitar sobreposição dos períodos-alvo de ajuste e validação |
+| Teste principal | Entrada fevereiro–abril; alvos maio–julho/2026; 197 municípios e 591 observações por modelo |
+
+A transformação `log1p` e o StandardScaler final são ajustados às entradas do conjunto de ajuste. A validação informa o monitoramento da perda e o EarlyStopping; seus alvos não entram no cálculo dos gradientes. Janelas podem compartilhar observações, portanto a separação cronológica não implica independência estatística.
+
+### 5.2 Resultados acadêmicos preservados
+
+MAE e RMSE estão na escala original, em **procedimentos aprovados**; menor valor indica menor erro nesse conjunto. As tabelas reproduzem os valores conferidos nas saídas históricas, sem nova avaliação do experimento.
+
+**Teste principal — 197 municípios, 591 observações, maio–julho/2026:**
+
+| Modelo | MAE | RMSE |
+|---|---:|---:|
+| Média móvel | **212,60** | **603,81** |
+| LSTM | 249,14 | 1.315,10 |
+| Ridge | 328,64 | 1.649,72 |
+
+A média móvel apresentou os menores erros agregados. O achado demonstra o valor de comparar a rede neural com referências simples antes de propor seu uso.
+
+**Avaliação complementar separada — 18 municípios, 54 observações por modelo, maio–julho/2026:**
+
+| Modelo | MAE | RMSE |
+|---|---:|---:|
+| Média móvel | **14,89** | **36,84** |
+| Ridge | 16,26 | 37,88 |
+| LSTM | 16,56 | 38,44 |
+
+O complemento reutilizou os modelos e transformadores do experimento, sem novo ajuste naquele protocolo. A cobertura retrospectiva alcança 215 municípios em **dois grupos distintos**; os erros agregados entre grupos não são diretamente comparáveis, pois composição e volume diferem. Os 18 não foram incorporados automaticamente ao painel territorial ou ao sistema operacional.
+
+Fontes de consulta: seções 13/19 e 22.5, outputs `01ccaa6f` e `fc5338af`; a seção 23 reúne tabelas estáticas.
+
+### 5.3 Backtesting, erros e estabilidade
+
+O notebook registra três rodadas de backtesting, com ajustes independentes de LSTM e Ridge em cada corte e referências avaliadas nas mesmas observações da respectiva rodada.
+
+| Rodada | Período-alvo de teste | Municípios | Método com menor MAE |
+|---|---|---:|---|
+| 1 | Ago–out/2025 | 165 | Média móvel: 222,85 |
+| 2 | Nov/2025–jan/2026 | 179 | Ridge: 233,31 |
+| 3 | Fev–abr/2026 | 176 | Média móvel: 306,26 |
+
+A classificação varia com o período e a coorte. As rodadas compartilham histórico e podem conter os mesmos municípios; não são amostras independentes. A seção 17 também registra sementes **7, 42 e 123**, explorando a variabilidade da LSTM sem convertê-la em intervalo de confiança.
+
+As seções 14–15 examinam resíduos, extremos e influência de Curitiba, mantendo esse município no resultado principal. MAE municipal e RMSE ajudam a reconhecer diferenças de escala; um bom resultado agregado não garante erro aceitável em cada território.
+
+### 5.4 Painéis acadêmicos de confiabilidade
+
+| Implementação no notebook | Controles e informações efetivamente encontrados | Utilidade |
+|---|---|---|
+| Seção 18 — comparação de modelos | Seleção do teste final ou de uma das três rodadas; alternância MAE/RMSE; tabela e gráfico dos modelos; componente separado com horizonte 1, 2 ou 3 | Confrontar erros no mesmo período e observar diferenças por horizonte |
+| Seção 21.6 — **Painel de Confiabilidade Territorial** | Seletor dos 397 municípios; meses disponíveis/ausentes e cobertura nos 35 meses; histórico; previsões retrospectivas, MAE/RMSE e menor MAE municipal quando existentes no teste principal | Distinguir disponibilidade histórica de evidência preditiva e selecionar casos para investigação |
+
+O painel territorial consulta métricas dos **197 municípios principais**, não de todos os 397 selecionáveis. A avaliação complementar dos 18 permanece na seção 22. Completude percentual não equivale a elegibilidade: esta também exige continuidade das janelas; tampouco corresponde a confiança estatisticamente calibrada.
+
+As seções 18.10/18.13 e 21.7 registram observações históricas de interação no ambiente original. Há cinco referências salvas de widgets sem estado completo correspondente, e a célula territorial `07bc882b` tem contador nulo. **A interação ao reabrir ainda requer validação.** As tabelas estáticas da seção 23 permitem consultar os resultados sem executar treinamento.
+
+Esses componentes pertencem ao **notebook acadêmico**. A disponibilidade comprovada no React depende das evidências reservadas na seção 8; sua integração futura requer implementação e validação próprias. Não há índice arbitrário de confiança nem integração automática demonstrada.
+
+### 5.5 Métricas históricas operacionais: outro experimento
+
+O arquivo [models/metricas.json](models/metricas.json) conserva métricas atribuídas no histórico à carga Oracle de 10/11/2026, com 399 municípios. Não é a avaliação acadêmica de 197 municípios.
+
+| Modelo | MAE histórico operacional | MAPE histórico (%) |
+|---|---:|---:|
 | Média móvel | 180,87 | 429,02 |
 | Ridge | 200,46 | 837,32 |
-| LSTM | 209,35 | 488,5 |
+| LSTM | 209,35 | 488,50 |
 
-Nesta carga estadual a LSTM **não venceu** a média móvel no MAE. Próximos passos: mais histórico, features de CNES e população, e normalização por habitante.
+O código operacional recebeu correções metodológicas posteriores; esses números não demonstram desempenho do produtor atualizado nem vínculo com cada previsão servida. MAPE não é acurácia e exige cuidado com quantidades pequenas e zeros.
 
-### Índice comparativo de pressão potencial (Bloco 3C)
+## 6. Fontes, qualidade e interpretação dos dados
 
-Implementação: [`src/indice.py`](src/indice.py) e testes sintéticos em
-[`tests/test_indice_auditoria.py`](tests/test_indice_auditoria.py). A coluna
-`indice_vazio` é mantida no Oracle/API/React por **compatibilidade histórica**,
-mas o número **não mede clinicamente vazio assistencial, demanda reprimida nem
-necessidade não atendida**. O indicador apenas ordena municípios por uma combinação
-**relativa ao conjunto analisado** de produção de fisioterapia prevista, densidade
-de fisioterapeutas e proporção de idosos. Produção SIA aprovada não equivale a
-necessidade epidemiológica total, e baixo registro pode refletir acesso restrito.
+### 6.1 Fontes e escopos
 
-`calcular_indice(predicoes, municipios, painel, ...)` é uma função **sem acesso ao
-Oracle e sem gravações**. Antes do cálculo, exige:
-
-- Painel SIA íntegro por município e competência (Bloco 3A), sem fabricação de
-  zeros, lacunas, duplicidades ou flags simuladas.
-- Cadastro municipal único, completo e consistente com o painel validado; população
-  positiva, sem `clip(lower=1)`; taxa CNES por 10 mil coerente.
-- Exatamente **três previsões consecutivas, posteriores à última competência SIA**,
-  por município. Valores negativos, nulos ou infinitos, períodos históricos,
-  duplicações, ausências e municípios fora do escopo bloqueiam o índice.
-- Cobertura da referência territorial/temporal informada. A contagem mínima de
-  399 municípios, isoladamente, **não autentica** o catálogo oficial do Paraná.
-
-Após validar as entradas, o cálculo preserva os campos existentes do contrato:
-
-1. `demanda_3m = previsto_mês_1 + previsto_mês_2 + previsto_mês_3` (volume
-   **previsto de produção**, não demanda clínica não atendida).
-2. `demanda_por_10k = demanda_3m / populacao × 10.000`.
-3. `bruto = z(demanda_por_10k) − z(fisios_por_10k) + 0,5 × z(pct_idosos)`.
-   Cada `z` usa média e desvio populacional (`ddof=0`) dos municípios da rodada;
-   o atributo `pct_idosos` permanece proporção de **0 a 1**, não porcentagem.
-4. Min–max do escore `bruto` para a faixa de **0 a 100**, com arredondamento
-   de 1 casa. Se todos os escores forem idênticos, retorna **50** para todos.
-5. Faixas operacionais: **baixa** até 33,0; **média** acima de 33,0 até 66,0;
-   **alta** acima de 66,0. Os limiares são convenções analíticas, não regras
-   clínicas de regulação do SUS.
-
-A ordenação é **relativa à rodada** e pode variar quando mudam os municípios,
-o cadastro ou os modelos, mesmo sem mudança clínica real. A função registra
-metadados de auditoria na saída em memória; o esquema Oracle atual ainda não
-versiona os insumos nem o período do índice. Os registros de `REABMAP_INDICE`
-são gravados por `executar()` **somente após** o cálculo/validação; essa chamada,
-assim como `python -m src.indice` ou `python -m src.pipeline`, **faz escrita no
-Oracle**. Não executar como teste local. Para teste seguro usar três DataFrames
-sintéticos injetados e `persistir=False`.
-
-**Risco residual importante:** a API `/api/board` ainda lê o índice e as previsões
-como tabelas independentes. Sem metadados/versionamento persistidos, não é
-possível comprovar que um índice armazenado foi gerado da mesma rodada das
-previsões exibidas. Uma validação real de atualidade e uma publicação atômica
-continuam pendentes; consultar [`docs/AUDITORIA_INDICE_BLOCO3C.md`](docs/AUDITORIA_INDICE_BLOCO3C.md).
-
-## 7. Interface (FisioMAPA)
-
-Para subir localmente: [**Iniciar o painel FisioMAPA**](#iniciar-o-painel-fisiomapa) (seção 2).
-
-A API lê **somente** o Oracle FIAP (mapa, ranking, série e previsão). Mostra os municípios do filtro ativo — hoje a série SIA cobre os **399** do Paraná. Não lê CSV local. Detalhes do board: [`web/README.md`](web/README.md).
-
-O que o painel traz:
-
-- Filtros de **Região**, **Estado** e **Cidade** (a visualização e o mapa acompanham a seleção)
-- Competências com **nome do mês** (ex.: jan/2026), não só o código `YYYY-MM`
-- Mês com total abaixo de 30% da mediana marcado como **preliminar** (em 10/11/2026, **ago/2026**, por defasagem de publicação no DATASUS)
-- A demanda observada usa as últimas competências numericamente validadas; volume baixo ou presença dos 399 municípios não comprovam completude oficial. A API publica diagnóstico separado e não classifica competências por uma heurística de volume.
-- **MAE** da LSTM como métrica principal (o MAPE aparece só como apoio, porque sobe em municípios pequenos)
-- Nota sobre **fisioterapeutas por 10 mil habitantes**: a [Portaria GM/MS 1.631/2015](https://bvsms.saude.gov.br/bvs/saudelegis/gm/2015/prt1631_01_10_2015.html) traz parâmetros indicativos do SUS, **sem** uma razão obrigatória de estoque; o [COFFITO (2015)](https://www.coffito.gov.br/nsite/?p=2602) citou a OMS com 1 fisioterapeuta para cada 1.000 habitantes (10 por 10 mil); a [Fisioterapia em Movimento (2022)](https://www.scielo.br/j/fm/a/nxfcXvVx4bHTsh8vkB3fJkB/?lang=pt) cita 1 para cada 1.500 habitantes (cerca de 6,7 por 10 mil); a OMS, em documento de 2018 sobre reabilitação, afirma que **não há um mínimo universalmente acordado**
-
-## 8. Arquitetura
-
-```mermaid
-flowchart LR
-  A[IBGE API] --> I[src/ingestao]
-  B[DATASUS FTP PAPR] --> I
-  C[DATASUS FTP PFPR] --> I
-  I --> O[Oracle FIAP REABMAP_*]
-  O --> T[tratamento]
-  T --> M[treino]
-  M --> O
-  O --> X[índice]
-  X --> O
-  O --> A2[src/api FastAPI :8000]
-  A2 --> W[web SPA :5173 / S3]
-  W -.-> G[gs.gofisio.com.br]
-```
-
-A ingestão noturna (`src.ingestao.overnight`) entra no mesmo fluxo, em modo `regioes`, e dispara tratamento, treino e índice ao final.
-
-## 9. ODS, contrato e estrutura
-
-- **ODS 3** meta 3.8 — acesso a serviços de saúde (reabilitação)
-- **ODS 10** — reduzir desigualdades territoriais
-- Contrato: [`config/contrato.md`](config/contrato.md)
-
-```text
-GS-2026.2-ReabMap/
-├── README.md
-├── AWS_COLOCAR.md
-├── requirements.txt
-├── .env.example          ← sem senhas; copie para .env (gitignored)
-├── scripts/oracle/
-├── src/db/               ← conexão + schema + persistência Oracle
-├── src/ingestao/         ← IBGE + DATASUS + CNES + recorte + overnight + disco
-├── src/tratamento/
-├── src/modelo/
-├── src/api/               ← FastAPI (board JSON)
-├── src/indice.py
-├── web/                   ← Vite + React + Leaflet
-├── src/pipeline.py
-├── models/               ← metricas.json (+ joblib leve)
-├── notebooks/
-├── tests/
-├── logs/                 ← ingestão noturna (*.log no .gitignore)
-└── assets/
-```
-
-Não existem mais `data/raw` nem `data/processed`: a PoC não gera CSV. Microdados DATASUS ficam só em pasta temporária (`D:\ReabMapTemp` nesta execução) e são apagados após a agregação.
-
-## 10. AWS, testes, limitações e entrega
-
-Publicação: [`AWS_COLOCAR.md`](AWS_COLOCAR.md). Banco da aplicação = Oracle FIAP (não RDS).
-
-```bash
-python -m unittest discover -s tests -p 'test_painel*.py' -v
-python -m unittest discover -s tests -p 'test_sia*.py' -v
-python -m unittest discover -s tests -p 'test_cnes*.py' -v
-```
-
-**Limitações honestas**
-
-- FTP do DATASUS é lento; cada `PAPR*.dbc` estadual é grande e, descompactado, o `.dbf` pode estourar disco se alguém gravar cache permanente (o código oficial usa só temp e apaga).
-- `python -m src.pipeline` reinsere a ingestão, mas sem apagar o que já está no Oracle — após o banco preenchido, prefira limpar + treino + índice, ou o overnight quando for completar meses/regiões.
-- LSTM opcional (sem TensorFlow a baseline Ridge segue). Na carga estadual de 10/11/2026 a LSTM não superou a média móvel no MAE.
-- Competências recentes podem ser revisadas ou incompletas; essa condição exige evidência da fonte. O painel não a deduz apenas do volume. A capacidade local de 36 meses não comprova a disponibilidade de 36 meses oficiais.
-- Dupla de integrantes (regra GS pede 3–5 — confirmar com a tutoria).
-
-**LGPD:** sem nome, CPF, prontuário ou geolocalização de pessoa. Segredos só no `.env`.
-
-**Tutoria:** clonar → venv → `pip install -r requirements.txt` → `.env` Oracle → `cd web && npm install` → `RECORTE=parana` / `SIA_MESES=12` → `python -m src.pipeline` (ou `python -m src.ingestao.overnight` para o estado região a região, sem apagar o que já existe) → `python -m src.api.app` + `cd web && npm run dev` (API **8000**, SPA **5173**).
-
-| Versão | Data | Descrição |
+| Fonte | Uso no projeto | Referência local |
 |---|---|---|
-| 0.2.3 | 10/11/2026 | Ingestão noturna de 12 meses nos 399 mun. do PR; métricas LSTM/média móvel; dashboard com filtros, competências nomeadas e mês preliminar |
-| 0.2.2 | 10/11/2026 | Treino lê direto do Oracle, sem CSV; comparação com média móvel; lookback 3+3 |
-| 0.2.1 | 10/11/2026 | README alinhado ao recorte sudoeste→paraná, lookback 6+3 e Oracle-only |
-| 0.2.0 | 10/11/2026 | Fontes oficiais IBGE/DATASUS/CNES, persistência só Oracle |
-| 0.1.0 | 09/11/2026 | Repositório inicial |
+| IBGE Localidades e catálogo regional | Códigos, nomes e correspondências territoriais | [http_ibge.py](src/ingestao/http_ibge.py), [catálogo](src/ingestao/mesorregioes_pr_map.py) |
+| IBGE SIDRA 6579 e 9514; Malhas | População, proporção de idosos e coordenadas na trilha operacional | [Ingestão IBGE](src/ingestao/http_ibge.py) |
+| DATASUS SIA/SUS | Produção aprovada de fisioterapia, subgrupo SIGTAP 0302 | CSV acadêmico e [extrator operacional](src/ingestao/datasus_pr.py) |
+| DATASUS CNES | Contagem cadastral de profissionais da família CBO 2236 | [cnes_contagem.py](src/ingestao/cnes_contagem.py) |
 
-| Artefato | Link |
+O CSV declara **mês de processamento e município de residência**, conforme proveniência registrada no manifesto; a reabertura do antecedente declarado permanece pendente. Processamento não é atendimento, e residência não localiza automaticamente a oferta. Dados CNES cadastrais também não demonstram disponibilidade efetiva para o SUS.
+
+A EDA acadêmica usa produção em unidades absolutas. Referências municipais compatíveis de população, envelhecimento, vínculos SUS, jornada e capacidade não estão disponíveis como denominadores certificados para essas análises.
+
+### 6.2 Integridade local e pendência de clone
+
+Arquivos de entrada versionados:
+
+- [CSV acadêmico original](data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv).
+- [CSV derivado de qualidade](data/qualidade_datasus/FisioMAPA_SIA_2023_09_a_2026_08_qualidade.csv).
+- [Manifesto de qualidade](data/qualidade_datasus/manifesto_qualidade.json).
+
+A integridade local confirma **14.292 registros, 397 municípios, 36 competências, 3.634 ausências e 197 elegíveis** ao experimento principal. O hash local é:
+
+~~~text
+376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1
+~~~
+
+Ausência é campo vazio, não zero: a fonte tem 10.658 valores positivos e nenhum zero numérico observado. Flórida e Rio Bom não constam do CSV. Agosto/2026 permanece na fonte e é examinado separadamente; sua adequação à modelagem não foi comprovada por volume baixo.
+
+**Pendência aberta:** a cópia local tem 720.910 bytes e CRLF; o blob de HEAD tem 706.617 bytes e LF, SHA-256 `7754032ef6f02b4b1f6cd1f560ee19094c3257ea57c67e752c3696ed132d4dd8`. A auditoria comprovou diferença apenas nas quebras, mas a validação estrita e a primeira carga da EDA exigem o hash CRLF. **A reprodução integral em clone limpo continua bloqueada.** A compatibilização da representação dos bytes continua pendente, sem alteração dos dados ou das guardas de integridade.
+
+### 6.3 Diferenças entre CSV e Oracle
+
+A trilha acadêmica tem 397 municípios. O cadastro operacional do Paraná tem 399; a carga de 10/11 documentava 12 competências, enquanto a auditoria anterior de 14/11 registrou 36 competências e 14.364 linhas SIA. São retratos históricos diferentes, não confirmação do estado atual do serviço.
+
+A comparação histórica identificou **1.546 pares com divergência numérica**, diferença CSV−Oracle de **18.679 procedimentos**, além de **3.634 ausências CSV/zeros Oracle** e **72 registros exclusivos Oracle**. A causa não foi demonstrada; códigos e meses coincidentes não asseguram equivalência de campos, filtros ou versões.
+
+O [relatório de auditoria](docs/AUDITORIA_PIPELINE_GS_2026_2.md) e o [contrato de interpretação](docs/CONTRATO_DADOS_E_INTERPRETACAO.md) detalham as diferenças. Não há autorização documental para substituir registros Oracle, converter ausências em zero ou harmonizar fontes sem evidência.
+
+## 7. Arquitetura e pipeline
+
+### 7.1 Duas trilhas complementares
+
+~~~mermaid
+flowchart TD
+    A[IBGE / DATASUS SIA / CNES] --> B[Ingestão e validação]
+    B --> C[(Oracle FIAP: cadastro e SIA)]
+    C --> D[Tratamento do painel]
+    D --> E[Treinamento e previsões]
+    E --> F[(Oracle: previsões)]
+    C --> G[Índice experimental]
+    F --> G
+    G --> H[(Oracle: índice)]
+    C --> I[FastAPI]
+    F --> I
+    H --> I
+    I --> J[React]
+    K[CSV DATASUS acadêmico] --> L[Validação de qualidade]
+    L --> M[EDA]
+    M --> N[Experimentação de Machine Learning]
+    N --> O[Resultados e painéis acadêmicos]
+~~~
+
+A trilha operacional segue fontes públicas → ingestão → Oracle FIAP → tratamento → treinamento → previsões → índice → FastAPI → React. A trilha acadêmica utiliza CSV → qualidade → EDA → experimentação → resultados acadêmicos. **Não existe sincronização automática demonstrada entre elas.**
+
+### 7.2 Orquestração e produtos
+
+[Pipeline.py](src/pipeline.py) encadeia `baixar.executar`, `limpar.executar`, `treino.executar(painel)` e `indice.executar`. O modo [overnight](src/ingestao/overnight.py) força o recorte regional do Paraná e também encadeia as etapas posteriores. Esses módulos podem escrever no Oracle e produzir modelos; não são comandos de verificação de instalação.
+
+| Objeto Oracle | Papel |
 |---|---|
-| GitHub (privado) | https://github.com/EdeSufiatti/gs-2026.2-gofisio-reabMap |
-| Vídeo (YouTube não listado) | a preencher em 18/11 |
-| Demo | `gs.gofisio.com.br` |
+| REABMAP_MUNICIPIO | Cadastro e atributos IBGE/CNES |
+| REABMAP_SIA_MENSAL | Produção mensal armazenada |
+| REABMAP_PREDICAO | Previsões operacionais |
+| REABMAP_INDICE | Indicador experimental |
+| REABMAP_INGESTAO_LOG | Logs das etapas |
 
-Créditos: template FIAP (André Godoi Chiovato, CC-BY). Dados oficiais: IBGE, DATASUS e CNES.
+Os recortes distinguem Sudoeste histórico, Paraná, processamento regional e cadastro Brasil; não demonstram série nacional de produção. Microdados DBC/DBF são processados em armazenamento temporário. O banco operacional é Oracle FIAP; a infraestrutura AWS não cria equivalência com um banco RDS.
+
+**Pendência já auditada:** previsões e índice são persistidos separadamente, sem identificador comum de rodada; arquivos de modelos/métricas também não compõem uma transação única. A [auditoria da pipeline](docs/AUDITORIA_PIPELINE_GS_2026_2.md) descreve a proposta mínima e os limites de leitura da API. A correção permanece proposta, sem implementação.
+
+### 7.3 Índice comparativo experimental
+
+O índice combina produção prevista para três meses por 10 mil habitantes, densidade cadastral de fisioterapeutas e proporção de idosos: `z(produção prevista/10 mil) − z(fisioterapeutas/10 mil) + 0,5 × z(idosos)`, com reescala min–max de 0 a 100 no conjunto da rodada. A coluna `indice_vazio` mantém nome legado por compatibilidade.
+
+Esse indicador é relativo ao conjunto analisado e não foi validado como medida assistencial. Pesos, faixas e disponibilidade de denominadores exigem interpretação conforme o [contrato](docs/CONTRATO_DADOS_E_INTERPRETACAO.md); uma medida assistencial validada é proposta de pesquisa da seção 14.
+
+## 8. Dashboard e evidências da interface
+
+**Interface oficial:** SPA React + Vite + Leaflet em `web/`, consumindo FastAPI em `src/api/`. O Streamlit em `src/dashboard/` é um componente legado, mantido para rastreabilidade, não a interface oficial. Ver [registro do legado](src/dashboard/README_LEGADO.md).
+
+A implementação, a validação funcional e a documentação da dashboard React pertencem à frente responsável pela interface. As seções **8.1, 8.2 e 8.3 estão reservadas à complementação por essa frente**. A aprovação do README definitivo depende da incorporação das evidências e da conferência de sua consistência com a aplicação. O Painel de Confiabilidade Territorial pertence ao notebook acadêmico, conforme a seção 5.4.
+
+### 8.1 Funcionalidades e contrato visual
+
+*Espaço reservado — documentação funcional em complementação pela frente da dashboard.*
+
+Conteúdo previsto: funcionalidades efetivamente verificadas no React e nas respostas da API, incluindo filtros, mapa, indicadores, séries temporais, previsões e tratamento visual de ausências e erros.
+
+### 8.2 Evidências da dashboard
+
+*Espaço reservado — evidências em complementação pela frente da dashboard.*
+
+Conteúdo previsto: capturas reais da aplicação e resultados dos testes integrados, cobrindo navegação, filtros, mapa, detalhes municipais, séries, ausências e falhas. As evidências deverão identificar data, ambiente, versão ou commit, origem dos dados e resultado observado.
+
+### 8.3 Publicação e demonstração
+
+*Espaço reservado — publicação e demonstração em complementação pela frente da dashboard.*
+
+Conteúdo previsto: URL validada de demonstração, ambiente de publicação, versão ou commit, data de verificação e referências das evidências de funcionamento.
+
+A documentação de infraestrutura está em [AWS_COLOCAR.md](AWS_COLOCAR.md), `infra/` e [pendências de segurança e integração](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md). Esses registros descrevem a preparação técnica; a publicação atual e a disponibilidade do serviço aguardam comprovação.
+
+## 9. Execução da aplicação
+
+<a id="iniciar-o-painel-fisiomapa"></a>
+
+### 9.1 Preparação e dependências da aplicação
+
+Os comandos desta seção descrevem a preparação e a execução da aplicação. Use uma cópia de trabalho e um ambiente adequado já existente ou novo, preservando configurações consolidadas.
+
+A referência do container em [infra/Dockerfile](infra/Dockerfile) é **Python 3.12 e Node.js 22**. O runtime da API usa [requirements-api.txt](requirements-api.txt); [requirements.txt](requirements.txt) reúne dependências operacionais mais amplas, incluindo ingestão/ML, e não substitui os requisitos acadêmicos. O frontend possui [package.json](web/package.json) e lock próprios. A instalação independente desses ambientes ainda requer validação.
+
+Exemplo no PowerShell, na raiz, com Python 3.12 previamente disponível e diretório de ambiente ainda inexistente:
+
+~~~powershell
+$fisiomapaApiId = [guid]::NewGuid().ToString("N").Substring(0, 8)
+$fisiomapaApiEnv = "venv\fisiomapa-api-$fisiomapaApiId"
+if (Test-Path $fisiomapaApiEnv) { throw "Escolha um diretório novo." }
+py -3.12 -m venv $fisiomapaApiEnv
+if ($LASTEXITCODE -ne 0) { throw "Falha ao criar o ambiente; interrompa a preparação." }
+& "$fisiomapaApiEnv\Scripts\Activate.ps1"
+python -m pip install -r requirements-api.txt
+if ($LASTEXITCODE -ne 0) { throw "Falha na instalação; preserve os requisitos e registre o erro." }
+if (-not (Test-Path src/api/.env)) {
+    Copy-Item src/api/.env.example src/api/.env
+}
+~~~
+
+Forneça em `src/api/.env` suas credenciais Oracle autorizadas e preserve os exemplos sem segredos. O banco precisa conter os produtos necessários à API; **não recriar tabelas, ingerir ou treinar para abrir a aplicação**.
+
+### 9.2 Subir os serviços
+
+No terminal da API, com o ambiente adequado ativo:
+
+~~~powershell
+python -m src.api.app
+~~~
+
+Em outro terminal, dentro de `web/`, com Node/npm disponíveis e dependências ainda não preparadas nessa cópia:
+
+~~~powershell
+cd web
+npm ci
+npm run dev
+~~~
+
+| Recurso | Endereço local esperado |
+|---|---|
+| Aplicação | `http://127.0.0.1:5173` |
+| Board JSON | `http://127.0.0.1:8000/api/board` |
+| Health | `http://127.0.0.1:8000/api/health` |
+
+O Vite possui proxy para a API local na porta 8000. Esses endereços documentam a configuração; não comprovam disponibilidade atual, conexão ao banco ou funcionamento integrado. O health não substitui validação do board e da interface. Detalhes adicionais em [web/README.md](web/README.md); a âncora usada por esse documento permanece disponível.
+
+Ingestão, reprocessamento, administração de schema, exportação de snapshot e implantação são operações separadas da abertura da aplicação. [AWS_COLOCAR.md](AWS_COLOCAR.md) e [pendências de segurança/infraestrutura](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md) permanecem referências, sem declaração de implantação validada.
+
+## 10. Reprodutibilidade dos notebooks
+
+### 10.1 Consulta preservada e níveis de reprodução
+
+| Objetivo do avaliador | Procedimento e estado |
+|---|---|
+| Ler resultados acadêmicos | Abrir os notebooks sem executar células; EDA tem gráficos PNG e tabelas; LSTM tem tabelas estáticas na seção 23 |
+| Validar estrutura e arquivos | Usar o ambiente EDA e os validadores locais abaixo; não inicia kernel nem treinamento |
+| Executar a EDA novamente | Somente após validação dos arquivos e solução autorizada do impedimento CRLF/LF, em cópia separada |
+| Executar o protocolo LSTM | Nova rodada de treinamento, com ambiente ML, autorização e registro de resultados próprios |
+| Recuperar exatamente o ajuste histórico | Pesos/scalers identificados como pertencentes ao experimento não foram localizados; o joblib operacional não comprova esse vínculo |
+
+A consulta dos resultados preservados não exige executar os notebooks. Código e semente não garantem métricas idênticas em hardware/bibliotecas diferentes. Restaurar interação dos widgets sem treino também exige os estados/variáveis necessários, cuja disponibilidade completa não foi comprovada.
+
+### 10.2 Ambientes acadêmicos separados
+
+| Ambiente | Python observado | Bibliotecas fixadas no arquivo específico |
+|---|---|---|
+| [EDA](requirements-notebooks-eda.txt) | **3.14.4** | pandas 3.0.2; NumPy 2.4.4; Matplotlib 3.10.9; IPython 9.13.0; nbformat 5.10.4; nbclient 0.10.4; ipykernel 7.2.0; jupyter-client 8.8.0 |
+| [ML](requirements-notebooks-ml.txt) | **3.11.9** | NumPy 2.4.6; pandas 3.1.1; TensorFlow 2.21.0; scikit-learn 1.9.1; Plotly 7.1.0; ipywidgets 8.1.9; anywidget 0.11.0; nbformat 5.11.1; IPython 9.18.1; ipykernel 7.4.0; jupyter-client 8.10.0 |
+
+Os requirements são registros de ambientes observados, não locks completos de dependências transitivas. O ML não teve instalação independente validada. Não combinar esses arquivos em um só ambiente nem alterar pins para contornar uma falha sem registrar a incompatibilidade.
+
+### 10.3 Preparação futura dos ambientes e kernels
+
+Na raiz de uma cópia de avaliação, verifique os intérpretes já disponíveis:
+
+~~~powershell
+py -0p
+py -3.14 --version
+py -3.11 --version
+~~~
+
+Os seletores não garantem a versão de correção: conferir **3.14.4** e **3.11.9**. Se `py` não estiver disponível, use o executável do Python correspondente já instalado. Os exemplos seguintes criam ambientes com nomes novos em `venv/`, diretório ignorado. Use cada sequência na mesma sessão PowerShell, a partir da raiz do projeto.
+
+**EDA — criação, ativação, instalação e registro de kernel:**
+
+~~~powershell
+$fisiomapaEdaId = [guid]::NewGuid().ToString("N").Substring(0, 8)
+$fisiomapaEdaEnv = "venv\fisiomapa-eda-$fisiomapaEdaId"
+$fisiomapaEdaKernel = "fisiomapa-eda-$fisiomapaEdaId"
+if (Test-Path $fisiomapaEdaEnv) { throw "Escolha um diretório novo." }
+py -3.14 -m venv $fisiomapaEdaEnv
+if ($LASTEXITCODE -ne 0) { throw "Falha ao criar o ambiente; interrompa a preparação." }
+& "$fisiomapaEdaEnv\Scripts\Activate.ps1"
+python --version
+python -m pip install -r requirements-notebooks-eda.txt
+if ($LASTEXITCODE -ne 0) { throw "Falha na instalação; preserve os requisitos e registre o erro." }
+python -m ipykernel install --user --name $fisiomapaEdaKernel --display-name "FisioMAPA EDA $fisiomapaEdaId"
+if ($LASTEXITCODE -ne 0) { throw "Falha ao registrar o kernel; interrompa a preparação." }
+Write-Output $fisiomapaEdaKernel
+~~~
+
+**ML — em outro terminal, preparação separada, sem iniciar treinamento:**
+
+~~~powershell
+$fisiomapaMlId = [guid]::NewGuid().ToString("N").Substring(0, 8)
+$fisiomapaMlEnv = "venv\fisiomapa-ml-$fisiomapaMlId"
+$fisiomapaMlKernel = "fisiomapa-ml-$fisiomapaMlId"
+if (Test-Path $fisiomapaMlEnv) { throw "Escolha um diretório novo." }
+py -3.11 -m venv $fisiomapaMlEnv
+if ($LASTEXITCODE -ne 0) { throw "Falha ao criar o ambiente; interrompa a preparação." }
+& "$fisiomapaMlEnv\Scripts\Activate.ps1"
+python --version
+python -m pip install -r requirements-notebooks-ml.txt
+if ($LASTEXITCODE -ne 0) { throw "Falha na instalação; preserve os requisitos e registre o erro." }
+python -m ipykernel install --user --name $fisiomapaMlKernel --display-name "FisioMAPA ML $fisiomapaMlId"
+if ($LASTEXITCODE -ne 0) { throw "Falha ao registrar o kernel; interrompa a preparação." }
+Write-Output $fisiomapaMlKernel
+~~~
+
+Use nomes de kernel ainda inexistentes; o sufixo diferencia-os dos kernels históricos. Se a ativação não for permitida, chame diretamente `Scripts/python.exe` do novo ambiente. Não sobrescreva ambientes consolidados nem remova versões fixadas automaticamente.
+
+Os requirements acadêmicos não incluem a interface JupyterLab/Notebook. Abra os arquivos na IDE com suporte Jupyter ou num frontend Jupyter já disponível e selecione o kernel recém-registrado. Os nomes históricos `python3` (EDA) e `fisiomapa-ml` não acompanham o clone. Salve a seleção e eventuais novas execuções apenas em cópias, preservando os notebooks originais.
+
+### 10.4 Arquivos de entrada e validação
+
+A partir da raiz, os arquivos científicos são:
+
+~~~text
+data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv
+data/qualidade_datasus/FisioMAPA_SIA_2023_09_a_2026_08_qualidade.csv
+data/qualidade_datasus/manifesto_qualidade.json
+notebooks/01_crisp_dm_eda.ipynb
+notebooks/02_treinamento_lstm_auditoria.ipynb
+~~~
+
+A EDA também lê o [script de qualidade](scripts/qualidade_datasus_csv.py), importa [suficiencia_eda.py](scripts/auditoria/suficiencia_eda.py) e inspeciona o catálogo regional e fontes textuais de metadados. A carga procura a raiz entre o diretório atual e seus ancestrais, permitindo raiz ou `notebooks/`. Todos esses caminhos estão no Git atual.
+
+No ambiente EDA:
+
+~~~powershell
+Get-FileHash -Algorithm SHA256 data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv
+python -B -X utf8 scripts/qualidade_datasus_csv.py --validar-apenas
+python -B -X utf8 scripts/auditoria/validar_entrega_notebooks.py
+~~~
+
+O primeiro validador confere a fonte e os critérios de qualidade sem gravar; o segundo confere estrutura dos notebooks e os hashes de fonte, derivado e script contra o manifesto, sem executar células. **Se a fonte vier do blob LF de HEAD, a validação falhará como documentado na seção 6.2: interromper, sem converter dados ou desabilitar a guarda.**
+
+### 10.5 Abertura, ordem de execução e resultados históricos
+
+1. Para leitura imediata, abrir os dois notebooks sem executar. Consultar na EDA as seções 4.6 e 6; na LSTM, as seções 19, 22.5/22.8 e 23.
+2. Para futura execução da EDA, resolver antes o contrato de bytes em lote autorizado e obter validação bem-sucedida. Salvar uma cópia com nome novo, por exemplo em `logs/notebooks-copias/`, mantendo o diretório de trabalho na raiz ou em uma subpasta do projeto.
+3. Selecionar nessa cópia o kernel EDA criado; executar as **15 células Python em ordem**, desde carga/qualidade até verificação final. Conferir erros, períodos, coortes e figuras e salvar a nova evidência separadamente.
+4. A LSTM tem **33 células Python**; a execução integral inclui treinamento, backtesting e outras avaliações. A leitura dos resultados preservados não exige executá-las. Uma nova rodada deve percorrer o protocolo em ordem, com planejamento e autorização próprios.
+5. Não executar células de treino apenas para restaurar um widget. O estado incompleto exige investigação própria; a recuperação da interação não foi demonstrada.
+
+O runner histórico `scripts/auditoria/reproduzir_eda.py` regrava o notebook original e saídas de auditoria; não é o procedimento padrão de execução em cópia. Outros scripts históricos dependem de exports/backups ignorados ou fazem Oracle/rede quando invocados. O [relatório da consolidação documental](docs/RELATORIO_DOC_01.md) registra a distinção entre instruções futuras e verificações realizadas.
+
+## 11. Estrutura do repositório
+
+~~~text
+FisioMAPA/
+├── README.md                         # Apresentação e instruções do projeto
+├── AWS_COLOCAR.md                   # Referência de implantação
+├── .env.example
+├── config/                         # Contrato de frentes/entregas
+├── data/
+│   ├── eda/                        # CSV acadêmico
+│   └── qualidade_datasus/          # Derivado e manifesto
+├── docs/                           # Auditorias, contratos e guias
+├── infra/                          # Docker e infraestrutura
+├── models/                         # Métricas e artefato operacional
+├── notebooks/                      # EDA e experimento LSTM
+├── scripts/
+│   ├── auditoria/
+│   └── oracle/                     # Administração; fora do setup de leitura
+├── src/
+│   ├── api/
+│   ├── dashboard/                  # Legado Streamlit
+│   ├── db/
+│   ├── ingestao/
+│   ├── modelo/
+│   ├── tratamento/
+│   ├── indice.py
+│   └── pipeline.py
+├── tests/
+├── web/                            # React/Vite/Leaflet
+├── requirements.txt
+├── requirements-api.txt
+├── requirements-notebooks-eda.txt
+└── requirements-notebooks-ml.txt
+~~~
+
+A árvore resume os caminhos relevantes. `logs/` e `data/auditoria_20261114_lote*/` contêm evidências locais ignoradas; referências históricas a essas pastas não garantem sua presença no clone. Há resumos versionáveis em documentos e nas evidências da auditoria recente. Credenciais, microdados, runtimes e backups não devem ser distribuídos automaticamente.
+
+## 12. Testes e evidências
+
+A **auditoria de pipeline de 14/11/2026** registrou **180 testes locais aprovados em dez suítes**, sem Oracle, rede, treinamento ou execução dos notebooks.
+
+| Suíte | Testes aprovados naquela execução |
+|---|---:|
+| Qualidade do CSV | 14 |
+| Suficiência EDA | 8 |
+| Validação do painel | 40 |
+| Cadastro do painel | 11 |
+| Histórico do painel | 11 |
+| Limites do painel | 35 |
+| Adaptador de tratamento | 9 |
+| Leitura do painel com conexões falsas | 7 |
+| Índice auditável | 32 |
+| Integração da persistência com conexões falsas | 13 |
+| **Total** | **180** |
+
+Nomes exatos, comandos, saídas e limites constam no [relatório da auditoria](docs/AUDITORIA_PIPELINE_GS_2026_2.md) e em [verificacoes.json](docs/evidencias_auditoria_gs_2026_2/verificacoes.json). As execuções históricas de 56, 388, 177 e 23 pertencem a outros blocos/lotes; não são somadas a esse total.
+
+| Tipo de evidência | O que sustenta |
+|---|---|
+| Verificação estática | Sintaxe, estrutura, caminhos, hashes e conteúdo documental; não demonstra interação |
+| Testes locais/unitários | Contratos de software e casos controlados, com banco falso quando necessário |
+| Avaliação acadêmica dos modelos | Erros retrospectivos nas coortes e períodos descritos na seção 5 |
+| Homologação integrada | Comportamento da aplicação, API/React, banco e publicação; pendente das evidências da frente responsável |
+
+A auditoria anterior verificou 75 arquivos Python e 48 células Python dos notebooks sem executá-los. A EDA preserva 58 outputs e oito PNG; a LSTM, 92 outputs. A [consolidação documental](docs/RELATORIO_DOC_01.md) conferiu resultados descritivos e referências, **sem repetir os testes ou renovar as métricas**.
+
+Para uma futura conferência dirigida, no ambiente EDA, comandos existentes incluem:
+
+~~~powershell
+python -B -X utf8 -m unittest discover -s tests -p test_qualidade_datasus_csv.py -v
+python -B -X utf8 -m unittest discover -s tests -p test_suficiencia_eda.py -v
+~~~
+
+Isso não representa a bateria completa de 180; os testes de qualidade dependem dos bytes CRLF esperados. Não usar descoberta indiscriminada de testes históricos como garantia de clone, pois alguns leem evidências locais não versionadas.
+
+## 13. Limitações metodológicas
+
+- **Semântica e cobertura:** produção administrativa não mede pessoas ou necessidade clínica. O CSV cobre 397 municípios; dois estão ausentes, há valores faltantes e as definições CSV/Oracle ainda não foram conciliadas causalmente.
+- **Coortes e comparação:** os grupos de 130, 172 e 197 respondem a perguntas diferentes. Completude favorece registros contínuos; resultados de uma coorte não representam automaticamente toda a região ou o estado.
+- **Tempo e denominadores:** processamento difere de atendimento; agosto/2026 é analisado separadamente. Não há denominadores acadêmicos harmonizados para taxas populacionais/oferta.
+- **Predição:** teste principal de três meses, janelas sobrepostas, sensibilidade a escalas e erro municipal; backtesting e três sementes são explorações, sem garantia de generalização ou intervalos calibrados.
+- **Reprodução e integração:** diferença CRLF/LF aberta, pesos/scalers históricos não identificados, widgets sem estado completo e ausência de rodada comum persistida. A homologação da dashboard e a disponibilidade de implantação não foram atestadas.
+
+Esses limites definem o alcance das evidências. A próxima seção organiza como investigá-los e ampliar a utilidade do projeto.
+
+## 14. Roteiro de evolução tecnológica
+
+As propostas de [EVOLUCOES_FUTURAS_DADOS.md](docs/EVOLUCOES_FUTURAS_DADOS.md) e do contrato de rastreabilidade estão organizadas por tema, sem ordenação de prioridade ou cronograma. Os estados abaixo distinguem recursos existentes de investigação e implementação futuras; os efeitos propostos ainda precisam ser avaliados.
+
+### 14.1 Qualidade, integração e rastreabilidade dos dados
+
+| Proposta | Aplicação esperada | Necessidades técnicas | Critério de validação | Estado |
+|---|---|---|---|---|
+| Versionamento de fontes, manifesto e ID de rodada | Identificar as fontes e os modelos de cada produto e impedir combinações inconsistentes | Hashes, parâmetros, versões, coortes, previsões e métricas vinculadas | Conferência de linhagem e testes de falhas, publicação e consumo em ambiente isolado | Verificador puro opt-in existente; integração e publicação conjunta pendentes |
+| Monitoramento de revisões DATASUS | Distinguir revisão de fonte de erro local e conservar histórico auditável | Arquivo, versão, hash, competências, escolhas PAPR, campos, plano anterior/proposto e política de revisão; conciliação PA_CMP/PA_MVM | Detectar alterações sob o mesmo nome, reproduzir diferenças e testar falhas transacionais em ambiente isolado | Guardas locais existentes; monitoramento durável futuro, sem saneamento do histórico Oracle |
+
+### 14.2 Avaliação e modelos preditivos
+
+| Proposta | Aplicação esperada | Necessidades técnicas | Critério de validação | Estado |
+|---|---|---|---|---|
+| Novos modelos com referências simples | Examinar a estabilidade do desempenho relativo em diferentes períodos | Séries versionadas, múltiplas origens, baselines pertinentes e protocolo congelado | Backtesting com mesmos alvos e horizontes, scaler restrito ao ajuste e métricas por território; evitar seleção no teste final | Evolução futura; os experimentos preservados não incluem esses novos treinos |
+| Faixas de incerteza preditiva | Comunicar a dispersão das previsões | Resíduos fora da amostra em várias origens e método de intervalos adequado | Cobertura e largura por horizonte, escala e município, sem calibrar no teste final | Investigação futura; MAE/RMSE existentes não são intervalos |
+| Critérios para sinalizar ou suprimir previsões frágeis | Explicar a restrição de uso e o motivo de uma previsão indisponível | Qualidade de entrada, erros retrospectivos, intervalos validados e critérios definidos previamente | Reportar erro e cobertura também dos casos suprimidos, estabilidade e aprovação de uso | Investigação futura; sem limiar arbitrário implementado |
+| Monitoramento de degradação preditiva | Identificar mudanças de desempenho após a chegada dos alvos | Previsões congeladas, observações posteriores, revisões e baseline na mesma janela | Erro e cobertura por origem, com política de alerta testada e distinção entre revisão do registro e degradação | Evolução futura; não implica retreinamento ou troca automática de modelo |
+
+### 14.3 Inteligência territorial e análise espacial
+
+| Proposta | Aplicação esperada | Necessidades técnicas | Critério de validação | Estado |
+|---|---|---|---|---|
+| Fluxos residência–atendimento | Investigar a circulação entre municípios e sua relação com a distribuição dos registros | Origem, destino, competência e referência de aprovação/processamento compatíveis; agregação e sigilo | Conciliar margens municipais e totais da mesma fonte, sem dupla contagem | Estudo futuro; fluxo registrado não demonstra motivo, qualidade ou barreira de acesso |
+| Regiões e macrorregiões de saúde | Acrescentar um recorte coerente com a organização assistencial | Catálogo oficial versionado município–região/macrorregião SUS, com vigência | Correspondência única, cobertura, preservação dos totais e períodos comparáveis | Proposta futura; as mesorregiões históricas atuais mantêm sua identificação |
+| Moran e LISA | Examinar associações espaciais que orientem investigação | Indicadores comparáveis, tratamento de ausências, malhas e matriz de vizinhança versionadas | Permutações, sensibilidade à vizinhança, estabilidade temporal e múltiplas comparações | Investigação futura, condicionada à compatibilização das fontes; associação não demonstra causa |
+
+### 14.4 Indicadores assistenciais e avaliação de impacto
+
+| Proposta | Aplicação esperada | Necessidades técnicas | Critério de validação | Estado |
+|---|---|---|---|---|
+| População e envelhecimento compatíveis | Contextualizar volumes por porte e composição municipal | População e estrutura etária por ano, metadados IBGE e correspondência territorial | Cobertura, unicidade, referência temporal, fórmulas e confronto oficial; distinguir estimativa de observação | Proposta dependente de harmonização |
+| CNES, SUS e estabelecimentos | Qualificar a descrição cadastral de profissionais, vínculos e oferta | Competência, IDs, CBO, estabelecimento, vínculo SUS, jornada, deduplicação e proteção de identificadores | Reconciliar pessoas, vínculos e estabelecimentos separadamente; testar cobertura e casos sem ID | Dados e método adicionais necessários; cadastro não comprova disponibilidade real, e ausência permanece distinta de zero |
+| Filas, espera, capacidade e necessidade | Investigar necessidades não representadas pela produção | Filas deduplicadas, entradas/saídas, tempos de espera, critérios clínicos, capacidade e governança | Auditar cobertura e definição de caso com gestores e confrontar medidas independentes | Investigação futura com fontes externas; filas registradas podem omitir necessidades não manifestadas |
+| Indicadores padronizados por população | Comparar volumes considerando porte e, quando viável, composição etária | Numeradores por residência, população, anos e coortes compatíveis; dados e método adicionais para idade | Fórmulas, denominadores e intervalos reproduzíveis; estabilidade em municípios pequenos | Proposta condicionada à harmonização; taxa de procedimentos não mede cobertura de pessoas ou necessidade |
+| Validação com gestores | Avaliar compreensão e utilidade no trabalho de investigação | Participantes autorizados, entrevistas, tarefas, exemplos reais e critérios prévios | Identificar município/período, distinguir ausência/zero e produção/necessidade e justificar encaminhamentos | Estudo futuro; concordância ou amostra de conveniência não demonstram eficácia assistencial |
+| Mensuração de tempo economizado | Estimar eventual mudança de tempo e qualidade do trabalho | Tarefas equivalentes com/sem ferramenta, tempos, acertos e experiência dos participantes | Protocolo prévio, ordem controlada e análise conjunta de tempo e qualidade, considerando aprendizagem | Mensuração futura; economia de tempo ainda não observada |
+| Inconsistências e encaminhamentos úteis | Avaliar a utilidade dos casos selecionados para conferência | Registro da evidência, revisão independente, resposta, duplicidades, falsos alertas e desfecho documental | Definições prévias, dupla revisão e denominadores explícitos, sem contar o mesmo caso novamente | Mensuração futura; quantidade de alertas não mede qualidade ou efeito clínico |
+| Índice assistencial com evidência independente | Investigar uma medida defensável de priorização | Necessidade, filas, espera e capacidade independentes da produção prevista, governança e critérios pactuados | Validade de construto e externa, sensibilidade de pesos/cortes, estabilidade, equidade e revisão especializada | Pesquisa futura; o índice relativo atual não constitui essa medida validada |
+
+### 14.5 Evolução das funcionalidades e da aplicação
+
+O Painel de Confiabilidade Territorial já possui implementação no notebook acadêmico, com as condições de consulta e interação descritas na seção 5.4. Sua inclusão na aplicação é uma proposta futura: requer contrato de dados, identificação dos grupos e períodos, protocolo de avaliação e implementação própria. A validação deverá conferir consistência com os resultados acadêmicos, tratamento visual de ausências e erros e testes integrados entre API e interface. Essa proposta não preenche as reservas da seção 8 nem demonstra disponibilidade atual no React.
+
+#### Implantação e disponibilização em nuvem
+
+O projeto possui uma estratégia documentada de hospedagem na AWS, com Amazon App Runner para disponibilizar a aplicação React e a API FastAPI, mantendo o Oracle FIAP como banco de dados. O planejamento contempla Docker, Amazon ECR, AWS Secrets Manager e a alternativa de hospedar o frontend com S3 e CloudFront.
+
+A publicação e a homologação em ambiente AWS ainda precisam ser comprovadas. A existência dos arquivos de infraestrutura não representa implantação concluída. A execução da estratégia depende da verificação das condições técnicas, de integração e de segurança indicadas nos documentos:
+
+- [Planejamento de implantação AWS](AWS_COLOCAR.md).
+- [Pendências de segurança e integração AWS](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md).
+
+## 15. Histórico e integração
+
+Os marcos abaixo são registros do desenvolvimento; não são apresentados como releases ou tags publicadas.
+
+| Marco documentado | Data | Registro |
+|---|---|---|
+| 0.1.0 | 09/11/2026 | Repositório inicial |
+| 0.2.0 | 10/11/2026 | Integração inicial IBGE/DATASUS/CNES e Oracle |
+| 0.2.1 | 10/11/2026 | Ajustes de documentação, recortes e janelas temporais |
+| 0.2.2 | 10/11/2026 | Treino a partir do Oracle e comparação com média móvel, configuração 3+3 |
+| 0.2.3 | 10/11/2026 | Registro de carga estadual de 12 meses e métricas históricas |
+| Integração da auditoria | 14/11/2026 | Merge **93b4e22**, confirmado no Git local; dados acadêmicos, notebooks, qualidade, correções e documentação |
+| Auditoria de pipeline | 14/11/2026 | 180 testes locais e diagnóstico de contratos, reprodução e documentação, sem operações reais |
+| Consolidação documental | 14/11/2026 | Organização dos resultados acadêmicos, aplicações para a gestão e procedimentos de reprodução, com relatório de referência |
+
+Detalhes históricos: [integração de 11/11](docs/INTEGRACAO_MAIN_2026-11-11.md), [registro de melhorias](docs/REGISTRO_MELHORIAS_GEORGIA.md) e [auditoria consolidada](docs/AUDITORIA_CONSOLIDADA_DADOS.md). Estados “não rastreado”, “ignorado” e contagens nesses documentos pertencem aos respectivos fechamentos; o registro recente de pipeline distingue o Git atual. Evidências em `data/auditoria_20261114_lote*/` e `logs/` são locais e não acompanham necessariamente o clone.
+
+## 16. ODS e referências de entrega
+
+### 16.1 Contribuição social e mensuração proposta
+
+| ODS | Contribuição pretendida | Como medir, em estudo futuro |
+|---|---|---|
+| **ODS 3 — Saúde e bem-estar, meta 3.8** | Apoiar investigação e planejamento com leitura responsável da produção de reabilitação | Tarefas com gestores: tempo e acerto ao localizar município/período, interpretar ausências e justificar encaminhamentos; comparar com procedimento habitual |
+| **ODS 10 — Redução das desigualdades** | Tornar visíveis diferenças territoriais e limites dos registros | Cobertura das análises por território, proporção de casos investigados e compreensão dos limites; não equiparar baixa produção a pior acesso |
+
+O protocolo deverá definir participantes, amostra, tarefas equivalentes, denominadores e critérios antes da medição. Impacto em acesso ou tempo de espera exigiria dados externos e acompanhamento; **não foi medido neste projeto**.
+
+### 16.2 Referências e trabalho coletivo
+
+A organização das frentes está documentada em [config/contrato.md](config/contrato.md). As evidências funcionais e de publicação da dashboard serão complementadas pela frente responsável, nos espaços da seção 8.
+
+| Referência | Conteúdo |
+|---|---|
+| [PR #1](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA/pull/1) | Integração histórica com merge local 93b4e22 confirmado |
+| [Relatório da consolidação documental](docs/RELATORIO_DOC_01.md) | Fundamentação da síntese de resultados, aplicações e reprodução |
+| [Auditoria da pipeline](docs/AUDITORIA_PIPELINE_GS_2026_2.md) | Diagnóstico dos contratos, fontes, persistência e reprodução |
+| [Acompanhamento da entrega](docs/ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Controles internos e requisitos de entrega, conforme enunciado fornecido pela responsável |
+
+A documentação adota as orientações do enunciado CitizenTech fornecido pela responsável e referencia o [template FIAP-PORTFOLIO-AI](https://github.com/fiap-tutoria/FIAP-PORTFOLIO-AI).
+
+**Segurança e privacidade:** utilizar agregados autorizados e proteger credenciais; não versionar `.env` efetivo, identificadores individuais ou exportações internas sem necessidade e autorização. Dados agregados e testes locais não equivalem a auditoria completa de segurança.
+
+**Créditos:** template FIAP (CC-BY), de autoria do coordenador do curso identificado na abertura. Fontes públicas: IBGE, DATASUS SIA/SUS e CNES.

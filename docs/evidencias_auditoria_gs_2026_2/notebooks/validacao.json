@@ -1,0 +1,170 @@
+{
+  "gerado_utc": "2026-11-15T00:25:34.024312+00:00",
+  "python_validador": "3.14.4",
+  "nbformat": "5.10.4",
+  "celulas_executadas": 0,
+  "treinamentos": 0,
+  "inferencias": 0,
+  "conexoes_oracle": 0,
+  "notebooks": {
+    "notebooks/01_crisp_dm_eda.ipynb": {
+      "celulas": 48,
+      "python": 15,
+      "contadores": [
+        1,
+        2,
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15
+      ],
+      "json_nbformat_ast": "aprovado",
+      "png_sha256": [
+        "60c43eb42d9dd08b6e758aa0a69c067ec6461a389579ff2ccd0745efdf696e3f",
+        "5b4c8871ba736aff052499fb9376c8f7ea7e432c26d25e011a827d95875b8978",
+        "9ed9917cb9eadfcbe5f8e5116449a2856f45c0a8f30e89bbe46b8f7ad7acec3b",
+        "7326ee3b413657f9588572a60e2574386054ecc8e5ee51fb881be36efd223c0b",
+        "0be4f485f24542dc9a8a46345773a10dfe2776ad174d28ae91418d197a02b0f1",
+        "1720e5d94111139cd37e47ed56ebcc2fd6dd2f8b1d45da04f1b11b955ea7bf62",
+        "aff145764aff60573c117d08c6bd0a72a5c4a89f4dafc70ede3c2d9c69470615",
+        "ebb75d3a9573cd08449996d6837388dedf0199a7a8740108ebf051ab9a5cf63a"
+      ],
+      "outputs": 58,
+      "mime": {
+        "text/html": 31,
+        "text/plain": 39,
+        "image/png": 8
+      },
+      "metadata_widgets_presente": false,
+      "modelos_widget_com_estado": 0,
+      "widgets": [],
+      "interacao_testada": false,
+      "comparacao_inicio_lote4": "nao realizada"
+    },
+    "notebooks/02_treinamento_lstm_auditoria.ipynb": {
+      "celulas": 93,
+      "python": 33,
+      "contadores": [
+        3,
+        4,
+        5,
+        6,
+        7,
+        8,
+        9,
+        10,
+        11,
+        12,
+        13,
+        14,
+        15,
+        16,
+        17,
+        18,
+        19,
+        20,
+        21,
+        22,
+        23,
+        24,
+        25,
+        26,
+        27,
+        28,
+        29,
+        null,
+        31,
+        32,
+        33,
+        34,
+        35
+      ],
+      "json_nbformat_ast": "aprovado",
+      "png_sha256": [],
+      "outputs": 92,
+      "mime": {
+        "text/html": 29,
+        "text/plain": 34,
+        "application/vnd.jupyter.widget-view+json": 5,
+        "application/vnd.plotly.v1+json": 1
+      },
+      "metadata_widgets_presente": false,
+      "modelos_widget_com_estado": 0,
+      "widgets": [
+        {
+          "celula": "8671825f",
+          "output": 0,
+          "contador": 11,
+          "view": {
+            "model_id": "934c0954b67244078f37e1fd89f47cc8",
+            "version_major": 2,
+            "version_minor": 0
+          },
+          "metadata_output": {},
+          "estado_correspondente": false
+        },
+        {
+          "celula": "419b210a",
+          "output": 2,
+          "contador": 17,
+          "view": {
+            "model_id": "46d58e5ba5a2450c97a16f60b4596abf",
+            "version_major": 2,
+            "version_minor": 0
+          },
+          "metadata_output": {},
+          "estado_correspondente": false
+        },
+        {
+          "celula": "e5fbce4c",
+          "output": 0,
+          "contador": 23,
+          "view": {
+            "model_id": "721608b8140a450bbb87c2e5e0d1f7a3",
+            "version_major": 2,
+            "version_minor": 0
+          },
+          "metadata_output": {},
+          "estado_correspondente": false
+        },
+        {
+          "celula": "0b8b2fe9",
+          "output": 0,
+          "contador": 24,
+          "view": {
+            "model_id": "e5b8fd8823fe490a9acd363055107eca",
+            "version_major": 2,
+            "version_minor": 0
+          },
+          "metadata_output": {},
+          "estado_correspondente": false
+        },
+        {
+          "celula": "07bc882b",
+          "output": 0,
+          "contador": null,
+          "view": {
+            "model_id": "e8e0c25315dd4d329cfc550c3f2acdbc",
+            "version_major": 2,
+            "version_minor": 0
+          },
+          "metadata_output": {},
+          "estado_correspondente": false
+        }
+      ],
+      "interacao_testada": false,
+      "comparacao_inicio_lote4": "nao realizada"
+    }
+  },
+  "dependencias_eda_locais_presentes": true,
+  "hashes_manifesto_qualidade": "aprovados"
+}

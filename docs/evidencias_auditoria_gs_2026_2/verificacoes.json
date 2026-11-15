@@ -1,0 +1,517 @@
+{
+  "rede_oracle_treinamento_notebooks_executados": false,
+  "head": "93b4e224594272fe6b9862b53dd4f28cd66e3e53",
+  "python": "3.14.4 (tags/v3.14.4:23116f9, Apr  7 2026, 14:10:54) [MSC v.1944 64 bit (AMD64)]",
+  "testes_selecionados": [
+    {
+      "arquivo": "test_qualidade_datasus_csv.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "..............\n----------------------------------------------------------------------\nRan 14 tests in 3.102s\n\nOK\n"
+    },
+    {
+      "arquivo": "test_suficiencia_eda.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "........\n----------------------------------------------------------------------\nRan 8 tests in 1.917s\n\nOK\n"
+    },
+    {
+      "arquivo": "test_painel_validacao.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "........................................\n----------------------------------------------------------------------\nRan 40 tests in 0.514s\n\nOK\n"
+    },
+    {
+      "arquivo": "test_painel_cadastro.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "...........\n----------------------------------------------------------------------\nRan 11 tests in 0.478s\n\nOK\n"
+    },
+    {
+      "arquivo": "test_painel_historico.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "...........\n----------------------------------------------------------------------\nRan 11 tests in 1.413s\n\nOK\n"
+    },
+    {
+      "arquivo": "test_painel_limites.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "...................................\n----------------------------------------------------------------------\nRan 35 tests in 0.653s\n\nOK\n"
+    },
+    {
+      "arquivo": "test_painel_tratamento.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ".........\n----------------------------------------------------------------------\nRan 9 tests in 0.048s\n\nOK\n"
+    },
+    {
+      "arquivo": "test_painel_leitura.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ".......\n----------------------------------------------------------------------\nRan 7 tests in 0.142s\n\nOK\n"
+    },
+    {
+      "arquivo": "test_indice_auditoria.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": "................................\n----------------------------------------------------------------------\nRan 32 tests in 3.331s\n\nOK\n"
+    },
+    {
+      "arquivo": "test_integracao_persistencia.py",
+      "returncode": 0,
+      "stdout": "",
+      "stderr": ".............\n----------------------------------------------------------------------\nRan 13 tests in 0.231s\n\nOK\n"
+    }
+  ],
+  "sintaxe_python": [
+    {
+      "arquivo": "scripts/_audit_sia_competencias.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/_gen_meso_map.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/auditoria/conciliar_fontes.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/auditoria/diagnostico_lote3.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/auditoria/executar_val01_leitura.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/auditoria/metadados_ibge_lote3.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/auditoria/obter_catalogo_ibge.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/auditoria/rastreabilidade_operacional.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/auditoria/reproduzir_eda.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/auditoria/suficiencia_eda.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/auditoria/validar_entrega_notebooks.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/export_snapshot.py",
+      "ok": true
+    },
+    {
+      "arquivo": "scripts/qualidade_datasus_csv.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/__init__.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/api/__init__.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/api/app.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/api/dados.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/caminhos.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/dashboard/__init__.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/dashboard/app.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/dashboard/apresentacao.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/db/__init__.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/db/conexao.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/db/criar_schema.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/db/persistencia.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/db/schema_sql.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/db/sia_revisao.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/indice.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/__init__.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/baixar.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/cnes_contagem.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/datasus_pr.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/disco.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/http_ibge.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/mesorregioes_pr_map.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/overnight.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/recorte.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/sia_planejamento.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/ingestao/sia_qualidade.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/modelo/__init__.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/modelo/treino.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/modelo/validacao_temporal.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/pipeline.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/tratamento/__init__.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/tratamento/limpar.py",
+      "ok": true
+    },
+    {
+      "arquivo": "src/tratamento/painel.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_api_integracao.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_auditoria_lote2.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_cnes_ausencias.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_cnes_contagem.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_cnes_integracao.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_dashboard_apresentacao.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_indice.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_indice_auditoria.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_integracao_configuracao.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_integracao_ingestao36.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_integracao_persistencia.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_lote3_correcao.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_ml_temporal.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_oracle_contrato.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_painel_cadastro.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_painel_historico.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_painel_leitura.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_painel_limites.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_painel_tratamento.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_painel_validacao.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_qualidade_datasus_csv.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_sia_consumidores.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_sia_integracao.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_sia_persistencia.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_sia_planejamento.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_sia_qualidade.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_suficiencia_eda.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_tratamento.py",
+      "ok": true
+    },
+    {
+      "arquivo": "tests/test_val01_select.py",
+      "ok": true
+    }
+  ],
+  "links_internos_quebrados": [
+    {
+      "arquivo": "README.md",
+      "linha": 152,
+      "destino": "logs/ingestao_parana_overnight.log",
+      "erro": "caminho_inexistente"
+    },
+    {
+      "arquivo": "docs/CONTRATO_DADOS_E_INTERPRETACAO.md",
+      "linha": 36,
+      "destino": "AUDITORIA_CONSOLIDADA_DADOS.md#k-lote-2--conciliação-oracle-qd-01-e-reprodução-final",
+      "erro": "ancora_nao_encontrada_pela_verificacao_estatica"
+    }
+  ],
+  "links_externos_verificados": false,
+  "duplicatas_rastreadas": [
+    {
+      "bytes": 0,
+      "sha256": "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855",
+      "arquivos": [
+        "models/.gitkeep",
+        "src/dashboard/__init__.py",
+        "src/db/__init__.py",
+        "src/ingestao/__init__.py",
+        "src/modelo/__init__.py",
+        "src/tratamento/__init__.py"
+      ]
+    },
+    {
+      "bytes": 5110,
+      "sha256": "f9beac62f31a9c97eee76314cd7ecb48d58391c6fd060c3065ed9bd0fbd83c46",
+      "arquivos": [
+        "scripts/oracle/01_criar_tabelas.sql",
+        "src/db/schema.sql"
+      ]
+    }
+  ],
+  "links_internos_examinados": 89,
+  "qualidade": {
+    "fonte": {
+      "caminho_referencia": "data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv",
+      "sha256": "376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1",
+      "bytes": 720910,
+      "separador": ";",
+      "codificacao_leitura": "utf-8-sig",
+      "arquivo_antecedente_declarado": "sia_cnv_qbpr172611177_12_157_238.csv",
+      "referencia_temporal_declarada": "mes_processamento",
+      "referencia_territorial_declarada": "municipio_residencia",
+      "proveniencia": "Conferência independente informada pela responsável; arquivo antecedente não reaberto por este script."
+    },
+    "inventario": {
+      "registros": 14292,
+      "ausencias": 3634,
+      "zeros_observados": 0,
+      "positivos_observados": 10658,
+      "proporcao_ausencias": "0.254268",
+      "soma_quantidades_observadas": 7335994,
+      "municipios": 397,
+      "meses": [
+        "2023-09",
+        "2023-10",
+        "2023-11",
+        "2023-12",
+        "2024-01",
+        "2024-02",
+        "2024-03",
+        "2024-04",
+        "2024-05",
+        "2024-06",
+        "2024-07",
+        "2024-08",
+        "2024-09",
+        "2024-10",
+        "2024-11",
+        "2024-12",
+        "2025-01",
+        "2025-02",
+        "2025-03",
+        "2025-04",
+        "2025-05",
+        "2025-06",
+        "2025-07",
+        "2025-08",
+        "2025-09",
+        "2025-10",
+        "2025-11",
+        "2025-12",
+        "2026-01",
+        "2026-02",
+        "2026-03",
+        "2026-04",
+        "2026-05",
+        "2026-06",
+        "2026-07",
+        "2026-08"
+      ]
+    },
+    "elegiveis": 197,
+    "script_hash_confere_manifesto": true,
+    "derivado_hash_confere_manifesto": true,
+    "manifesto_serializado_recalculado_igual_ao_salvo": true,
+    "comparacao_manifesto": "Compara??o ap?s serializa??o JSON: tuplas de campos em mem?ria tornam-se listas, conforme o manifesto persistido."
+  },
+  "csv_git": {
+    "worktree": {
+      "bytes": 720910,
+      "sha256": "376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1",
+      "crlf": 14293
+    },
+    "head": {
+      "bytes": 706617,
+      "sha256": "7754032ef6f02b4b1f6cd1f560ee19094c3257ea57c67e752c3696ed132d4dd8",
+      "crlf": 0
+    },
+    "head_igual_local_trocando_apenas_crlf_por_lf": true,
+    "validacao_do_blob_head": {
+      "ok": false,
+      "erro": "Fonte divergente: tamanho ou SHA-256 diferente da referência."
+    }
+  },
+  "pacotes_locais": {
+    "pandas": "3.0.2",
+    "numpy": "2.4.4",
+    "scikit-learn": "1.8.0",
+    "matplotlib": "3.10.9",
+    "nbformat": "5.10.4",
+    "nbclient": "0.10.4",
+    "ipython": "9.13.0",
+    "ipykernel": "7.2.0",
+    "jupyter-client": "8.8.0",
+    "tensorflow": null,
+    "plotly": "5.22.0",
+    "ipywidgets": "8.1.9",
+    "anywidget": null,
+    "fastapi": null,
+    "uvicorn": "0.48.0",
+    "oracledb": "3.4.2",
+    "pyreaddbc": null,
+    "dbfread": null,
+    "pyarrow": "24.0.0",
+    "python-dotenv": "1.0.1",
+    "joblib": "1.5.3"
+  },
+  "preservacao": {
+    "arquivos_conferidos": 149,
+    "arquivos_alterados": [],
+    "indice_git_preservado": true
+  }
+}
