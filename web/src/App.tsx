@@ -362,6 +362,16 @@ export default function App() {
   const metAcad = acad?.metricas || {}
   const modeloRaw = String(metricas?.modelo_principal || board?.meta.modelo_raw || '')
   const ativo = modeloAtivo(modeloRaw)
+  // Média móvel publicada: previsão = média dos 3 últimos meses completos, repetida nos
+  // 3 meses previstos; logo soma prevista = soma observada (Δ 0 é esperado, não é erro).
+  const notaPrevisao =
+    ativo === 'mm'
+      ? {
+          curta: 'Média móvel 3m: mesmo valor nos 3 meses previstos (Δ 0 esperado).',
+          completa:
+            'Média móvel 3m: a previsão é a média dos 3 últimos meses completos, repetida nos 3 meses previstos; por isso a soma prevista é igual à observada (Δ 0 no comparativo).',
+        }
+      : undefined
   const ind = board?.meta.indicadores || {}
 
   if (loading && !board) {
@@ -389,6 +399,9 @@ export default function App() {
 
   if (!board) return null
 
+  const foraSerie = board.meta.escopo?.fora_da_serie?.map((f) => f.municipio) ?? []
+  const nSerie = board.meta.escopo?.municipios_serie ?? board.meta.cobertura
+  const nCadastro = board.meta.escopo?.municipios_cadastro_pr
   const vazio = !board.municipios.length
   const escopoSerie = selected
     ? selected.municipio
@@ -406,6 +419,9 @@ export default function App() {
       <header className="topbar">
         <div className="brand-block">
           <div className="brand-row">
+            <span className="brand-mark" aria-hidden>
+              <span />
+            </span>
             <h1 className="brand">FisioMAPA</h1>
             <ThemeToggle theme={theme} onToggle={toggleTheme} />
           </div>
@@ -464,9 +480,9 @@ export default function App() {
           </div>
         </div>
 
-        <div className="honesty" title={oper?.criterio_modelo || 'Modelo publicado'}>
-          <span className="honesty-label">Previsão: {board.meta.modelo_label}</span>
-          <span className="honesty-chip ok">menor MAE no teste acadêmico</span>
+        <div className="honesty" title={oper?.criterio_modelo || 'Modelo publicado neste painel'}>
+          <span className="honesty-label">Previsão publicada</span>
+          <span className="honesty-chip">{board.meta.modelo_label}</span>
         </div>
       </header>
 
@@ -474,24 +490,41 @@ export default function App() {
         <div className="banner warn">Sem municípios na série SIA do Oracle — rode a carga. Nada é inventado aqui.</div>
       )}
 
-      <div className="banner info" role="note">
-        <strong>Dados operacionais (Oracle FIAP):</strong> série SIA/SUS de procedimentos de fisioterapia
-        aprovados (SIGTAP 0302) por município de residência e mês de processamento, idêntica à base da EDA:{' '}
-        {board.meta.escopo?.municipios_serie ?? board.meta.cobertura} municípios
-        {board.meta.escopo?.municipios_cadastro_pr ? ` de ${board.meta.escopo.municipios_cadastro_pr} do cadastro PR` : ''}
-        {board.meta.escopo?.fora_da_serie?.length
-          ? ` (fora da série: ${board.meta.escopo.fora_da_serie.map((f) => f.municipio).join(', ')} — ausentes da extração TabNet)`
-          : ''}
-        . {fmtInt(board.meta.ausencias_declaradas)} células sem valor exibido pela fonte ficam como lacunas, nunca como zero.
-        {board.meta.competencia_incompleta && (
-          <> {board.meta.aviso_competencia_incompleta}</>
-        )}
-      </div>
-
-      <div className="banner warn" role="note">
-        {board.meta.aviso_indice ||
-          'Índice territorial experimental; não é classificação clínica nem medida validada de necessidade.'}
-      </div>
+      <section className="banner context" role="note" aria-label="Como ler este painel">
+        <p className="context-kicker">Leitura</p>
+        <ul className="context-facts">
+          <li title="Série SIA/SUS de procedimentos de fisioterapia aprovados (SIGTAP 0302), por município de residência e mês de processamento. Idêntica à base da EDA.">
+            <strong>Série da EDA</strong>
+            <span>SIA/SUS · SIGTAP 0302 · residência · mês de processamento</span>
+          </li>
+          <li title={foraSerie.length ? `Ausentes da extração TabNet: ${foraSerie.join(', ')}` : 'Municípios com série SIA'}>
+            <strong>
+              {nSerie}
+              {nCadastro ? ` de ${nCadastro}` : ''}
+            </strong>
+            <span>{foraSerie.length ? `fora da série: ${foraSerie.join(', ')}` : 'municípios na série'}</span>
+          </li>
+          <li title="Células sem valor exibido pela fonte ficam como lacunas e não entram na soma como zero.">
+            <strong>{fmtInt(board.meta.ausencias_declaradas)} lacunas</strong>
+            <span>sem valor na fonte — não viram zero</span>
+          </li>
+          {board.meta.competencia_incompleta && (
+            <li className="fact-partial" title={board.meta.aviso_competencia_incompleta}>
+              <strong>ago/2026 incompleto</strong>
+              <span>mês parcial, fora dos totais de 3 meses</span>
+            </li>
+          )}
+          <li
+            title={
+              board.meta.aviso_indice ||
+              'Índice territorial experimental; não é classificação clínica nem medida validada de necessidade.'
+            }
+          >
+            <strong>Índice experimental</strong>
+            <span>ordenação desta rodada · não é classificação clínica</span>
+          </li>
+        </ul>
+      </section>
 
       {filtroVazio && (
         <div className="banner warn filter-empty">
@@ -597,6 +630,7 @@ export default function App() {
                   semValor={(selected && serieMun ? serieMun : serieFiltro).semValor}
                   totalMunicipios={(selected && serieMun ? serieMun : serieFiltro).total}
                   previsto={(selected && serieMun ? serieMun : serieFiltro).prev}
+                  notaPrevisao={notaPrevisao}
                 />
                 <CompareBars
                   observado={comparacao.observado}
@@ -604,6 +638,7 @@ export default function App() {
                   janelaObs={comparacao.janelaObs}
                   janelaPrev={comparacao.janelaPrev}
                   nMunicipios={comparacao.n}
+                  nota={notaPrevisao?.completa}
                 />
               </div>
             )}
@@ -667,8 +702,7 @@ export default function App() {
               )}
               {visivel.length > rankLimite && (
                 <p className="ranking-page-hint">
-                  Lista {rankVisivel.length} de {visivel.length} — o mapa e os KPIs usam os {visivel.length}{' '}
-                  do filtro (este botão não limita os pinos).
+                  {rankVisivel.length} de {visivel.length} no ranking. Mapa e indicadores usam os {visivel.length}.
                 </p>
               )}
               {rankVisivel.map((m, i) => (

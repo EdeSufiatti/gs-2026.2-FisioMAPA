@@ -1,9 +1,12 @@
+import { useEffect, useLayoutEffect, useRef } from 'react'
 import { fmtAtend, rotuloMesCurto, tituloBarra } from '../utils'
 
 /**
  * Série mensal de procedimentos aprovados. Mês sem valor exibido pela fonte
  * aparece como lacuna hachurada (não é zero). Competência incompleta (ago/2026)
  * fica destacada e separada. Previsão operacional em tracejado.
+ * A rolagem horizontal abre no fim da série, para os meses previstos ficarem
+ * visíveis sem o usuário rolar (antes abria nos meses mais antigos).
  */
 export function SparkBars({
   labels,
@@ -12,6 +15,7 @@ export function SparkBars({
   semValor,
   totalMunicipios,
   previsto,
+  notaPrevisao,
 }: {
   labels: string[]
   values: (number | null)[]
@@ -19,7 +23,49 @@ export function SparkBars({
   semValor: number[]
   totalMunicipios: number
   previsto?: { labels: string[]; values: number[] }
+  /** Nota curta sobre o modelo publicado (ex.: média móvel constante nos 3 meses). */
+  notaPrevisao?: { curta: string; completa: string }
 }) {
+  const scrollRef = useRef<HTMLDivElement>(null)
+  const barsRef = useRef<HTMLDivElement>(null)
+  const fixadoNoFim = useRef(true)
+  const chave = [
+    labels.join('|'),
+    values.join(','),
+    previsto?.labels.join('|') ?? '',
+    previsto?.values.join(',') ?? '',
+  ].join('#')
+
+  // Dados novos (filtro/município): volta a abrir no fim da série.
+  useLayoutEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    fixadoNoFim.current = true
+    el.scrollLeft = el.scrollWidth
+  }, [chave])
+
+  // Mantém o fim visível em redimensionamentos enquanto o usuário não rolar para trás.
+  useEffect(() => {
+    const el = scrollRef.current
+    if (!el) return
+    const aoRolar = () => {
+      fixadoNoFim.current = el.scrollLeft + el.clientWidth >= el.scrollWidth - 2
+    }
+    el.addEventListener('scroll', aoRolar, { passive: true })
+    const ro =
+      typeof ResizeObserver !== 'undefined'
+        ? new ResizeObserver(() => {
+            if (fixadoNoFim.current) el.scrollLeft = el.scrollWidth
+          })
+        : null
+    ro?.observe(el)
+    if (barsRef.current) ro?.observe(barsRef.current)
+    return () => {
+      el.removeEventListener('scroll', aoRolar)
+      ro?.disconnect()
+    }
+  }, [])
+
   const numeros = values.filter((v): v is number => v != null && Number.isFinite(v))
   const maxObs = Math.max(1, ...numeros, ...(previsto?.values || []))
   const temLacuna = values.some((v) => v == null)
@@ -57,9 +103,14 @@ export function SparkBars({
             <span>Previsão operacional — procedimentos aprovados</span>
           </li>
         )}
+        {previsto && previsto.values.length > 0 && notaPrevisao && (
+          <li className="spark-note" title={notaPrevisao.completa}>
+            <span>{notaPrevisao.curta}</span>
+          </li>
+        )}
       </ul>
-      <div className="spark-scroll">
-        <div className="spark-bars" role="list" aria-label="Procedimentos aprovados por competência">
+      <div className="spark-scroll" ref={scrollRef}>
+        <div className="spark-bars" ref={barsRef} role="list" aria-label="Procedimentos aprovados por competência">
           {values.map((v, i) => {
             const raw = labels[i] || ''
             const incompleta = Boolean(incompletas[i])

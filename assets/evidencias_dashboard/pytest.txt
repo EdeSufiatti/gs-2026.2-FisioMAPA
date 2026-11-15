@@ -1,0 +1,31 @@
+commit 17da34f + alterações locais não commitadas (correção dos gráficos de previsão)  2026-11-15 19:36:44 (America/Sao_Paulo)
+......................................................ss......................... [ 17%]
+.................................................... [ 29%]
+.........................s.............sss....................................... [ 47%]
+......................................................... [ 59%]
+.................... [ 64%]
+....................................................... [ 76%]
+.......................................................................................................... [ 99%]
+..                                                      [100%]
+============================== warnings summary ===============================
+tests/test_api_integracao.py::TestBoardSintetico::test_ausencia_nao_vira_zero_e_bloqueia_antes_de_ler_metricas_ou_logs
+  C:\gs2026.2final\gs-2026.2-FisioMAPA\tests\test_api_integracao.py:91: Pandas4Warning: The inplace keyword in DataFrame.drop is deprecated and will be removed in a future version (PDEP-8).
+  See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+    self.fontes[2].drop(index=0, inplace=True)
+
+tests/test_api_integracao.py::TestBoardSintetico::test_indice_ausente_nao_recebe_demanda_zero
+  C:\gs2026.2final\gs-2026.2-FisioMAPA\tests\test_api_integracao.py:186: Pandas4Warning: The inplace keyword in DataFrame.drop is deprecated and will be removed in a future version (PDEP-8).
+  See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+    self.fontes[0].drop(index=0, inplace=True)
+
+tests/test_api_integracao.py::TestBoardSintetico::test_nao_exige36_meses_nem_cria_meses_faltantes
+  C:\gs2026.2final\gs-2026.2-FisioMAPA\tests\test_api_integracao.py:175: Pandas4Warning: The inplace keyword in DataFrame.drop is deprecated and will be removed in a future version (PDEP-8).
+  See https://pandas.pydata.org/docs/dev/whatsnew/v3.1.0.html#deprecation-inplace for more details.
+    fonte.drop(index=fonte.index[fonte["ano_mes"] != MESES[0]], inplace=True)
+
+tests/test_painel_leitura.py::TestLeituraPainelSomenteSelect::test_preserva_linha_sem_cadastro_e_zero_observado
+  C:\gs2026.2final\gs-2026.2-FisioMAPA\src\db\persistencia.py:69: Pandas4Warning: Constructing a DataFrame from a list of sequences with mismatched lengths is deprecated and will raise in a future version. The shorter sequences are currently padded with NaN; make all sequences the same length before constructing instead.
+    df = pd.DataFrame(rows, columns=cols)
+
+-- Docs: https://docs.pytest.org/en/stable/how-to/capture-warnings.html
+448 passed, 6 skipped, 4 warnings, 717 subtests passed in 73.07s (0:01:13)

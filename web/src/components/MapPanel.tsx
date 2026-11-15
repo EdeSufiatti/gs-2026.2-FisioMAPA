@@ -24,7 +24,8 @@ function PontoMapa({
   const idx = temIndice ? Number(m.indice_vazio) : 0
 
   useEffect(() => {
-    if (active) ref.current?.openPopup()
+    // Fecha popup ao desmarcar; não reabre pelo ranking (o detalhe fica na lateral).
+    if (!active) ref.current?.closePopup()
   }, [active])
 
   return (

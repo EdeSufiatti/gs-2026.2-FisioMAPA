@@ -297,7 +297,7 @@ export function modeloAtivo(raw: string): 'lstm' | 'mm' | 'ridge' | null {
 
 export function centroMapa(pontos: Municipio[]): { center: [number, number]; zoom: number } {
   const valid = pontos.filter(coordenadaMapaValida)
-  if (!valid.length) return { center: [-24.7, -51.5], zoom: 6 }
+  if (!valid.length) return { center: [-24.7, -51.5], zoom: 8 }
   const lats = valid.map((p) => Number(p.lat))
   const lons = valid.map((p) => Number(p.lon))
   const onlySudoeste =

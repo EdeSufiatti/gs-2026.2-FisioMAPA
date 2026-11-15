@@ -11,10 +11,6 @@ from types import ModuleType
 import unittest
 from unittest.mock import Mock, patch
 
-import pandas as pd
-
-from src.db.sia_revisao import RevisaoSIAPendenteError
-
 
 RAIZ = Path(__file__).resolve().parents[1]
 
@@ -34,43 +30,6 @@ def modulo_falso(nome, **atributos):
 
 
 class TestContratosConsumidoresSIA(unittest.TestCase):
-    def test_pipeline_interrompe_antes_das_etapas_analiticas_quando_sia_bloqueia(self):
-        erro = RevisaoSIAPendenteError(pd.DataFrame([{"acao": "revisado"}]))
-        ingestao = Mock(side_effect=erro)
-        tratamento, treinamento, indice = Mock(), Mock(), Mock()
-        etapas = {
-            "src.ingestao.baixar": modulo_falso("src.ingestao.baixar", executar=ingestao),
-            "src.tratamento.limpar": modulo_falso("src.tratamento.limpar", executar=tratamento),
-            "src.modelo.treino": modulo_falso("src.modelo.treino", executar=treinamento),
-            "src.indice": modulo_falso("src.indice", executar=indice),
-        }
-        # Os pacotes também são substituídos: nenhum from-import pode carregar
-        # tratamento, treino, índice, configuração ou conexão de produção.
-        pacotes = {
-            "src": modulo_falso("src", __path__=[], indice=etapas["src.indice"]),
-            "src.ingestao": modulo_falso(
-                "src.ingestao", __path__=[], baixar=etapas["src.ingestao.baixar"],
-            ),
-            "src.tratamento": modulo_falso(
-                "src.tratamento", __path__=[], limpar=etapas["src.tratamento.limpar"],
-            ),
-            "src.modelo": modulo_falso(
-                "src.modelo", __path__=[], treino=etapas["src.modelo.treino"],
-            ),
-        }
-        with patch.dict(sys.modules, {**pacotes, **etapas}), patch.object(
-            sys, "argv", ["pipeline_sintetico", "legado"],
-        ):
-            pipeline = carregar_alias("src/pipeline.py", "_pipeline_sia_consumidores")
-            with self.assertRaises(RevisaoSIAPendenteError) as contexto:
-                pipeline.executar()
-
-        self.assertIs(contexto.exception, erro)
-        ingestao.assert_called_once_with()
-        tratamento.assert_not_called()
-        treinamento.assert_not_called()
-        indice.assert_not_called()
-
     def test_ler_painel_preserva_contrato_zero_e_lacuna_sem_imputar_linhas(self):
         colunas = [
             "codigo_ibge", "municipio", "ano_mes", "atendimentos",

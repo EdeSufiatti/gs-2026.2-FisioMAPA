@@ -1,4 +1,4 @@
-# FisioMAPA — Auditoria de pipeline, qualidade e documentação — GS 2026.2
+﻿# FisioMAPA — Auditoria de pipeline, qualidade e documentação — GS 2026.2
 
 Data de referência: **14/11/2026, America/Bahia**. Base Git local: **93b4e224594272fe6b9862b53dd4f28cd66e3e53**. Lote de auditoria e preparação de correções.
 
@@ -383,7 +383,7 @@ Lote autorizado pela responsável pelo projeto: apagar e recarregar os dados do 
 | Treino | [protocolo_eda.py](../src/modelo/protocolo_eda.py) e [treino_eda.py](../src/modelo/treino_eda.py): protocolo do notebook 02, rodada acadêmica e rodada operacional | Acadêmico (197 municípios, 591 observações): MM 212,60/603,81, LSTM 249,14/1.315,10, Ridge 328,64/1.649,72, **idênticos à EDA**. Operacional: 216 municípios, 648 previsões ago–out/2026, 216 índices; 181 sem previsão ou índice |
 | API e React | Board com ausências nulas, ago/2026 incompleto, unidade, período e fonte por indicador, escopo 397/399, métricas acadêmicas separadas das operacionais, índice rotulado como experimental | README §8.1 e §8.2: 18/18 verificações integradas; 458 testes aprovados e 6 ignorados |
 
-Os registros JSON da execução estão em [evidencias_alinhamento_eda/](evidencias_alinhamento_eda/), e as evidências da dashboard em [evidencias_dashboard/](evidencias_dashboard/).
+Os registros JSON da execução estão em [evidencias_alinhamento_eda/](../assets/evidencias_alinhamento_eda/), e as evidências da dashboard em [evidencias_dashboard/](../assets/evidencias_dashboard/).
 
 **Situação dos achados:**
 

@@ -1,18 +1,18 @@
 {
   "ambiente": {
-    "data_execucao": "2026-11-15 11:55:53 (America/Sao_Paulo, UTC-3)",
+    "data_execucao": "2026-11-15 20:36:16 (America/Sao_Paulo, UTC-3)",
     "sistema": "Windows 10 (10.0.19045)",
     "python": "3.12.10",
     "node": "v24.13.1",
     "navegador": "Chromium 159.0.8154.6 (Playwright, headless)",
     "branch": "feature/alinhamento-eda-oracle-dashboard",
-    "commit": "44090d5",
+    "commit": "17da34f",
     "api": "http://127.0.0.1:8000 (FastAPI/uvicorn, Oracle FIAP)",
     "frontend": "http://127.0.0.1:5173 (Vite dev server, React)"
   },
   "resumo": {
-    "testes": 18,
-    "ok": 18,
+    "testes": 19,
+    "ok": 19,
     "falhas": 0
   },
   "resultados": [
@@ -120,7 +120,7 @@
     },
     {
       "id": "UI-01",
-      "teste": "Carregamento, KPIs com unidade/período e avisos (EDA, ago/2026, índice experimental)",
+      "teste": "Carregamento, KPIs com unidade/período e faixa de leitura (EDA, ago/2026, índice experimental)",
       "resultado": "ok",
       "observado": {
         "kpis": [
@@ -131,8 +131,7 @@
           "MAIORES ÍNDICES (EXPERIMENTAL)\nSão Jorge do Patrocínio · Cianorte · Quarto Centenário"
         ],
         "banners": [
-          "Dados operacionais (Oracle FIAP): série SIA/SUS de procedimentos de fisioterapia aprovados (SIGTAP 0302) por município de residência e mês de processamento, idêntica à base da EDA: 397 municípios de 399 do cadastro PR (fora da série: Flórida, Rio Bom — ausentes da extração TabNet). 3.634 células sem valor exibido pela fonte ficam como lacunas, nunca como zero. ago/2026 está incompleto na fonte (mês de processamento parcial); exibido à parte e fora dos indicadores de 3 meses.",
-          "Índice territorial experimental: ordenação relativa (0–100) dentro desta rodada, combinando procedimentos previstos por 10 mil hab., fisioterapeutas CNES por 10 mil hab. e % de idosos. Não é classificação clínica nem medida validada de necessidade assistencial."
+          "LEITURA\n\nSérie da EDA\nSIA/SUS · SIGTAP 0302 · residência · mês de processamento\n397 de 399\nfora da série: Flórida, Rio Bom\n3.634 lacunas\nsem valor na fonte — não viram zero\nago/2026 incompleto\nmês parcial, fora dos totais de 3 meses\nÍndice experimental\nordenação desta rodada · não é classificação clínica"
         ]
       },
       "captura": "01_visao_geral.png"
@@ -188,11 +187,33 @@
     },
     {
       "id": "UI-07",
-      "teste": "Série + previsão ago–out/2026 e ago/2026 destacado para Cianorte",
+      "teste": "Série + previsão ago–out/2026 visível (não só no DOM) e ago/2026 destacado para Cianorte",
       "resultado": "ok",
       "observado": {
         "barras_previsao": 3,
-        "barras_incompletas": 1
+        "barras_incompletas": 1,
+        "barras_previsao_visiveis": 3,
+        "altura_faixa_graficos_px": 158,
+        "barras": [
+          {
+            "mes": "ago/26",
+            "altura_px": 73,
+            "no_viewport_da_serie": true,
+            "nao_encoberta": true
+          },
+          {
+            "mes": "set/26",
+            "altura_px": 73,
+            "no_viewport_da_serie": true,
+            "nao_encoberta": true
+          },
+          {
+            "mes": "out/26",
+            "altura_px": 73,
+            "no_viewport_da_serie": true,
+            "nao_encoberta": true
+          }
+        ]
       },
       "captura": "05_municipio_serie_previsao.png"
     },
@@ -201,9 +222,18 @@
       "teste": "Faixa de modelos separa teste acadêmico e previsão operacional",
       "resultado": "ok",
       "observado": {
-        "texto": "Teste acadêmico (notebook 02) · 197 municípios · 591 obs. · mai/26, jun/26, jul/26 · MAE/RMSE em procedimentos aprovados. Não é desempenho medido da aplicação em produção. MÉDIA MÓVEL 3M PUBLICADO MAE 213 RMSE 604 LSTM MAE 249 RMSE 1.315 RIDGE MAE 329 RMSE 1.650 Previsão operacional: Média móvel 3 meses · ago/26, set/26, out/26 · 216 municípios com previsão · 181 sem previsão (série incompleta, nada imputado) · treino 2026-11-15 11:46:15 · commit bcae97d"
+        "texto": "Teste acadêmico (notebook 02) · 197 municípios · 591 obs. · mai/26, jun/26, jul/26 · MAE/RMSE em procedimentos aprovados. Não é desempenho medido da aplicação em produção. MÉDIA MÓVEL 3M PUBLICADO MAE 213 RMSE 604 LSTM MAE 249 RMSE 1.315 RIDGE MAE 329 RMSE 1.650 Previsão operacional: Média móvel 3 meses · ago/26, set/26, out/26 · 216 municípios com previsão · 181 sem previsão (série incompleta, nada imputado) · treino 2026-11-15 20:14:07 · commit 17da34f"
       },
       "captura": null
+    },
+    {
+      "id": "UI-12",
+      "teste": "Clique no marcador de Cianorte abre o cartão com os dados",
+      "resultado": "ok",
+      "observado": {
+        "cartao": "Cianorte (PR) Noroeste Paranaense ÍNDICE TERRITORIAL (EXPERIMENTAL) 96,1 ALTA PROCEDIMENTOS APROVADOS Observados · mai/26 · jun/26 · jul/26 Total observado 32.109 Previstos (3 meses) 32.109 ago/26 10.703 set/26 10.703 out/26 10.703 36/36 competências com valor Não equivalem a pacientes nem a demanda. OFERTA E POPULAÇÃO Fisioterapeutas CNES 82 Habitantes (IBGE) 83.579 Por 10 mil hab. 9,81 % idosos (60+) 17,3% ×"
+      },
+      "captura": "07_mapa_clique.png"
     },
     {
       "id": "UI-09",
@@ -221,7 +251,7 @@
       "observado": {
         "mensagem": "Dados indisponíveis ou bloqueados pela validação de qualidade. Consulte a auditoria técnica."
       },
-      "captura": "07_erro_api_503.png"
+      "captura": null
     },
     {
       "id": "UI-11",

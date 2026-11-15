@@ -1,5 +1,13 @@
 import type { Municipio, Predicao } from '../types'
-import { fmtAtend, fmtInt, fmtNum, fmtProporcao, mediaMensalPrevista, rotuloPrioridade } from '../utils'
+import {
+  fmtAtend,
+  fmtInt,
+  fmtNum,
+  fmtProporcao,
+  mediaMensalPrevista,
+  rotuloMesCurto,
+  rotuloPrioridade,
+} from '../utils'
 
 export function MunDetail({
   m,
@@ -18,7 +26,10 @@ export function MunDetail({
   const uf = m.uf || 'PR'
   const prio = String(m.prioridade || 'sem_indice')
   const temIndice = m.indice_vazio != null && Number.isFinite(Number(m.indice_vazio))
-  const mesesObs = mesesObsRotulo.length > 0 ? mesesObsRotulo.join(' · ') : '—'
+  const periodoObs =
+    mesesObsRotulo.length > 0
+      ? mesesObsRotulo.map((r) => rotuloMesCurto(r)).join(' · ')
+      : '—'
   const pct = fmtProporcao(m.pct_idosos)
   const proprias = predicoes.filter((p) => p.codigo_ibge === m.codigo_ibge)
   const info = mediaMensalPrevista(proprias, m.demanda_3m)
@@ -33,31 +44,35 @@ export function MunDetail({
 
   return (
     <div className={`mun-detail${popup ? ' is-popup' : ' is-sidebar'}`}>
-      <div className="mun-detail-title">
+      <header className="mun-detail-title">
         <strong>{m.municipio}</strong>
         <span>({uf})</span>
         <p className="mun-sub">{m.mesorregiao || '—'}</p>
-      </div>
+      </header>
 
       <div className={`mun-lead ${prio}`}>
         <span className="mun-lead-k" title="Ordenação relativa experimental; não é classificação clínica">
           Índice territorial <em>(experimental)</em>
         </span>
-        <strong className="mun-lead-n">{temIndice ? fmtNum(m.indice_vazio) : '—'}</strong>
-        <span className={`mun-prio ${prio}`}>{rotuloPrioridade(prio)}</span>
+        <div className="mun-lead-score">
+          <strong className="mun-lead-n">{temIndice ? fmtNum(m.indice_vazio) : '—'}</strong>
+          <span className={`mun-prio ${prio}`}>{rotuloPrioridade(prio)}</span>
+        </div>
       </div>
       {!temIndice && (
         <p className="mun-caption">
-          Sem índice e sem previsão: a série não tem janelas completas suficientes (protocolo da EDA).
-          Nada foi imputado.
+          Sem índice e sem previsão: a série não tem janelas completas suficientes. Nada foi imputado.
         </p>
       )}
 
       <section className="mun-block demanda">
-        <p className="mun-group">Procedimentos aprovados (SIA/SUS, SIGTAP 0302)</p>
+        <p className="mun-group">Procedimentos aprovados</p>
+        <p className="mun-period" title="SIA/SUS · SIGTAP 0302 · mês de processamento">
+          Observados · {periodoObs}
+        </p>
         <dl className="mun-rows">
           <div className="mun-row">
-            <dt>Observados {mesesObs}</dt>
+            <dt>Total observado</dt>
             <dd>
               <b>{m.demanda_obs_3m == null ? 'incompleto' : fmtInt(m.demanda_obs_3m)}</b>
             </dd>
@@ -82,41 +97,41 @@ export function MunDetail({
         {comValor != null && (
           <p className="mun-caption">
             {comValor}/{totalCompetencias} competências com valor
-            {semValor ? ` · ${semValor} sem valor exibido pela fonte (lacunas, não zero)` : ''}
+            {semValor ? ` · ${semValor} lacunas (não zero)` : ''}
           </p>
         )}
-        <p className="mun-caption">Procedimentos aprovados não equivalem a pacientes nem a demanda.</p>
+        <p className="mun-caption soft">Não equivalem a pacientes nem a demanda.</p>
       </section>
 
       <section className="mun-block oferta">
-        <p className="mun-group">Oferta (CNES) e população (IBGE)</p>
-        <p className="mun-oferta-frase">
-          <b>{temFisios ? fmtInt(nFisios) : '—'}</b>
-          {temFisios && nFisios === 1 ? ' fisioterapeuta' : ' fisioterapeutas'} (CBO 2236, CNES)
-        </p>
-        <p className="mun-oferta-frase">
-          {temPop ? (
-            <>
-              <b>{fmtInt(pop)}</b> habitantes (IBGE)
-            </>
-          ) : (
-            <>População: — (IBGE)</>
-          )}
-        </p>
-        <p className="mun-oferta-frase">
-          <b>{taxaOferta == null ? '—' : fmtNum(taxaOferta, 2)}</b>
-          {' fisioterapeutas por 10 mil habitantes'}
-        </p>
+        <p className="mun-group">Oferta e população</p>
+        <dl className="mun-rows">
+          <div className="mun-row">
+            <dt>Fisioterapeutas CNES</dt>
+            <dd>
+              <b>{temFisios ? fmtInt(nFisios) : '—'}</b>
+            </dd>
+          </div>
+          <div className="mun-row">
+            <dt>Habitantes (IBGE)</dt>
+            <dd>
+              <b>{temPop ? fmtInt(pop) : '—'}</b>
+            </dd>
+          </div>
+          <div className="mun-row">
+            <dt>Por 10 mil hab.</dt>
+            <dd>
+              <b>{taxaOferta == null ? '—' : fmtNum(taxaOferta, 2)}</b>
+            </dd>
+          </div>
+          <div className="mun-row">
+            <dt>% idosos (60+)</dt>
+            <dd>
+              <b>{pct}</b>
+            </dd>
+          </div>
+        </dl>
       </section>
-
-      <dl className="mun-rows">
-        <div className="mun-row">
-          <dt>% idosos (60+, Censo 2022)</dt>
-          <dd>
-            <b>{pct}</b>
-          </dd>
-        </div>
-      </dl>
     </div>
   )
 }

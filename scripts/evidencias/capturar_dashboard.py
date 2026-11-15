@@ -1,11 +1,14 @@
 """Evidências da dashboard (README §8.2): testes E2E com Playwright + capturas.
 
 Pré-requisitos: API em :8000 (python -m src.api.app) e Vite em :5173 (cd web && npm run dev).
-Uso:  .venv\\Scripts\\python.exe scripts/evidencias/capturar_dashboard.py
-Saída: docs/evidencias_dashboard/*.png + resultados.json (ambiente, commit, resultados).
+Uso:  .venv\\Scripts\\python.exe scripts/evidencias/capturar_dashboard.py [--saida PASTA]
+Saída: assets/evidencias_dashboard/*.png + resultados.json (ambiente, commit, resultados).
+       Com --saida, grava capturas e resultados.json em outra pasta (checagem sem
+       sobrescrever as evidências versionadas do README §8.2).
 """
 from __future__ import annotations
 
+import argparse
 import json
 import platform
 import subprocess
@@ -17,7 +20,7 @@ from pathlib import Path
 from playwright.sync_api import sync_playwright
 
 RAIZ = Path(__file__).resolve().parents[2]
-SAIDA = RAIZ / "docs" / "evidencias_dashboard"
+SAIDA = RAIZ / "assets" / "evidencias_dashboard"
 URL = "http://127.0.0.1:5173/"
 API = "http://127.0.0.1:8000/api/board"
 
@@ -30,7 +33,34 @@ def _cmd(*args) -> str:
         return ""
 
 
-def main() -> int:
+# UI-07: as barras de previsão precisam estar VISÍVEIS (não basta existirem no DOM).
+# Altura mínima da barra, dentro da área rolável da série e não encoberta/cortada.
+JS_PREVISAO_VISIVEL = """() => {
+  const s = document.querySelector('.spark-scroll');
+  const charts = document.querySelector('.series-charts');
+  if (!s || !charts) return {ok: false, motivo: 'sem .spark-scroll/.series-charts'};
+  const r = s.getBoundingClientRect();
+  const barras = [...document.querySelectorAll('.spark-col.prev')].map(c => {
+    const col = c.getBoundingClientRect();
+    const bar = c.querySelector('.spark-bar').getBoundingClientRect();
+    const hit = document.elementFromPoint(bar.left + bar.width / 2, bar.top + Math.min(bar.height / 2, 4));
+    return {mes: c.querySelector('.spark-lbl')?.textContent, altura_px: Math.round(bar.height),
+            no_viewport_da_serie: col.left >= r.left - 1 && col.right <= r.right + 1
+                                  && bar.top >= r.top - 1 && bar.bottom <= r.bottom + 1,
+            nao_encoberta: !!hit && hit.closest('.spark-col.prev') === c};
+  });
+  return {altura_faixa_graficos_px: Math.round(charts.getBoundingClientRect().height), barras};
+}"""
+ALTURA_MIN_BARRA_PX = 8
+ALTURA_MIN_FAIXA_PX = 100
+
+
+def main(argv: list[str] | None = None) -> int:
+    global SAIDA
+    ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
+    ap.add_argument("--saida", type=Path, default=SAIDA,
+                    help="pasta das capturas e do resultados.json (padrão: assets/evidencias_dashboard)")
+    SAIDA = ap.parse_args(argv).saida.resolve()
     SAIDA.mkdir(parents=True, exist_ok=True)
     resultados: list[dict] = []
 
@@ -74,7 +104,7 @@ def main() -> int:
 
     with sync_playwright() as pw:
         nav = pw.chromium.launch()
-        pag = nav.new_page(viewport={"width": 1600, "height": 1000})
+        pag = nav.new_page(viewport={"width": 1600, "height": 1280})
         erros_console: list[str] = []
         pag.on("console", lambda msg: erros_console.append(msg.text) if msg.type == "error" else None)
         pag.goto(URL, wait_until="networkidle", timeout=180000)
@@ -83,7 +113,7 @@ def main() -> int:
         pag.screenshot(path=str(SAIDA / "01_visao_geral.png"))
         kpis = pag.locator(".kpis .kpi").all_inner_texts()
         banners = pag.locator(".banner").all_inner_texts()
-        registrar("UI-01", "Carregamento, KPIs com unidade/período e avisos (EDA, ago/2026, índice experimental)",
+        registrar("UI-01", "Carregamento, KPIs com unidade/período e faixa de leitura (EDA, ago/2026, índice experimental)",
                   any("procedimentos aprovados" in k.lower() for k in kpis) and any("experimental" in b.lower() for b in banners)
                   and any("ago/2026" in b for b in banners),
                   {"kpis": kpis, "banners": banners}, "01_visao_geral.png")
@@ -140,30 +170,50 @@ def main() -> int:
         pag.screenshot(path=str(SAIDA / "05_municipio_serie_previsao.png"))
         prev = pag.locator(".spark-col.prev").count()
         incompleta = pag.locator(".spark-col.prelim").count()
-        registrar("UI-07", f"Série + previsão ago–out/2026 e ago/2026 destacado para {com_indice['municipio']}",
-                  prev == 3 and incompleta == 1, {"barras_previsao": prev, "barras_incompletas": incompleta},
+        pag.locator(".series-dock").scroll_into_view_if_needed()
+        vis = pag.evaluate(JS_PREVISAO_VISIVEL)
+        barras_ok = [b for b in vis.get("barras", [])
+                     if b["altura_px"] >= ALTURA_MIN_BARRA_PX and b["no_viewport_da_serie"] and b["nao_encoberta"]]
+        registrar("UI-07", f"Série + previsão ago–out/2026 visível (não só no DOM) e ago/2026 destacado para "
+                           f"{com_indice['municipio']}",
+                  prev == 3 and incompleta == 1 and len(barras_ok) == 3
+                  and vis.get("altura_faixa_graficos_px", 0) >= ALTURA_MIN_FAIXA_PX,
+                  {"barras_previsao": prev, "barras_incompletas": incompleta,
+                   "barras_previsao_visiveis": len(barras_ok), **vis},
                   "05_municipio_serie_previsao.png")
         modelos = pag.locator(".model-strip").inner_text()
         registrar("UI-08", "Faixa de modelos separa teste acadêmico e previsão operacional",
                   "teste acadêmico" in modelos.lower() and "previsão operacional" in modelos.lower()
                   and "publicado" in modelos.lower(),
                   {"texto": " ".join(modelos.split())[:600]})
+
+        pag.locator(".leaflet-overlay-pane path.leaflet-interactive").click()
+        pag.wait_for_selector(".mun-popup", timeout=10000)
+        pag.wait_for_timeout(600)
+        popup = pag.locator(".mun-popup").inner_text()
+        cartao = popup.casefold()
+        pag.locator(".map-shell").screenshot(path=str(SAIDA / "07_mapa_clique.png"))
+        registrar("UI-12", f"Clique no marcador de {com_indice['municipio']} abre o cartão com os dados",
+                  com_indice["municipio"].casefold() in cartao and "índice territorial" in cartao
+                  and "procedimentos aprovados" in cartao,
+                  {"cartao": " ".join(popup.split())[:700]}, "07_mapa_clique.png")
+
         pag.fill(".field.search input", "zzzz-inexistente")
-        pag.wait_for_timeout(800)
+        pag.wait_for_timeout(1600)
         aviso = pag.locator(".filter-empty").inner_text() if pag.locator(".filter-empty").count() else ""
         pag.screenshot(path=str(SAIDA / "06_busca_sem_resultado.png"))
         registrar("UI-09", "Busca sem resultado mostra aviso e opção de limpar filtros",
-                  "Nenhum município" in aviso, {"aviso": aviso.strip()}, "06_busca_sem_resultado.png")
+                  "Nenhum município" in aviso and "Limpar filtros" in aviso,
+                  {"aviso": aviso.strip()}, "06_busca_sem_resultado.png")
 
         pag2 = nav.new_page(viewport={"width": 1280, "height": 800})
         pag2.route("**/api/board", lambda r: r.fulfill(status=503, content_type="application/json",
                                                          body='{"detail":{"codigo":"dados_bloqueados"}}'))
         pag2.goto(URL, wait_until="networkidle")
         pag2.wait_for_selector(".erro", timeout=60000)
-        pag2.screenshot(path=str(SAIDA / "07_erro_api_503.png"))
         registrar("UI-10", "Erro da API (503 simulado) mostra mensagem e botão 'Tentar de novo'",
                   pag2.locator("text=Tentar de novo").count() == 1,
-                  {"mensagem": pag2.locator(".erro").inner_text()}, "07_erro_api_503.png")
+                  {"mensagem": pag2.locator(".erro").inner_text()})
         registrar("UI-11", "Console do navegador sem erros durante a navegação", not erros_console,
                   {"erros": erros_console[:5]})
         versao_chromium = nav.version

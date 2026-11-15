@@ -37,22 +37,8 @@
   line-height: 1.35;
 }
 
-.mun-detail {
-  gap: 0.35rem;
-}
-
-.mun-detail.is-sidebar {
-  gap: 0.35rem;
-}
-
-.mun-block {
-  padding: 0.35rem 0.5rem;
-  background: color-mix(in srgb, var(--brand-soft) 35%, var(--panel));
-}
-
-.mun-lead {
-  padding: 0.35rem 0.5rem;
-  background: var(--panel);
+.mun-detail.is-sidebar .mun-lead {
+  background: color-mix(in srgb, var(--brand-soft) 45%, var(--panel));
 }
 
 .map-shell {
@@ -144,9 +130,10 @@ html[data-theme='dark'] .theme-toggle-icon {
   color: transparent;
 }
 
-.kpi {
-  border-left-color: color-mix(in srgb, var(--brand) 70%, var(--accent));
-}
+.kpi:nth-child(2)::before { background: linear-gradient(90deg, var(--accent), color-mix(in srgb, var(--brand) 40%, var(--accent))); }
+.kpi:nth-child(3)::before { background: linear-gradient(90deg, var(--baixa), color-mix(in srgb, var(--brand) 35%, var(--baixa))); }
+.kpi:nth-child(4)::before { background: linear-gradient(90deg, var(--media), color-mix(in srgb, var(--alta) 25%, var(--media))); }
+.kpi:nth-child(5)::before { background: linear-gradient(90deg, var(--alta), color-mix(in srgb, var(--media) 40%, var(--alta))); }
 
 .board {
   animation: board-in 0.45s ease both;

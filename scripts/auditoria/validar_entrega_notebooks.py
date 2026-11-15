@@ -71,7 +71,7 @@ ENGENHARIA = [
     'scripts/auditoria/conciliar_fontes.py',
     'scripts/auditoria/executar_val01_leitura.py',
     'scripts/auditoria/obter_catalogo_ibge.py',
-    'scripts/auditoria/val01_select.sql', 'src/ingestao/baixar.py',
+    'scripts/auditoria/val01_select.sql',
 ]
 
 

@@ -6,7 +6,7 @@ SPA leve em **Vite + React + Leaflet** — viewport único, sem rolagem de pági
 
 Documentação completa na raiz: [README — Iniciar o painel FisioMAPA](../README.md#iniciar-o-painel-fisiomapa).
 
-**Pré-requisitos:** `.venv` ativo na raiz, configuração Oracle autorizada, Node.js/npm no PATH. A interface oficial é este SPA + FastAPI. O Streamlit arquivado em `src/dashboard` existe apenas para rastreabilidade e regressões do Bloco 3A.
+**Pré-requisitos:** `.venv` ativo na raiz, configuração Oracle autorizada, Node.js/npm no PATH. A interface é este SPA + FastAPI.
 
 ```powershell
 # Terminal 1 — raiz do repo

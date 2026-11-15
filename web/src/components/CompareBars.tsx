@@ -10,12 +10,15 @@ export function CompareBars({
   janelaObs,
   janelaPrev,
   nMunicipios,
+  nota,
 }: {
   observado: number | null
   previsto: number | null
   janelaObs: string
   janelaPrev: string
   nMunicipios: number
+  /** Explica Δ 0 quando o modelo publicado é a média móvel (previsão constante). */
+  nota?: string
 }) {
   const obsN = observado ?? 0
   const prevN = previsto ?? 0
@@ -30,6 +33,7 @@ export function CompareBars({
       ? 'Sem previsão neste recorte (série sem janelas completas)'
       : `${janelaPrev}: ${fmtAtend(prevN)} ${unidade} previstos (${nMunicipios} municípios)`
   const delta = previsto == null || observado == null ? null : prevN - obsN
+  const deltaNulo = delta != null && Math.round(delta) === 0
 
   return (
     <figure className="compare" aria-label="Observado recente × previsão de 3 meses" title={`${tipObs}. ${tipPrev}.`}>
@@ -68,9 +72,12 @@ export function CompareBars({
         </div>
       </div>
       {delta != null && (
-        <p className={`compare-delta ${delta >= 0 ? 'up' : 'down'}`} title="Soma prevista − soma observada">
-          Δ {delta >= 0 ? '+' : ''}
-          {fmtAtend(delta)} proc.
+        <p
+          className={`compare-delta ${deltaNulo ? 'zero' : delta > 0 ? 'up' : 'down'}`}
+          title={nota ? `Soma prevista − soma observada. ${nota}` : 'Soma prevista − soma observada'}
+        >
+          Δ {deltaNulo ? '0' : `${delta > 0 ? '+' : ''}${fmtAtend(delta)}`} proc.
+          {nota && deltaNulo && <small className="compare-note">(esperado)</small>}
         </p>
       )}
     </figure>
