@@ -4,6 +4,8 @@ Data de referência: **14/11/2026, America/Bahia**. Base Git local: **93b4e22459
 
 **Atualização posterior — 15/11/2026:** o impedimento CRLF/LF do CSV foi corrigido e incorporado à `main` pelo PR #3, commit `70d93f0`, com a exceção específica de atributos e os bytes originais. O [relatório da correção](RELATORIO_CORRECAO_CSV_ACADEMICO.md) registra os ensaios. As comparações com HEAD, falhas e capturas desta auditoria descrevem a base de 14/11 acima, não a main após o merge. As demais limitações não foram encerradas por essa correção.
 
+**Atualização posterior — 15/11/2026 (alinhamento EDA ↔ Oracle ↔ dashboard):** a série SIA do Oracle foi recarregada a partir do CSV da EDA, e o treino operacional passou a seguir o protocolo do notebook 02. A seção 10 detalha a mudança. As tabelas das seções 3.3 e 9 descrevem o estado de 14/11.
+
 ## 1. Parecer e limites
 
 A arquitetura existente comporta as duas trilhas e **não há necessidade técnica demonstrada de reconstruir a pipeline**. As funções puras de validação, previsão e índice já oferecem os principais pontos de separação necessários. Há, entretanto, impedimentos para declarar publicação consistente, reprodução em clone limpo e atendimento integral à entrega.
@@ -136,7 +138,7 @@ As classes cobrem 14.292 pares comuns; os 72 exclusivos completam 14.364. As 3.6
 
 O CSV declara mês de processamento/residência; o extrator operacional atual exige PA_CMP, PA_QTDAPR e PA_MUNPCN. Há ainda ressalvas sobre instrumento de registro, município de referência e universo do arquivo estadual PAPR. Os arquivos/manifestos antecedentes suficientes para provar a causa individual não estão disponíveis. Revisões, produção realizada fora do PR e diferenças de filtros permanecem hipóteses, não explicações demonstradas.
 
-**Situação: não conciliado.** Não converter ausências em zero, não substituir o Oracle pelo CSV e não deduzir equivalência por códigos/competências coincidentes. As métricas operacionais históricas e o experimento LSTM acadêmico continuam distintos.
+**Situação em 14/11: não conciliado.** (Em 15/11 a série Oracle foi substituída pela do CSV, conforme a seção 10; as causas da divergência antiga continuam sem comprovação.) Não converter ausências em zero, não substituir o Oracle pelo CSV e não deduzir equivalência por códigos/competências coincidentes. As métricas operacionais históricas e o experimento LSTM acadêmico continuam distintos.
 
 As divergências estão registradas na auditoria consolidada, no contrato, em [qualidade_datasus_csv.md](qualidade_datasus_csv.md):212–230 e no README revisado:144–146, 321–327. O revisado as resume, mas ainda não apresenta a tabela completa nem o inventário Oracle de 36 meses observado na auditoria: mantém a carga de 12 meses apenas como histórico de 10/11. O README original não explica adequadamente a trilha acadêmica.
 
@@ -369,3 +371,32 @@ Uma proposta de medição a documentar, ainda **não realizada**, é avaliar com
 
 O próximo lote deve partir deste diagnóstico e de uma cópia de entrega verificável. Não há justificativa para reconstrução integral da pipeline, saneamento de dados sem origem comprovada ou alteração das frentes consolidadas.
 
+## 10. Atualização de 15/11/2026 — alinhamento EDA ↔ Oracle ↔ dashboard
+
+Lote autorizado pela responsável pelo projeto: apagar e recarregar os dados do Oracle para que ingestão e treino sigam as etapas e os resultados da EDA. Trabalho feito em branch local (`feature/alinhamento-eda-oracle-dashboard`), sem push nem PR. Ambiente: Windows 10 Pro 10.0.19045, Python 3.12.10, TensorFlow 2.21.0 e scikit-learn 1.9.1. Horários em America/Sao_Paulo (UTC-3).
+
+| Etapa | O que foi feito | Resultado observado |
+| --- | --- | --- |
+| Backup | [backup_reabmap.py](../scripts/oracle/backup_reabmap.py) exportou todas as tabelas `REABMAP_*`, com DDL e manifesto SHA-256, para `backups/oracle_20261115_113105/` (ignorado pelo Git) | MUNICIPIO 5.571, SIA 14.364, PREDICAO 1.197, INDICE 399, LOG 184; todas as exportações conferidas |
+| Migração | [migrar_alinhamento_eda.py](../src/db/migrar_alinhamento_eda.py): `ATENDIMENTOS` passa a aceitar nulo; nova coluna `STATUS_DADO` com restrição de coerência; `PREVISTO_LSTM` e `MODELO_PRINCIPAL` em `REABMAP_PREDICAO` | 5 passos aplicados, de forma idempotente |
+| Carga | [carga_eda.py](../src/ingestao/carga_eda.py): confere o hash do CSV, apaga previsões, índice e SIA e insere a série numa única transação, relendo para conferir | 14.292 linhas, 397 × 36, 10.658 observados, soma 7.335.994, 3.634 `NULL` declarados, igualdade par a par de 100% |
+| Treino | [protocolo_eda.py](../src/modelo/protocolo_eda.py) e [treino_eda.py](../src/modelo/treino_eda.py): protocolo do notebook 02, rodada acadêmica e rodada operacional | Acadêmico (197 municípios, 591 observações): MM 212,60/603,81, LSTM 249,14/1.315,10, Ridge 328,64/1.649,72, **idênticos à EDA**. Operacional: 216 municípios, 648 previsões ago–out/2026, 216 índices; 181 sem previsão ou índice |
+| API e React | Board com ausências nulas, ago/2026 incompleto, unidade, período e fonte por indicador, escopo 397/399, métricas acadêmicas separadas das operacionais, índice rotulado como experimental | README §8.1 e §8.2: 18/18 verificações integradas; 458 testes aprovados e 6 ignorados |
+
+Os registros JSON da execução estão em [evidencias_alinhamento_eda/](evidencias_alinhamento_eda/), e as evidências da dashboard em [evidencias_dashboard/](evidencias_dashboard/).
+
+**Situação dos achados:**
+
+- **Diferenças CSV/Oracle (P1 da seção 1 e seção 3.3):** a série operacional agora é a do CSV, hash verificado. A divergência antiga (1.546 pares, CSV−Oracle = 18.679, sempre CSV ≥ Oracle) tem duas causas prováveis: só arquivos `PAPR` e filtro `PA_CMP` igual ao mês do arquivo. Nenhuma foi comprovada.
+- **P-01 a P-03 (publicação parcial):** foram mitigados, não resolvidos. A carga apaga previsões e índice na mesma transação da série, de modo que não sobram produtos de uma série diferente. Treino e índice rodam na mesma execução, a partir das previsões em memória, e `metricas.json` registra `commit_codigo` e `gerado_em`. Mas previsões e índice ainda são confirmados em transações separadas, e não há identificador de rodada persistido no Oracle.
+- **P-05 (leituras da API):** a validação passou a exigir status declarado para cada ausência, índice contido no painel e previsões só de municípios do cadastro. As leituras continuam em consultas separadas.
+- **P1-5 (evidências da dashboard):** há evidência local (README §8.2). A publicação não foi validada: o domínio previsto não respondeu em 15/11.
+
+Limitações que permanecem:
+
+- As lacunas do TabNet podem ser zeros ou dados não informados.
+- Agosto/2026 é parcial.
+- A elegibilidade por série completa gera viés de seleção (216 de 397).
+- O índice é relativo e experimental.
+- O CNES conta a oferta cadastral total, não só a do SUS.
+- Os pesos LSTM operacionais não são versionados.

@@ -95,7 +95,7 @@ No ecossistema proposto, equipes de informação conferem os registros, gestores
 | EDA e QD-01 | [Notebook EDA](notebooks/01_crisp_dm_eda.ipynb) e [suficiencia_eda.py](scripts/auditoria/suficiencia_eda.py) | Análises temporais, municipais e das dez mesorregiões; oito PNG e tabela de 397 encaminhamentos preservados |
 | Experimentação preditiva | [Notebook LSTM](notebooks/02_treinamento_lstm_auditoria.ipynb) | Treinamento e avaliações históricos de média móvel, Ridge e LSTM, com grupos e períodos identificados |
 | Painéis acadêmicos | Seções 18 e 21 do notebook LSTM | Código e saídas preservadas; interação ao reabrir ainda exige validação |
-| Fluxo operacional | [Pipeline](src/pipeline.py), [persistência](src/db/persistencia.py), [API](src/api/app.py) e [web/](web/) | Componentes existentes; documentação funcional e evidências da dashboard em complementação (seção 8) |
+| Fluxo operacional | [Pipeline](src/pipeline.py), [carga EDA](src/ingestao/carga_eda.py), [protocolo do notebook 02](src/modelo/protocolo_eda.py), [persistência](src/db/persistencia.py), [API](src/api/app.py) e [web/](web/) | Oracle carregado com a mesma série da EDA (hash verificado) e treino com o protocolo do notebook 02; funcionalidades e evidências locais da dashboard na seção 8 |
 | Interpretação dos indicadores | [Contrato](docs/CONTRATO_DADOS_E_INTERPRETACAO.md) e [guia do gestor](docs/GUIA_INTERPRETACAO_GESTOR.md) | Definem unidades, períodos, denominadores e limites do índice experimental |
 
 Implementação documentada, testes locais e homologação integrada são evidências distintas. O estado de cada uma está indicado nas seções 8 e 12.
@@ -223,17 +223,23 @@ As seções 18.10/18.13 e 21.7 registram observações históricas de interaçã
 
 Esses componentes pertencem ao **notebook acadêmico**. A disponibilidade comprovada no React depende das evidências reservadas na seção 8; sua integração futura requer implementação e validação próprias. Não há índice arbitrário de confiança nem integração automática demonstrada.
 
-### 5.5 Métricas históricas operacionais: outro experimento
+### 5.5 Métricas acadêmicas e previsão operacional: dois usos do mesmo protocolo
 
-O arquivo [models/metricas.json](models/metricas.json) conserva métricas atribuídas no histórico à carga Oracle de 10/11/2026, com 399 municípios. Não é a avaliação acadêmica de 197 municípios.
+Desde 15/11/2026, [models/metricas.json](models/metricas.json) é gerado por [treino_eda.py](src/modelo/treino_eda.py) a partir da série SIA lida do Oracle, que é idêntica ao CSV da EDA (seção 6.3). O arquivo tem duas seções, que não devem ser confundidas.
 
-| Modelo | MAE histórico operacional | MAPE histórico (%) |
-|---|---:|---:|
-| Média móvel | 180,87 | 429,02 |
-| Ridge | 200,46 | 837,32 |
-| LSTM | 209,35 | 488,50 |
+**`academico` — reprodução do teste do notebook 02.** Mesmo protocolo: janelas de 3 meses de entrada e 3 de saída, 197 municípios elegíveis, ajuste com alvos até jan/2026, teste mai–jul/2026, `log1p` + StandardScaler, LSTM(16) com semente 42, média móvel e Ridge(α=1). Resultado em 591 observações (197 municípios × 3 meses):
 
-O código operacional recebeu correções metodológicas posteriores; esses números não demonstram desempenho do produtor atualizado nem vínculo com cada previsão servida. MAPE não é acurácia e exige cuidado com quantidades pequenas e zeros.
+| Modelo | MAE notebook 02 | MAE reproduzido | RMSE notebook 02 | RMSE reproduzido |
+|---|---:|---:|---:|---:|
+| Média móvel 3 meses | 212,60 | 212,60 | 603,81 | 603,81 |
+| LSTM | 249,14 | 249,14 | 1.315,10 | 1.315,10 |
+| Ridge | 328,64 | 328,64 | 1.649,72 | 1.649,72 |
+
+Ambiente da reprodução: Windows 10 Pro 10.0.19045, Python 3.12.10, TensorFlow 2.21.0, scikit-learn 1.9.1; execução em 15/11/2026 às 11:46 (America/Sao_Paulo, UTC-3), commit de código `bcae97d`. Unidade: procedimentos aprovados, não pacientes. Esses números são teste retrospectivo, não desempenho medido da aplicação em produção.
+
+**`operacional` — previsão publicada no Oracle.** Entrada mai–jul/2026 e previsão ago–out/2026, pois agosto/2026 está incompleto na fonte. São elegíveis os municípios com entrada completa e pelo menos 8 janelas completas até jul/2026: **216 com previsão e 181 sem previsão**. Os 181 não recebem previsão nem índice, porque nada é imputado. O modelo publicado é a **média móvel 3 meses**, que teve o menor MAE no teste acadêmico. As previsões de Ridge e LSTM também ficam gravadas em `REABMAP_PREDICAO`, para comparação. Por construção, a média móvel repete o mesmo valor nos três meses previstos.
+
+As métricas operacionais antigas (carga de 10/11/2026 com 399 municípios: MAE 180,87 para média móvel, 200,46 para Ridge e 209,35 para LSTM) pertencem a outra série e a outro protocolo. Elas ficam apenas no histórico do Git e não descrevem a versão atual.
 
 ## 6. Fontes, qualidade e interpretação dos dados
 
@@ -272,11 +278,32 @@ Nos ensaios da correção, o blob e três checkouts vazios, com `core.autocrlf=f
 
 ### 6.3 Diferenças entre CSV e Oracle
 
-A trilha acadêmica tem 397 municípios. O cadastro operacional do Paraná tem 399; a carga de 10/11 documentava 12 competências, enquanto a auditoria anterior de 14/11 registrou 36 competências e 14.364 linhas SIA. São retratos históricos diferentes, não confirmação do estado atual do serviço.
+**Situação atual (15/11/2026): Oracle igual ao CSV da EDA.** A série `REABMAP_SIA_MENSAL` foi apagada e recarregada por [carga_eda.py](src/ingestao/carga_eda.py) a partir do próprio CSV acadêmico. A carga confere o hash SHA-256 `376126…13e1` antes de gravar. Antes da carga, um backup completo das tabelas `REABMAP_*` foi feito com [backup_reabmap.py](scripts/oracle/backup_reabmap.py), incluindo CSV por tabela, DDL e manifesto com hashes. O backup fica fora do Git.
 
-A comparação histórica identificou **1.546 pares com divergência numérica**, diferença CSV−Oracle de **18.679 procedimentos**, além de **3.634 ausências CSV/zeros Oracle** e **72 registros exclusivos Oracle**. A causa não foi demonstrada; códigos e meses coincidentes não asseguram equivalência de campos, filtros ou versões.
+| Verificação após a carga | Oracle | CSV EDA |
+|---|---:|---:|
+| Linhas | 14.292 | 14.292 |
+| Municípios × competências | 397 × 36 | 397 × 36 |
+| Valores observados | 10.658 | 10.658 |
+| Soma observada (procedimentos aprovados) | 7.335.994 | 7.335.994 |
+| Ausências | 3.634 `NULL` com `STATUS_DADO = 'sem_valor_exibido_tabnet'` | 3.634 campos vazios |
+| Zeros | 0 | 0 |
+| Igualdade par a par (município × mês) | 100% | — |
 
-O [relatório de auditoria](docs/AUDITORIA_PIPELINE_GS_2026_2.md) e o [contrato de interpretação](docs/CONTRATO_DADOS_E_INTERPRETACAO.md) detalham as diferenças. Não há autorização documental para substituir registros Oracle, converter ausências em zero ou harmonizar fontes sem evidência.
+Para isso, o schema passou a aceitar `ATENDIMENTOS` nulo, com uma restrição que liga o valor ao `STATUS_DADO`. A migração está em [migrar_alinhamento_eda.py](src/db/migrar_alinhamento_eda.py) e [04_migrar_alinhamento_eda.sql](scripts/oracle/04_migrar_alinhamento_eda.sql). Uma ausência nunca é gravada nem exibida como zero. Flórida e Rio Bom continuam no cadastro de 399 municípios, mas não têm série: estão fora da extração TabNet. A dashboard mostra o escopo **397/399**. Os registros da execução estão em [docs/evidencias_alinhamento_eda/](docs/evidencias_alinhamento_eda/).
+
+**O que havia antes (série do pipeline de microdados, substituída).** A série antiga tinha 14.364 linhas: 399 municípios e 3.910 zeros, sem nenhum `NULL`. Diante do CSV, ela apresentava:
+
+- **1.546 pares com divergência numérica**, em 235 municípios, com o CSV sempre maior ou igual. A soma da diferença CSV−Oracle era de **18.679 procedimentos**, com mediana de 6 por par.
+- **3.634 ausências do CSV gravadas como zero.**
+- **72 registros exclusivos do Oracle** (Flórida e Rio Bom).
+
+A maior concentração estava no Sudeste Paranaense: 7.516 procedimentos, com 36% dos pares divergentes. As causas prováveis são duas, e **nenhuma foi comprovada** por falta dos arquivos antecedentes:
+
+- o extrator antigo lia só os arquivos `PAPR`, deixando de fora residentes do PR atendidos em outras UFs;
+- ele filtrava `PA_CMP` igual ao mês do arquivo, descartando aprovações retroativas, que o TabNet soma pelo mês de processamento.
+
+O pipeline de microdados continua no repositório como trilha legada (`python -m src.pipeline legado`). Ele não é mais a fonte da série operacional.
 
 ## 7. Arquitetura e pipeline
 
@@ -300,13 +327,14 @@ flowchart TD
     L --> M[EDA]
     M --> N[Experimentação de Machine Learning]
     N --> O[Resultados e painéis acadêmicos]
+    K -. carga com hash verificado .-> C
 ~~~
 
-A trilha operacional segue fontes públicas → ingestão → Oracle FIAP → tratamento → treinamento → previsões → índice → FastAPI → React. A trilha acadêmica utiliza CSV → qualidade → EDA → experimentação → resultados acadêmicos. **Não existe sincronização automática demonstrada entre elas.**
+A trilha operacional segue fontes públicas → ingestão → Oracle FIAP → tratamento → treinamento → previsões → índice → FastAPI → React. A trilha acadêmica utiliza CSV → qualidade → EDA → experimentação → resultados acadêmicos. **Desde 15/11/2026 as duas trilhas usam a mesma série SIA.** A carga operacional lê o CSV da EDA, com hash verificado, e o treino operacional aplica o protocolo do notebook 02, reproduzindo suas métricas (seções 5.5 e 6.3). IBGE e CNES continuam vindo da ingestão operacional.
 
 ### 7.2 Orquestração e produtos
 
-[Pipeline.py](src/pipeline.py) encadeia `baixar.executar`, `limpar.executar`, `treino.executar(painel)` e `indice.executar`. O modo [overnight](src/ingestao/overnight.py) força o recorte regional do Paraná e também encadeia as etapas posteriores. Esses módulos podem escrever no Oracle e produzir modelos; não são comandos de verificação de instalação.
+Por padrão, [pipeline.py](src/pipeline.py) encadeia três etapas: a migração idempotente do schema, a carga da série da EDA (`carga_eda.executar`) e o treino com o protocolo do notebook 02 mais o índice (`treino_eda.executar`). O fluxo antigo, com `baixar`, `limpar`, `treino` e `indice` sobre microdados, continua disponível pelos argumentos `legado`, `overnight` ou `regioes`. O modo [overnight](src/ingestao/overnight.py) força o recorte regional do Paraná. Esses módulos podem escrever no Oracle e produzir modelos; não são comandos de verificação de instalação.
 
 | Objeto Oracle | Papel |
 |---|---|
@@ -330,27 +358,82 @@ Esse indicador é relativo ao conjunto analisado e não foi validado como medida
 
 **Interface oficial:** SPA React + Vite + Leaflet em `web/`, consumindo FastAPI em `src/api/`. O Streamlit em `src/dashboard/` é um componente legado, mantido para rastreabilidade, não a interface oficial. Ver [registro do legado](src/dashboard/README_LEGADO.md).
 
-As seções **8.1, 8.2 e 8.3 permanecem reservadas à documentação funcional, aos testes integrados e às evidências de publicação da dashboard React**. A aprovação do README definitivo depende dessas evidências e da conferência de sua consistência com a aplicação. O Painel de Confiabilidade Territorial pertence ao notebook acadêmico, conforme a seção 5.4.
+O Painel de Confiabilidade Territorial pertence ao notebook acadêmico, conforme a seção 5.4. As seções abaixo documentam o que foi **verificado localmente em 15/11/2026**: a interface rodou contra o Oracle FIAP real depois da carga alinhada à EDA.
 
 ### 8.1 Funcionalidades e contrato visual
 
-*Espaço reservado — documentação funcional em complementação.*
+| Área | O que a interface mostra | Regra de dados (API `GET /api/board`) |
+|---|---|---|
+| Avisos fixos | Origem da série (SIA/SUS, SIGTAP 0302, residência, mês de processamento, idêntica à EDA), escopo 397/399 com Flórida e Rio Bom citados, número de lacunas e agosto/2026 incompleto. Um segundo aviso declara o índice **experimental e não clínico**. | `meta.aviso`, `meta.escopo`, `meta.competencia_incompleta = "2026-08"` e `meta.aviso_indice` |
+| KPIs | Municípios no filtro; **procedimentos aprovados** de set/2023 a jul/2026, com o número de células sem valor fora da soma; fisioterapeutas CNES (CBO 2236) com data da ingestão; mediana e média do índice experimental, com quantos municípios têm índice; maiores índices. Cada KPI traz unidade, período e fonte (no texto e no *tooltip*). | `meta.indicadores.*` (`unidade`, `periodo`, `fonte`, `nota`). Agosto/2026 fica fora do total. |
+| Filtros | Busca por nome (tecla `/`), mesorregião, faixa do índice e prioridade: alta, média, baixa ou **sem índice** (teclas 1–4). Os filtros atualizam KPIs, mapa, ranking e série ao mesmo tempo. | `municipios[].prioridade` vale `sem_indice` quando não há previsão válida |
+| Mapa (Leaflet) | 397 marcadores coloridos pela faixa do índice; marcadores **cinza** para municípios sem índice; legenda com nota "relativo à rodada; não é classificação clínica"; *popup* com o detalhe municipal. | `indice_vazio = null` quando não há índice: nunca é imputado |
+| Série temporal | Barras mensais de procedimentos aprovados (36 competências). Uma **lacuna** aparece como barra hachurada "s/v", nunca como zero. Um mês com soma parcial (algum município sem valor) aparece mais claro. **Ago/2026** usa estilo "incompleta". A previsão ago–out/2026 aparece em barras separadas. | `sia[].atendimentos = null` com `status_dado`, e `meta.disponibilidade_mes` |
+| Observado × previsto | Compara mai–jul/2026 observado com ago–out/2026 previsto **no mesmo conjunto de municípios**, os que têm previsão. | `predicoes[]` (`previsto`, `previsto_baseline` = Ridge, `previsto_lstm`, `modelo_principal`) |
+| Detalhe municipal | Índice (experimental), ou a explicação de por que não há índice; observado mai–jul (ou "incompleto"); previsto; quantas das 36 competências têm valor; oferta CNES, população IBGE e % de idosos (Censo 2022). Inclui o aviso de que procedimentos não equivalem a pacientes nem a demanda. | `demanda_obs_3m` só quando os 3 meses têm valor; `competencias_com_valor` e `competencias_sem_valor` |
+| Faixa de modelos | Dois blocos separados. **Teste acadêmico (notebook 02)**: 197 municípios, 591 observações, MAE/RMSE de média móvel, LSTM e Ridge, com selo "publicado" no modelo em uso. **Previsão operacional**: modelo, meses, 216 com e 181 sem previsão, data do treino e commit. | `metricas.academico` e `metricas.operacional` |
+| Estados de erro | Uma falha da API ou um bloqueio de qualidade (HTTP 503) mostra uma mensagem e o botão "Tentar de novo". Busca sem resultado mostra um aviso com "Limpar filtros". | A API bloqueia painel inconsistente: ausência sem status declarado, índice fora do painel, etc. |
 
-Conteúdo previsto: funcionalidades efetivamente verificadas no React e nas respostas da API, incluindo filtros, mapa, indicadores, séries temporais, previsões e tratamento visual de ausências e erros.
+Vocabulário fixo da interface: "procedimentos aprovados" (nunca "atendimentos", "pacientes" ou "demanda"), "índice territorial experimental" e "lacuna/sem valor" (nunca zero).
 
 ### 8.2 Evidências da dashboard
 
-*Espaço reservado — evidências em complementação.*
+**Ambiente:**
 
-Conteúdo previsto: capturas reais da aplicação e resultados dos testes integrados, cobrindo navegação, filtros, mapa, detalhes municipais, séries, ausências e falhas. As evidências deverão identificar data, ambiente, versão ou commit, origem dos dados e resultado observado.
+- Sistema: Windows 10 Pro 10.0.19045.
+- Ferramentas: Python 3.12.10, Node v24.13.1, npm 11.8.0, TensorFlow 2.21.0, scikit-learn 1.9.1, pandas 3.1.1, FastAPI 0.163.1, python-oracledb 26.1.0.
+- Serviços: API FastAPI em `127.0.0.1:8000`, ligada ao Oracle FIAP; Vite dev em `127.0.0.1:5173`.
+- Navegador dos testes: Chromium (Playwright, *headless*), janela 1600×1000.
+- Código: branch `feature/alinhamento-eda-oracle-dashboard`, commit `44090d5`.
+- Data: 15/11/2026, por volta de 11:55 (America/Sao_Paulo, UTC-3).
+
+**Testes integrados (API + UI):** [scripts/evidencias/capturar_dashboard.py](scripts/evidencias/capturar_dashboard.py). Resultado: **18 de 18 aprovados**. O resultado completo está em [resultados.json](docs/evidencias_dashboard/resultados.json).
+
+| Id | Verificação | Resultado observado |
+|---|---|---|
+| API-01 | Série do contrato EDA | 14.292 linhas, 397 municípios na série, 399 no cadastro, fora: Flórida e Rio Bom |
+| API-02 | Ausência = `null` declarado | 3.634 `null` com status; 0 zeros |
+| API-03 | Soma igual à EDA | 7.335.994 |
+| API-04 | Agosto/2026 incompleto | `competencia_incompleta = 2026-08`; 299 municípios com valor e 98 sem; 3 meses = mai–jul/2026 |
+| API-05 | Unidade, período e fonte por indicador | 6 de 6 indicadores completos |
+| API-06 | Métricas acadêmicas = notebook 02 | MM 212,60/603,81; LSTM 249,14/1.315,10; Ridge 328,64/1.649,72 |
+| API-07 | Previsão sem imputação | 648 previsões = 216 municípios × 3 meses (ago–out/2026) |
+| UI-01 | KPIs e avisos | Avisos de origem, ago/2026 e índice experimental presentes |
+| UI-02 / UI-03 | Ranking e mapa | 60 linhas na primeira página (total 397); 397 marcadores |
+| UI-04 | Filtro de mesorregião | Centro Ocidental Paranaense: 25 municípios (esperado 25) |
+| UI-05 | Filtro "sem índice" | 181 municípios (esperado 181) |
+| UI-06 | Lacunas visíveis | Altamira do Paraná: 22 barras "s/v" = 22 competências sem valor; detalhe "Sem índice" |
+| UI-07 | Série + previsão | Cianorte: 3 barras previstas e 1 barra incompleta (ago/2026) |
+| UI-08 | Acadêmico × operacional | Os dois blocos estão presentes, com o selo "publicado" |
+| UI-09 / UI-10 | Estados vazios e de erro | Aviso de busca sem resultado; 503 simulado mostra "Tentar de novo" |
+| UI-11 | Console do navegador | Sem erros |
+
+**Capturas** (Oracle real, mesmo commit):
+
+| Captura | Conteúdo |
+|---|---|
+| [01_visao_geral.png](docs/evidencias_dashboard/01_visao_geral.png) | Visão geral: avisos, KPIs com unidade e período, mapa, ranking, série e faixa de modelos |
+| [02_filtro_mesorregiao.png](docs/evidencias_dashboard/02_filtro_mesorregiao.png) | Filtro Centro Ocidental Paranaense |
+| [03_filtro_sem_indice.png](docs/evidencias_dashboard/03_filtro_sem_indice.png) | Só os municípios sem índice (cinza) |
+| [04_municipio_com_lacunas.png](docs/evidencias_dashboard/04_municipio_com_lacunas.png) | Altamira do Paraná: lacunas "s/v" e explicação da ausência de índice |
+| [05_municipio_serie_previsao.png](docs/evidencias_dashboard/05_municipio_serie_previsao.png) | Cianorte: série, ago/2026 incompleto e previsão ago–out/2026 |
+| [06_busca_sem_resultado.png](docs/evidencias_dashboard/06_busca_sem_resultado.png) | Busca sem resultado |
+| [07_erro_api_503.png](docs/evidencias_dashboard/07_erro_api_503.png) | Erro da API (503 simulado no navegador) |
+
+**Testes automatizados e build no mesmo commit:**
+
+- `python -m pytest`: **458 aprovados, 6 ignorados**, sem Oracle real. Saída em [pytest.txt](docs/evidencias_dashboard/pytest.txt).
+- `npm run build` (Vite): sem erros. Saída em [build_web.txt](docs/evidencias_dashboard/build_web.txt).
+
+Os registros da migração, da carga e do treino estão em [docs/evidencias_alinhamento_eda/](docs/evidencias_alinhamento_eda/).
+
+**Alcance:** é uma homologação **local**, num único computador, com o servidor de desenvolvimento do Vite. Não cobre navegadores móveis, acessibilidade formal, carga ou a imagem de produção.
 
 ### 8.3 Publicação e demonstração
 
-*Espaço reservado — publicação e demonstração em complementação.*
+**Sem URL de demonstração validada.** Em 15/11/2026, o endereço previsto em [infra/DNS_fisiomapa.gofisio.com.br.md](infra/DNS_fisiomapa.gofisio.com.br.md) não respondeu: `https://fisiomapa.gofisio.com.br/api/health` não teve resposta HTTP. A demonstração disponível é a execução local da seção 9.2, com as evidências da seção 8.2.
 
-Conteúdo previsto: URL validada de demonstração, ambiente de publicação, versão ou commit, data de verificação e referências das evidências de funcionamento.
-
-A documentação de infraestrutura está em [AWS_COLOCAR.md](AWS_COLOCAR.md), `infra/` e [pendências de segurança e integração](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md). Esses registros descrevem a preparação técnica; a publicação atual e a disponibilidade do serviço aguardam comprovação.
+A documentação de infraestrutura está em [AWS_COLOCAR.md](AWS_COLOCAR.md), `infra/` e [pendências de segurança e integração](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md). Esses registros descrevem a preparação técnica; a publicação e a disponibilidade do serviço continuam sem comprovação.
 
 ## 9. Execução da aplicação
 
@@ -577,7 +660,7 @@ Os comandos, as saídas e os limites dessa execução constam no índice documen
 | Verificação estática | Sintaxe, estrutura, caminhos, hashes e conteúdo documental; não demonstra interação |
 | Testes locais/unitários | Contratos de software e casos controlados, com banco falso quando necessário |
 | Avaliação acadêmica dos modelos | Erros retrospectivos nas coortes e períodos descritos na seção 5 |
-| Homologação integrada | Comportamento da aplicação, API/React, banco e publicação; testes integrados e evidências ainda pendentes |
+| Homologação integrada | Comportamento da aplicação, API/React e banco: evidência local de 15/11/2026 na seção 8.2 (18 verificações). Publicação ainda pendente |
 
 A verificação estática anterior abrangeu 75 arquivos Python e 48 células Python dos notebooks, sem executá-los. A EDA preserva 58 outputs e oito PNG; a LSTM, 92 outputs. Os relatórios documentais do índice registram a conferência das referências, sem renovar as métricas.
 
@@ -619,11 +702,12 @@ O relatório da correção do CSV e a consolidação DOC-05 estão versionados n
 
 ## 13. Limitações metodológicas
 
-- **Semântica e cobertura:** produção administrativa não mede pessoas ou necessidade clínica. O CSV cobre 397 municípios; dois estão ausentes, há valores faltantes e as definições CSV/Oracle ainda não foram conciliadas causalmente.
+- **Semântica e cobertura:** produção administrativa não mede pessoas ou necessidade clínica. O CSV e o Oracle cobrem 397 municípios; dois estão ausentes. As 3.634 lacunas do TabNet podem ser zeros ou dados não informados, e a fonte não permite distinguir. As causas da divergência da antiga série de microdados não foram comprovadas (seção 6.3).
 - **Coortes e comparação:** os grupos de 130, 172 e 197 respondem a perguntas diferentes. Completude favorece registros contínuos; resultados de uma coorte não representam automaticamente toda a região ou o estado.
 - **Tempo e denominadores:** processamento difere de atendimento; agosto/2026 é analisado separadamente. Não há denominadores acadêmicos harmonizados para taxas populacionais/oferta.
 - **Predição:** teste principal de três meses, janelas sobrepostas, sensibilidade a escalas e erro municipal; backtesting e três sementes são explorações, sem garantia de generalização ou intervalos calibrados.
-- **Reprodução e integração:** a correção CRLF/LF foi incorporada à `main` no commit `70d93f0`; permanecem as limitações de pesos/scalers históricos não identificados, widgets sem estado completo e ausência de rodada comum persistida. A homologação da dashboard e a disponibilidade de implantação não foram atestadas.
+- **Reprodução e integração:** a correção CRLF/LF foi incorporada à `main` no commit `70d93f0`; permanecem as limitações de pesos/scalers históricos não identificados, widgets sem estado completo e ausência de rodada comum persistida. Previsões e índice ainda são gravados em transações separadas, mas na mesma execução. Os pesos LSTM operacionais não são versionados. A dashboard tem homologação local (seção 8.2); a implantação não foi atestada.
+- **Previsão operacional:** 216 de 397 municípios recebem previsão. Exigir séries completas favorece municípios com registro contínuo. A média móvel publicada é constante no horizonte, e o índice é relativo à rodada.
 
 Esses limites definem o alcance das evidências. A próxima seção organiza como investigá-los e ampliar a utilidade do projeto.
 
