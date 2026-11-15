@@ -2,15 +2,17 @@
 
 Referência: **15/11/2026**. Lote documental, com inspeção estática e preparação explícita do conjunto de arquivos. **Sem commit, push, Pull Request, merge, rede, Oracle, implantação ou execução de notebooks.**
 
+**Atualização posterior ao lote:** o conjunto DOC-05, incluindo a correção CRLF/LF, foi incorporado à `main` pelo [PR #3](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA/pull/3), no commit `70d93f01930e1f45e6e96408633e237581ecdcf3`, em 15/11/2026. Os estados de branches, índices e worktrees registrados abaixo descrevem o fechamento anterior a essa integração. O merge não representa nova execução dos ensaios nem encerra as demais pendências.
+
 ## 1. Resultado e arquivos
 
-O [README candidato](../README.md) foi consolidado na worktree `logs/worktrees/csv-academico/`, branch `fix/csv-academico-bytes`. É a versão pretendida para a raiz após integração Git autorizada; a cópia da raiz não foi sobrescrita.
+O [README](../README.md) foi consolidado como candidato na worktree `logs/worktrees/csv-academico/`, branch `fix/csv-academico-bytes`, e posteriormente incorporado à raiz da `main` pelo PR #3. A cópia da raiz não foi sobrescrita durante o DOC-05; a promoção ocorreu pela integração Git posterior.
 
 | Arquivo | Alteração no DOC-05 |
 |---|---|
 | [README.md](../README.md) | Linguagem impessoal, redução de duplicações, seção 7.2 técnica e índice com 18 links |
 | [config/contrato.md](../config/contrato.md) | Três atribuições pessoais substituídas por componentes e critérios de entrega |
-| [Acompanhamento da entrega](ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Estado da documentação, linguagem institucional e sincronização ainda pendente |
+| [Acompanhamento da entrega](ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Estado da documentação e linguagem institucional; sincronização pendente à época, concluída depois pelo PR #3 |
 | [Relatório da correção CSV](RELATORIO_CORRECAO_CSV_ACADEMICO.md) | Complemento DOC-05 e correção de referência textual malformada para uma evidência local |
 | RELATORIO_DOC_05.md | Este relatório, com inventário e recomendações |
 
@@ -48,7 +50,7 @@ Na inspeção inicial, o nome `REGISTRO_MELHORIAS_GEORGIA.md` aparecia em **15 r
 
 ## 4. Índice e navegação
 
-Os **16 links do DOC-04 foram preservados**. Foram acrescentados o relatório CSV e este DOC-05, ambos no conjunto preparado para versionamento. A primeira coluna de cada uma das **18 linhas** é um link relativo direto para o arquivo correspondente.
+Os **16 links do DOC-04 foram preservados**. Foram acrescentados o relatório CSV e este DOC-05, ambos incluídos na main pelo PR #3. A primeira coluna de cada uma das **18 linhas** é um link relativo direto para o arquivo correspondente.
 
 As verificações locais abrangem existência, capitalização, âncoras, estrutura das tabelas e inclusão dos destinos no conjunto Git. Não se declara disponibilidade remota: não houve rede neste lote. Links para evidências ignoradas não foram acrescentados ao README.
 
@@ -71,6 +73,8 @@ São preservados: 14.292 registros, 397 municípios, 36 competências, 3.634 aus
 
 ## 6. CSV e evidências existentes
 
+Os ensaios abaixo pertencem à preparação da correção. A linha de integração da main foi atualizada após o PR #3; os validadores e testes não foram repetidos nesta atualização documental.
+
 | Verificação | Resultado |
 |---|---|
 | CSV na worktree e no índice | Bytes iguais; 720.910 bytes e 14.293 CRLF |
@@ -79,7 +83,7 @@ São preservados: 14.292 registros, 397 municípios, 36 competências, 3.634 aus
 | Manifesto, derivado, scripts e notebooks | Mesmos bytes dos ensaios anteriores |
 | Evidências reaproveitadas | Dois validadores aprovados, 14 testes e três checkouts false/true/input |
 | Novas execuções científicas no DOC-05 | Nenhuma; evidências apenas relidas e comparadas |
-| Estado de main | Ainda contém o blob LF anterior; correção sem commit ou merge |
+| Estado de main após o PR #3 | Correção CRLF/LF e regra de atributos incorporadas no commit 70d93f0; blob com o hash esperado pelo manifesto |
 
 A nova preparação documental no índice não autoriza apagar ou renormalizar o CSV. O relatório CSV recebeu apenas complemento de estado e a correção de um endereço textual que combinava `logs/` com caminho absoluto; resultados, objetos e arquivos de evidências dos ensaios não foram alterados.
 
@@ -125,11 +129,13 @@ A busca estática por identificadores AWS, marcadores de chave privada, URLs com
 
 SHA-256 do README da raiz preservado: `94c96b21c4d22871441d893987db8ffeb515293ddcb1a40cfc4e94a00d65f96b`. A alteração legítima da seção 7.2 foi incorporada ao candidato com o link da auditoria, que faltava na edição da raiz. Não houve cópia por cima do README modificado nem troca de branch na raiz.
 
-**Impedimento à substituição direta:** a raiz e a worktree pertencem a branches distintas e a correção ainda não tem commit. Copiar o README manualmente apenas criaria uma modificação descolada dos demais arquivos da correção; não sincronizaria o histórico nem a main. A restrição a commit/merge impede concluir agora a substituição oficial integrada.
+**Impedimento histórico à substituição direta, anterior ao PR #3:** a raiz e a worktree pertenciam a branches distintas e a correção ainda não tinha commit. Copiar o README manualmente apenas criaria uma modificação descolada dos demais arquivos da correção; não sincronizaria o histórico nem a main. A restrição a commit/merge impediu concluir a substituição oficial naquele lote. A integração posterior do PR #3 superou esse impedimento.
 
-Após aprovação, a sequência segura é registrar o conjunto técnico por commit autorizado, integrar essa branch à main por Git e abrir/atualizar uma worktree adequada da main, preservando antes as duas alterações locais da raiz. Essas ações são recomendadas, não executadas. A cópia da raiz continua disponível e o candidato foi preparado para assumir sua função após a integração.
+A sequência recomendada no DOC-05 era registrar o conjunto técnico por commit autorizado, integrar essa branch à main por Git e abrir/atualizar uma worktree adequada da main, preservando antes as duas alterações locais da raiz. Essas ações não foram executadas pelo DOC-05. A incorporação do conjunto à main foi posteriormente concluída pelo PR #3, sem cópia manual como substituto da integração Git.
 
 ## 9. Conjunto preparado e validação
+
+Registro histórico do fechamento do DOC-05, antes do PR #3. A tabela e as capturas de status preservam os sete caminhos preparados naquela etapa, posteriormente incorporados à main.
 
 | Caminho selecionado para o índice | Finalidade |
 |---|---|
@@ -141,13 +147,13 @@ Após aprovação, a sequência segura é registrar o conjunto técnico por comm
 | docs/RELATORIO_CORRECAO_CSV_ACADEMICO.md | Evidências da correção e complementos documentais |
 | docs/RELATORIO_DOC_05.md | Revisão editorial e higiene deste lote |
 
-A preparação usa somente caminhos explícitos. Os dois blobs já preparados são preservados; nenhum outro arquivo pendente é descartado. O índice da raiz e os arquivos originais permanecem sem alterações pelo DOC-05. A listagem exata do índice e os hashes são conferidos após a preparação.
+A preparação usou somente caminhos explícitos. Os dois blobs já preparados foram preservados; nenhum outro arquivo pendente foi descartado. O índice da raiz e os arquivos originais permaneceram sem alterações pelo DOC-05. A listagem exata do índice e os hashes foram conferidos após a preparação.
 
 Verificações: identidade dos arquivos protegidos, comparação do README com a edição anterior, preservação literal das seções científicas e normativas, comandos, tabelas, links e 18 destinos do índice, além de status/diff das worktrees. Não houve instalação, execução dos comandos documentados ou repetição dos testes científicos.
 
 ### Fechamento local
 
-O índice da branch técnica contém **exatamente sete caminhos**, cinco modificados e dois novos. Não há diferenças fora do índice nem arquivos novos não ignorados nessa worktree:
+No fechamento do DOC-05, o índice da branch técnica continha **exatamente sete caminhos**, cinco modificados e dois novos. Não havia diferenças fora do índice nem arquivos novos não ignorados nessa worktree:
 
 ```text
 M  .gitattributes
@@ -159,7 +165,7 @@ A  docs/RELATORIO_CORRECAO_CSV_ACADEMICO.md
 A  docs/RELATORIO_DOC_05.md
 ```
 
-Na raiz, o estado permanece igual ao inicial, sem itens preparados:
+Na raiz, o estado permanecia igual ao inicial, sem itens preparados:
 
 ```text
  M README.md
@@ -168,14 +174,14 @@ Na raiz, o estado permanece igual ao inicial, sem itens preparados:
 
 O status da raiz também informou falta de permissão para abrir `.pytest_cache/`. Seu conteúdo não foi inspecionado nem suas permissões foram alteradas; isso limita a inspeção desse cache local, que não integra os arquivos selecionados.
 
-Os **162 arquivos rastreados da raiz** e seu índice mantêm os hashes iniciais. Dos 163 arquivos do candidato inicial, **159 permanecem idênticos** e quatro documentos receberam as alterações listadas; o novo DOC-05 leva o conjunto a 164 arquivos. Os blobs previamente preparados permanecem `5205b6c0e06ef8aaea2afa1ecc294ce2e2a40fe8` para `.gitattributes` e `a8aee1ae29ac942d48219c686fb681ae0eb71cea` para o CSV. O Git reconhece `text: unset` e `eol: unspecified` no índice. O CSV indexado é igual à cópia de trabalho e só difere do blob da HEAD por CRLF/LF.
+Naquele fechamento, os **162 arquivos rastreados da raiz** e seu índice mantinham os hashes iniciais. Dos 163 arquivos do candidato inicial, **159 permaneceram idênticos** e quatro documentos receberam as alterações listadas; o novo DOC-05 levou o conjunto a 164 arquivos. Os blobs previamente preparados permaneceram `5205b6c0e06ef8aaea2afa1ecc294ce2e2a40fe8` para `.gitattributes` e `a8aee1ae29ac942d48219c686fb681ae0eb71cea` para o CSV. O Git reconhecia `text: unset` e `eol: unspecified` no índice. O CSV indexado era igual à cópia de trabalho e só diferia do blob da HEAD daquela etapa por CRLF/LF.
 
-Os **18 destinos do índice de rastreabilidade** existem, estão rastreados e não são ignorados. O diff preparado reúne cinco documentos e os dois arquivos técnicos já preparados. O volume visual do diff do CSV decorre das terminações de linha; não representa mudança tabular. A verificação de whitespace considera CRLF intencional e não apresentou erros. HEAD, main e origin/main permanecem nos identificadores de abertura; nenhum commit foi criado.
+Os **18 destinos do índice de rastreabilidade** existiam, estavam rastreados e não eram ignorados. O diff preparado reunia cinco documentos e os dois arquivos técnicos já preparados. O volume visual do diff do CSV decorria das terminações de linha; não representava mudança tabular. A verificação de whitespace considerou CRLF intencional e não apresentou erros. HEAD, main e origin/main permaneceram nos identificadores de abertura; nenhum commit foi criado pelo DOC-05. A integração posterior é a do PR #3, registrada na abertura deste relatório.
 
 ## 10. Pendências para aprovação/publicação
 
-- Revisão do conjunto e autorização específica antes de commit ou qualquer operação de publicação.
-- Integração Git normal para que a raiz da main receba o README e o CSV corrigidos de forma coerente.
+- Para novas alterações, revisão e autorização específica antes de commit ou qualquer operação de publicação; o conjunto original DOC-05 já foi incorporado pelo PR #3.
+- Integração do README e do CSV corrigidos à raiz da main: concluída pelo PR #3, commit 70d93f0; não permanece como pendência.
 - Nomes/RMs acadêmicos ainda em placeholders; confirmar composição e regra de 3–5, sem preencher nomes por inferência do contrato antigo.
 - Vídeo, PDF, acesso aceito da tutoria, URL canônica e evidências funcionais/publicação da dashboard ainda pendentes.
 - Cinco problemas de navegação histórica, referências a caminhos locais e linhagem do artefato legado registrados para decisão posterior.

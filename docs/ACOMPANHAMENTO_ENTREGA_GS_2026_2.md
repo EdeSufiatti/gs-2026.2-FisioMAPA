@@ -1,6 +1,6 @@
 # Acompanhamento interno da entrega — FisioMAPA GS 2026.2
 
-Referência: 14/11/2026. Documento criado no DOC-03 para reunir os controles administrativos antes presentes na seção 16 do README. Preserva as pendências registradas no [DOC-02](RELATORIO_DOC_02.md), sem sobrescrever relatórios históricos nem declarar conclusão de atividades.
+Referência inicial: 14/11/2026. Documento criado no DOC-03 para reunir os controles administrativos antes presentes na seção 16 do README. Preserva o histórico das pendências registradas no [DOC-02](RELATORIO_DOC_02.md), com atualização da correção CRLF/LF incorporada à `main` pelo PR #3 em 15/11/2026, commit `70d93f0`.
 
 Este acompanhamento utiliza o enunciado CitizenTech da Global Solution 2026.2. Não substitui a plataforma FIAP nem comprova acesso remoto, publicação ou homologação integrada. A apresentação acadêmica, os resultados e as instruções estão no [README oficial](../README.md).
 
@@ -46,20 +46,22 @@ Os marcos de 17/11 (código), 18/11 (documentação/vídeo) e 19/11 (entrega) co
 
 ## 4. Pendências técnicas com efeito na entrega
 
-| Pendência preservada | Referência | Condição para fechamento |
+| Item acompanhado | Referência | Situação ou condição para fechamento |
 |---|---|---|
 | Dashboard: funcionalidades, testes integrados, capturas e demonstração | Seções 8.1–8.3 do [README](../README.md#8-dashboard-e-evidências-da-interface) | Incorporar evidências reais, com ambiente/versão, e conferir consistência com a aplicação; condição para aprovação do README definitivo |
-| Reprodução do CSV — candidato validado e conferido no DOC-04 em 15/11/2026 | [Relatório da correção](RELATORIO_CORRECAO_CSV_ACADEMICO.md) e seção 6.2 do README | Regra de atributos e CSV já preparados no índice antes do DOC-04, com hash esperado confirmado. Ensaios anteriores de três checkouts, dois validadores e 14 testes permanecem aplicáveis; não repetidos. Revisão e incorporação ao histórico Git ainda pendentes; main continua com blob LF |
+| Reprodução do CSV — correção CRLF/LF integrada à main | [Relatório da correção](RELATORIO_CORRECAO_CSV_ACADEMICO.md) e seção 6.2 do README | Regra de atributos e CSV com bytes originais incorporados pelo PR #3, commit 70d93f0, em 15/11/2026; pendência de integração encerrada. Hash esperado confirmado no blob da main. Ensaios anteriores de três checkouts, dois validadores e 14 testes permanecem registrados; não repetidos nesta atualização |
 | Conciliação CSV/Oracle | [Contrato de interpretação](CONTRATO_DADOS_E_INTERPRETACAO.md) e auditorias | Evidenciar a origem das diferenças antes de propor qualquer saneamento |
 | Publicação coerente de previsões e índice | [Auditoria da pipeline](AUDITORIA_PIPELINE_GS_2026_2.md) | Implementar e validar, em lote próprio autorizado, o contrato de publicação por rodada e o consumo consistente |
 | Pesos/scalers e interação dos widgets acadêmicos | Seções 5.4 e 10 do README | Identificar artefatos e validar reabertura separadamente; resultados históricos continuam preservados |
 
-As verificações do DOC-03 são documentais e estáticas. Não fecham essas pendências, não revalidam experimentos e não autorizam alterações de dados, banco, modelos ou aplicação.
+As verificações do DOC-03 foram documentais e estáticas e não fecharam as pendências naquele lote. A integração posterior do PR #3 encerrou a pendência CRLF/LF, sem revalidar experimentos ou resolver os demais itens desta tabela.
 
 ## 5. Registro e atualização
 
-**DOC-05 — 15/11/2026:** README consolidado com linguagem impessoal e critérios de entrega por componente. O relatório CSV e o [relatório DOC-05](RELATORIO_DOC_05.md) integram o conjunto selecionado para versionamento. O README da raiz possui uma edição local legítima na seção 7.2, incorporada ao candidato com o link técnico preservado; o original não foi sobrescrito. A sincronização definitiva da raiz depende de commit e integração Git posteriores, que não foram executados. Nomes/RMs, vídeo, PDF e evidências da dashboard continuam pendentes.
+**Integração — 15/11/2026:** o [PR #3](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA/pull/3) foi incorporado à `main` no commit `70d93f01930e1f45e6e96408633e237581ecdcf3`, incluindo a regra específica de `.gitattributes`, os bytes originais do CSV e a documentação consolidada. A integração foi confirmada no Git local; esta atualização documental não executou commit, push, merge, validadores ou notebooks. As demais limitações técnicas e pendências de entrega permanecem.
 
-**DOC-04 — 15/11/2026:** fundamentação normativa inserida na seção 1 e índice de rastreabilidade na seção 12.1 do README. O índice novo vincula somente arquivos rastreados; o relatório da correção do CSV permanece como arquivo novo, já referenciado na seção 6.2, aguardando incorporação. A preparação anterior de `.gitattributes` e CSV foi preservada. As verificações adicionais constam no suplemento DOC-04 desse relatório; não houve nova execução dos testes ou dos notebooks.
+**DOC-05 — 15/11/2026, antes do PR #3:** README consolidado com linguagem impessoal e critérios de entrega por componente. O relatório CSV e o [relatório DOC-05](RELATORIO_DOC_05.md) integravam o conjunto selecionado para versionamento. A edição local legítima da seção 7.2 do README da raiz foi incorporada ao candidato com o link técnico preservado, sem sobrescrever o original naquele lote. A sincronização dependia então da integração Git, posteriormente concluída pelo PR #3. Nomes/RMs, vídeo, PDF e evidências da dashboard continuam pendentes.
+
+**DOC-04 — 15/11/2026, antes do PR #3:** fundamentação normativa inserida na seção 1 e índice de rastreabilidade na seção 12.1 do README. Naquele fechamento, o índice novo vinculava somente arquivos rastreados e o relatório da correção do CSV ainda era arquivo novo, já referenciado na seção 6.2; sua incorporação ocorreu posteriormente no PR #3. A preparação anterior de `.gitattributes` e CSV foi preservada. As verificações adicionais constam no suplemento DOC-04 desse relatório; não houve nova execução dos testes ou dos notebooks.
 
 Registrar aqui as confirmações futuras com data e evidência correspondente. O vídeo, o PDF e a URL de demonstração continuam sem links validados. A URL canônica do repositório, sua visibilidade privada e o acesso aceito da tutoria ainda precisam de conferência. Os relatórios [DOC-01](RELATORIO_DOC_01.md), [DOC-02](RELATORIO_DOC_02.md) e [auditoria](AUDITORIA_PIPELINE_GS_2026_2.md) permanecem como registros dos respectivos fechamentos.

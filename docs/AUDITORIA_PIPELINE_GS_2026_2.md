@@ -2,6 +2,8 @@
 
 Data de referência: **14/11/2026, America/Bahia**. Base Git local: **93b4e224594272fe6b9862b53dd4f28cd66e3e53**. Lote de auditoria e preparação de correções.
 
+**Atualização posterior — 15/11/2026:** o impedimento CRLF/LF do CSV foi corrigido e incorporado à `main` pelo PR #3, commit `70d93f0`, com a exceção específica de atributos e os bytes originais. O [relatório da correção](RELATORIO_CORRECAO_CSV_ACADEMICO.md) registra os ensaios. As comparações com HEAD, falhas e capturas desta auditoria descrevem a base de 14/11 acima, não a main após o merge. As demais limitações não foram encerradas por essa correção.
+
 ## 1. Parecer e limites
 
 A arquitetura existente comporta as duas trilhas e **não há necessidade técnica demonstrada de reconstruir a pipeline**. As funções puras de validação, previsão e índice já oferecem os principais pontos de separação necessários. Há, entretanto, impedimentos para declarar publicação consistente, reprodução em clone limpo e atendimento integral à entrega.
@@ -9,7 +11,7 @@ A arquitetura existente comporta as duas trilhas e **não há necessidade técni
 | Prioridade | Achado | Consequência |
 | --- | --- | --- |
 | P0 | Previsões e índice substituídos com commits independentes | Falha entre etapas publica produtos de execuções diferentes. |
-| P0 | CSV local CRLF íntegro, mas blob Git LF incompatível com hash fixo | Clone limpo falha na qualidade e na primeira célula de dados da EDA. |
+| P0 histórico, resolvido no PR #3 | CSV local CRLF íntegro, mas blob Git LF incompatível com hash fixo na versão auditada | A versão auditada falhava na qualidade e na primeira célula de dados da EDA; a correção de bytes já integra a main no commit 70d93f0. |
 | P0 | Enunciado exige 3–5 integrantes; README identifica dois e revisado contém placeholders | Composição da equipe não atende à evidência disponível, salvo exceção formal. |
 | P0 | PDF único e vídeo obrigatório ainda sem artefato/link final localizado | Entrega acadêmica não está demonstrada pelos arquivos examinados. |
 | P1 | README revisado local não versionado, instruções acadêmicas incompletas | Avaliador recebe documentação antiga e não tem roteiro completo. |
@@ -110,9 +112,9 @@ O script [qualidade_datasus_csv.py](../scripts/qualidade_datasus_csv.py):108–1
 
 A diferença é de **14.293 bytes**, exatamente um CR por linha. A comparação em memória comprovou HEAD == local substituindo apenas CRLF por LF. Não há evidência de mudança dos valores.
 
-[.gitattributes](../.gitattributes):1 impõe text=auto eol=lf. git ls-files --eol informa i/lf e w/crlf para a fonte; core.autocrlf=true não elimina a regra explícita. A chamada do validador sobre os bytes do blob de HEAD falhou com “Fonte divergente: tamanho ou SHA-256 diferente da referência.” A célula EDA eda-dados-codigo também fixa o hash CRLF. Logo, todos os caminhos estarem no Git não basta para reproduzir a EDA.
+Na base auditada de 14/11, [.gitattributes](../.gitattributes):1 impunha text=auto eol=lf e ainda não havia a exceção específica do CSV. git ls-files --eol informava i/lf e w/crlf para a fonte; core.autocrlf=true não eliminava a regra explícita. A chamada do validador sobre os bytes do blob daquela HEAD falhou com “Fonte divergente: tamanho ou SHA-256 diferente da referência.” A célula EDA eda-dados-codigo também fixa o hash CRLF. Logo, todos os caminhos estarem no Git não basta para reproduzir a EDA.
 
-**Correção indispensável a preparar em lote posterior:** decidir explicitamente o contrato de representação. A opção de menor impacto nos resultados existentes é preservar os bytes CRLF da fonte autorizada no Git, com atributo específico que impeça conversão e incorporação consciente do blob correto. Alterar apenas .gitattributes não corrige o blob LF já registrado. A alternativa é validar separadamente a representação Git e a fonte original, revendo guardas/manifestos de forma documentada; não retirar hashes nem aceitar diferenças silenciosamente. Nenhuma opção foi aplicada, e não foi realizado staging.
+**Encaminhamento histórico, atendido posteriormente pelo PR #3:** decidir explicitamente o contrato de representação. A opção de menor impacto nos resultados existentes é preservar os bytes CRLF da fonte autorizada no Git, com atributo específico que impeça conversão e incorporação consciente do blob correto. Alterar apenas .gitattributes não corrige o blob LF já registrado. A alternativa é validar separadamente a representação Git e a fonte original, revendo guardas/manifestos de forma documentada; não retirar hashes nem aceitar diferenças silenciosamente. Nenhuma opção foi aplicada nem houve staging naquela auditoria; a preservação dos bytes originais foi adotada e incorporada à main no commit `70d93f0`.
 
 ### 3.3 Oracle: evidência histórica, não nova consulta
 
@@ -226,11 +228,11 @@ O arquivo data/iniciar_ingestao_noturna.ps1:1–5 contém caminho fixo de outra 
 
 **Não oferecer o runner histórico como comando inofensivo.** reproduzir_eda.py:91 seleciona kernel python3 e :123 regrava o notebook original, além de saídas no lote 2. conciliar_fontes.py e diagnostico_lote3.py dependem de exportações Oracle locais ignoradas e escrevem saídas. Não foram executados. Testes de auditorias antigas que leem backups/exportações não são bateria universal de clone.
 
-O validador estrutural validar_entrega_notebooks.py é seguro com saída nova, porém seu indicador clone_head_suficiente_para_eda verifica presença de caminhos, não compatibilidade de bytes do CSV. Ele retorna todos os insumos presentes neste estado, sem remover o impedimento CRLF/LF.
+O validador estrutural validar_entrega_notebooks.py é seguro com saída nova, porém seu indicador clone_head_suficiente_para_eda verifica presença de caminhos, não compatibilidade de bytes do CSV. Ele retornou todos os insumos presentes na versão auditada, sem remover o impedimento CRLF/LF então existente; a correção de bytes foi integrada posteriormente pelo PR #3.
 
 ### 5.4 Roteiro a incluir na documentação final
 
-Após resolver o contrato de bytes em cópia de entrega, documentar em ordem: checkout identificado → escolha do Python/ambiente específico → requirements correspondente → associação do kernel → validação da fonte/manifesto → testes locais → abertura/execução da EDA em cópia → leitura dos resultados e limitações. Para LSTM, separar inspeção de outputs de nova execução de treino, que requer autorização e evidência próprias.
+Com o contrato de bytes corrigido pelo PR #3, mantém-se o roteiro: checkout identificado → escolha do Python/ambiente específico → requirements correspondente → associação do kernel → validação da fonte/manifesto → testes locais → abertura/execução da EDA em cópia → leitura dos resultados e limitações. Para LSTM, separar inspeção de outputs de nova execução de treino, que requer autorização e evidência próprias.
 
 Comandos de **validação**, já usados ou equivalentes neste lote, a partir da raiz:
 
@@ -241,7 +243,7 @@ python -B -X utf8 -m unittest discover -s tests -p test_suficiencia_eda.py -v
 python -B -X utf8 scripts/auditoria/validar_entrega_notebooks.py
 ~~~
 
-Eles não corrigem o blob LF; sobre a fonte recebida diretamente de HEAD, as guardas de hash continuam falhando. Não foi feita clonagem, instalação nova ou reexecução da EDA para afirmar reprodução integral.
+Esses comandos não corrigem um blob LF incompatível; sobre a fonte recebida diretamente da HEAD auditada em 14/11, as guardas de hash falhavam. Esse blob foi substituído na main pela correção integrada no PR #3. Na auditoria original não foi feita clonagem, instalação nova ou reexecução da EDA para afirmar reprodução integral.
 
 ## 6. .gitignore e inventário de higiene
 
@@ -301,7 +303,7 @@ Verificações adicionais:
 - JSON/nbformat/AST de **48 células Python** dos notebooks: EDA 48 células totais/15 Python; ML 93 totais/33 Python.
 - EDA conserva 58 outputs e oito PNG; ML conserva 92 outputs.
 - Cinco views de widgets ML não possuem estado correspondente salvo. Uma view tem contador nulo; não se declara notebook ML interativo inteiramente reproduzido.
-- Todas as dependências de arquivo obrigatórias da EDA estão em HEAD. O teste específico do blob LF mostra por que isso não certifica clone reproduzível.
+- Todas as dependências de arquivo obrigatórias da EDA estavam na HEAD auditada. O teste específico do blob LF registrou o impedimento de bytes daquele estado, posteriormente resolvido pelo PR #3; presença de caminhos, isoladamente, não certifica reprodução integral.
 - Fonte, derivado e hash do script conferem com o manifesto. O manifesto serializado recalculado é igual ao salvo.
 - No encerramento da auditoria inicial, os 149 arquivos protegidos e o índice Git permaneceram iguais. A métrica histórica operacional e os resultados acadêmicos não foram recalculados. O complemento documental posterior está discriminado na seção 4.2.
 
@@ -352,12 +354,12 @@ Uma proposta de medição a documentar, ainda **não realizada**, é avaliar com
 
 | Ordem | Ação concreta preparada | Responsabilidade sugerida / aceite |
 | --- | --- | --- |
-| P0-1 | Definir representação preservada do CSV e corrigir conjuntamente política Git/guardas necessárias em lote autorizado | Dados/repositório: clone novo confere hashes e valida EDA sem modificar os valores. Preservar a fonte CRLF e a evidência LF histórica. |
+| P0-1 — concluído | Preservação CRLF e exceção de atributos incorporadas à main pelo PR #3, commit 70d93f0 | Hash da fonte e dados tabulares preservados; ensaios de checkout e validadores registrados no relatório da correção. Evidência LF histórica mantida. |
 | P0-2 | Preparar pequena alteração de orquestração/publicação conjunta conforme seção 2.2 | Pipeline: mocks de falha/rollback e mesmos insumos; nenhum DDL/API. Até lá, não anunciar publicação consistente ou executar reprocessamento para demonstração. |
 | P0-3 | Resolver equipe real e a exigência de 3–5 integrantes | Responsáveis acadêmicos: nomes verdadeiros ou exceção formal, com capa/README consistentes. |
 | P0-4 | Produzir PDF único e vídeo obrigatório com links finais | Equipe: conteúdo da rubrica, vídeo ≤5 min acessível, repo privado compartilhado corretamente e prazo confirmado. |
 | P1-1 | Revisar o candidato de README sem substituição automática | Documentação: público/impacto, equipe, ambientes/kernels, comandos seguros, divergências, testes por lote e links. Preservar âncora usada pela frente web. |
-| P1-2 | Preparar avaliação em cópia limpa e ambientes separados, após a correção do CSV | Reprodutibilidade: dependências/plataforma/kernel documentados; testar EDA em cópia sem sobrescrever notebooks históricos. ML em rodada independente autorizada. |
+| P1-2 | Preparar avaliação em cópia limpa e ambientes separados; correção de bytes do CSV já integrada pelo PR #3 | Reprodutibilidade: dependências/plataforma/kernel documentados; testar EDA em cópia sem sobrescrever notebooks históricos. ML em rodada independente autorizada. |
 | P1-3 | Distribuir evidência mínima sanitizada e corrigir referências históricas/links | Auditoria: resumos versionáveis e diferenciação entre “existente local” e “em HEAD”; manter exports/backups excluídos. |
 | P1-4 | Investigar origem das divergências com antecedentes/filtros verificáveis | Dados: prova semântica por fonte, sem transformar zeros/ausências nem editar o Oracle por comparação de chaves. |
 | P1-5 | Receber evidências reais da dashboard e da implantação | Outra frente: capturas/testes/URLs com ambiente e versão; nenhuma alteração React realizada neste lote. |

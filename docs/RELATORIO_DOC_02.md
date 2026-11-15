@@ -145,10 +145,10 @@ Os 158 arquivos preservados incluem código Python, API, React, infraestrutura, 
 
 ## 9. Pendências reais da GS
 
-Continuam abertas, nos respectivos escopos:
+A lista abaixo registra as pendências do fechamento do DOC-02, com atualização da correção CRLF/LF posteriormente integrada pelo PR #3; os demais itens permanecem nos respectivos escopos:
 
 - Evidências e complementação da dashboard 8.1–8.3 pela frente responsável.
-- Compatibilização CRLF/LF para reprodução em clone limpo, sem desabilitar integridade.
+- Compatibilização CRLF/LF: pendência do DOC-02 resolvida posteriormente pelo PR #3, commit `70d93f0`, com os bytes originais e a regra específica de atributos, sem desabilitar integridade; ensaios registrados no [relatório da correção](RELATORIO_CORRECAO_CSV_ACADEMICO.md).
 - Conciliação causal CSV/Oracle e rastreabilidade/publicação comum por rodada.
 - Validação independente dos ambientes, recuperação dos artefatos históricos ML e interação dos widgets.
 - Composição final da equipe/RMs ou exceção formal, PDF único, vídeo de até cinco minutos e URL de demonstração.

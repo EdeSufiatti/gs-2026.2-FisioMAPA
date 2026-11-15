@@ -171,7 +171,7 @@ Foram documentados:
 - Separação entre requisitos mínimos da API e o arquivo operacional amplo.
 - Distinção dos runners históricos que sobrescrevem notebooks ou dependem de evidências ignoradas.
 
-Esses comandos **não foram executados**. A diferença CRLF/LF continua impedindo a validação em clone limpo. O texto manda interromper diante da falha; não oferece conversão automática, relaxamento de hash ou modificação dos dados como solução documental.
+Esses comandos **não foram executados no DOC-01**. Naquele fechamento, a diferença CRLF/LF impedia a validação em clone limpo; a correção foi posteriormente incorporada à main pelo PR #3, commit `70d93f0`, conforme o [relatório técnico](RELATORIO_CORRECAO_CSV_ACADEMICO.md). O texto manda interromper diante de uma falha de integridade; não oferece conversão automática, relaxamento de hash ou modificação dos dados como solução documental.
 
 ## 8. Reservas da dashboard preservadas
 
@@ -203,7 +203,7 @@ A contribuição para ODS 3/meta 3.8 e ODS 10 foi ligada a um protocolo futuro d
 
 | Pendência | Frente / evidência necessária |
 |---|---|
-| CRLF local versus LF versionado | Decisão técnica autorizada sobre representação/validação e teste em cópia limpa; DOC-01 não a resolveu |
+| CRLF local versus LF versionado — resolvido após o DOC-01 | Correção e ensaios registrados no relatório técnico; regra de atributos e bytes originais incorporados à main pelo PR #3, commit 70d93f0 |
 | Conciliação causal CSV/Oracle | Antecedentes, filtros, campos, versões e referências equivalentes |
 | Publicação/linhagem por rodada | Implementação futura coordenada conforme auditoria, incluindo limites de leitura da API |
 | Instalação independente dos ambientes | Validação em cópia nova, com Python/plataforma/kernel/frontend identificados |
@@ -214,7 +214,7 @@ A contribuição para ODS 3/meta 3.8 e ODS 10 foi ligada a um protocolo futuro d
 | PDF acadêmico e vídeo ≤5 minutos | Artefatos finais com conteúdo e links acessíveis; prazo confirmado na plataforma |
 | Impacto social | Protocolo e medição futura com usuários/dados apropriados |
 
-Os documentos anteriores conservam afirmações históricas de arquivos fora de HEAD e de derivado ignorado. O candidato esclarece que os insumos acadêmicos estão hoje no Git, mas o impedimento atual de bytes e a ausência de evidências operacionais seguem abertos. Não se reescreveram auditorias anteriores.
+Os documentos anteriores conservam afirmações históricas de arquivos fora de HEAD e de derivado ignorado. O candidato do DOC-01 esclarecia que os insumos acadêmicos estavam no Git, mas o impedimento de bytes e a ausência de evidências operacionais seguiam abertos naquele momento. O impedimento CRLF/LF foi posteriormente resolvido pelo PR #3; essa integração não comprova as evidências operacionais restantes. As capturas das auditorias anteriores permanecem históricas.
 
 ## 11. Verificações documentais e preservação
 

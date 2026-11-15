@@ -1,14 +1,14 @@
 # Correção do CSV acadêmico — CRLF/LF e reprodutibilidade
 
-Data: **15/11/2026**. Correção preparada para revisão, sem commit, push, Pull Request ou merge.
+Data dos ensaios: **15/11/2026**. **Situação atual: correção incorporada à `main` pelo PR #3, commit `70d93f0`.** A preparação e os ensaios descritos abaixo ocorreram antes dessa integração, sem commit, push, Pull Request ou merge naqueles lotes.
 
-*O relato inicial descreve o encerramento do ensaio de correção. A revisão DOC-04 ao final registra o estado posterior, incluindo a preparação já existente no índice normal.*
+*O diagnóstico e os complementos DOC-04/DOC-05 preservam os estados anteriores ao PR #3, incluindo hashes, evidências e capturas do índice normal. As referências a HEAD/main nesses registros pertencem às versões indicadas, não ao estado atual da main.*
 
 ## Resultado e localização
 
-A incompatibilidade de bytes foi corrigida **no candidato da branch técnica** `fix/csv-academico-bytes`, na worktree `logs/worktrees/csv-academico/`, criada a partir de `main@eda82936a042959db7c9e45f8f7a2d90bf994304` (merge do PR #2). Foram preservados os bytes CRLF correspondentes ao manifesto, sem alterar valores tabulares, ausências ou métricas.
+A incompatibilidade de bytes foi corrigida e **incorporada à `main` pelo [PR #3](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA/pull/3), no commit `70d93f01930e1f45e6e96408633e237581ecdcf3`**. A preparação ocorreu na branch técnica `fix/csv-academico-bytes`, na worktree `logs/worktrees/csv-academico/`, criada a partir de `main@eda82936a042959db7c9e45f8f7a2d90bf994304` (merge do PR #2). Foram preservados os bytes CRLF correspondentes ao manifesto, sem alterar valores tabulares, ausências ou métricas.
 
-O blob candidato e seus checkouts passaram nos validadores. **A correção ainda não faz parte do histórico: uma clonagem normal da main atual continua recebendo o blob LF até uma futura incorporação autorizada.** Não se declara reprodução integral da EDA ou do treinamento.
+O blob da correção e seus checkouts passaram nos validadores nos ensaios anteriores. **A main agora versiona o CSV CRLF e a exceção de atributos; o blob no commit `70d93f0` tem 720.910 bytes e o SHA-256 esperado pelo manifesto.** Esta atualização conferiu o Git e os bytes sem repetir os validadores. Não se declara reprodução integral da EDA ou do treinamento.
 
 ## Diagnóstico anterior à edição
 
@@ -41,15 +41,15 @@ data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv -text !eol
 
 O arquivo local autorizado foi copiado **em modo binário** para a worktree técnica. A origem foi conferida antes e depois e não foi sobrescrita. Não houve reconstrução por serialização CSV, conversão de campos, preenchimento de ausências ou normalização de outros arquivos CSV.
 
-Alterar somente os atributos manteria o blob antigo incorreto. Por isso, o candidato contém também o CSV CRLF correto. Manifesto, derivado, scripts e notebooks já referenciavam esses bytes e não precisaram de alteração.
+Alterar somente os atributos manteria o blob antigo incorreto. Por isso, a correção incorporada à main contém também o CSV CRLF correto. Manifesto, derivado, scripts e notebooks já referenciavam esses bytes e não precisaram de alteração.
 
 ## Integridade comprovada
 
 | Representação | Bytes | Terminadores | SHA-256 |
 |---|---:|---|---|
 | Cópia original preservada | 720.910 | 14.293 CRLF | `376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1` |
-| Blob LF anterior, ainda em HEAD/main | 706.617 | 14.293 LF | `7754032ef6f02b4b1f6cd1f560ee19094c3257ea57c67e752c3696ed132d4dd8` |
-| Blob candidato recuperado por Git | 720.910 | 14.293 CRLF | `376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1` |
+| Blob LF histórico, em main@eda8293 antes do PR #3 | 706.617 | 14.293 LF | `7754032ef6f02b4b1f6cd1f560ee19094c3257ea57c67e752c3696ed132d4dd8` |
+| Blob CRLF recuperado por Git e incorporado no PR #3 | 720.910 | 14.293 CRLF | `376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1` |
 | Checkouts do candidato, nas três configurações | 720.910 | 14.293 CRLF | `376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1` |
 
 A diferença anterior era exatamente **14.293 bytes**, um CR por linha, incluindo o cabeçalho. O candidato não contém CR ou LF isolados; o BOM original foi preservado.
@@ -114,32 +114,32 @@ Evidências locais ignoradas pelo Git: `logs/verificar_correcao_csv_academico.py
 | [.gitattributes](../.gitattributes) | Exceção exata para preservar os bytes da fonte |
 | [CSV acadêmico](../data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv) | Restauração CRLF na cópia candidata, sem alteração tabular |
 | [README](../README.md) | Apenas integridade, reprodução e limitação diretamente afetadas pela correção |
-| [Acompanhamento](ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Atualização da pendência CRLF/LF para candidato validado, aguardando incorporação |
+| [Acompanhamento](ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Registro da correção CRLF/LF validada e incorporada à main pelo PR #3 |
 | RELATORIO_CORRECAO_CSV_ACADEMICO.md | Este registro técnico |
 
 Nenhuma alteração em código operacional, notebooks, manifesto, CSV derivado, modelos, resultados, requirements, .gitignore, React, FastAPI, Oracle, infraestrutura ou relatórios históricos. As seções 8.1–8.3 do README continuam integralmente preservadas.
 
 ## Pendências e limites remanescentes
 
-A correção técnica de bytes está validada para o candidato. **Revisão e futura incorporação autorizada ao histórico Git permanecem pendentes.** A branch técnica conserva o HEAD do merge do PR #2 e alterações locais sem staging no índice normal. O diretório original mantém sua branch e sua modificação local anterior do CSV.
+A correção técnica de bytes e a regra de atributos **já integram o histórico da main desde o PR #3, commit `70d93f0`**. A pendência de incorporação ao Git está encerrada. Os estados anteriores da branch técnica, do índice e do diretório original permanecem documentados no diagnóstico e nos complementos históricos abaixo.
 
 Não foram resolvidas conciliação CSV/Oracle, validação da fonte antecedente, adequação de agosto/2026, ambientes independentes, pesos/scalers históricos, estado dos widgets, publicação conjunta por rodada ou homologação da dashboard/AWS. Essas questões não decorrem da regra de fim de linha.
 
-Não houve EDA completa, execução de células, treinamento, inferência, pipeline, Oracle, rede, comandos AWS, deploy, descarte de alterações, commit, push, Pull Request ou merge.
+Nos ensaios e nesta atualização documental não houve EDA completa, execução de células, treinamento, inferência, pipeline, Oracle, rede, comandos AWS, deploy ou descarte de alterações. Commit, PR e merge da correção ocorreram posteriormente aos ensaios, na integração aqui registrada; não foram executados por esta revisão documental.
 
 ## Revisão DOC-04 — fundamentação, rastreabilidade e conferência final
 
-**Data: 15/11/2026.** Complemento documental e de verificação estática, executado somente na worktree técnica existente. O relato anterior registra o fechamento do ensaio original; as afirmações de índice normal inalterado e ausência de staging pertencem àquele momento.
+**Data: 15/11/2026, antes do PR #3.** Complemento documental e de verificação estática, executado somente na worktree técnica existente. O relato anterior registra o fechamento do ensaio original; as afirmações de índice normal inalterado e ausência de staging pertencem àquele momento. As capturas abaixo são históricas; a correção foi posteriormente incorporada à main no commit `70d93f0`.
 
 ### Estado efetivamente conferido no DOC-04
 
 - Branch: `fix/csv-academico-bytes`; worktree: `logs/worktrees/csv-academico/`.
-- HEAD, main e origin/main permanecem em `eda82936a042959db7c9e45f8f7a2d90bf994304`, conforme referências locais; sem fetch ou publicação.
+- No fechamento do DOC-04, HEAD, main e origin/main permaneciam em `eda82936a042959db7c9e45f8f7a2d90bf994304`, conforme referências locais; sem fetch ou publicação naquele lote.
 - O índice normal **já continha .gitattributes e o CSV preparados antes do DOC-04**. Essa preparação foi preservada; não houve git add, reset, alteração de atributos ou regravação do CSV neste lote.
 - SHA-256 do índice normal na abertura e no encerramento: `c18d1c967f90fee9bb5a4001d16b2751725d4c934982f007b49e8942a1c1f51e`, preservado integralmente.
 - CSV no índice e na worktree: **720.910 bytes, 14.293 CRLF e SHA-256 `376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1`**. Os atributos efetivos e os do índice informam `text: unset` e `eol: unspecified`.
 - A comparação tabular confirmou 14.292 registros, 397 municípios, 36 competências e 3.634 ausências. Índice e worktree coincidem; contra HEAD, a diferença é exclusivamente CRLF/LF. O manifesto conserva os mesmos hashes e os 197 elegíveis.
-- HEAD/main ainda contêm o blob LF anterior, com 706.617 bytes. A preparação no índice não equivale a commit, merge ou correção já disponível na main.
+- Naquele fechamento, HEAD/main ainda continham o blob LF anterior, com 706.617 bytes; a preparação no índice não equivalia à integração. Esse impedimento foi resolvido posteriormente pelo PR #3, com o CSV CRLF incorporado à main.
 
 ### Evidências anteriores reaproveitadas
 
@@ -162,7 +162,7 @@ A relação normativa contextualiza a pertinência do apoio informacional. Não 
 
 A seção **12.1 — Rastreabilidade documental e evidências de auditoria** contém 16 links diretos para arquivos rastreados: as duas auditorias gerais, as auditorias ML/índice dos blocos 3B/3C, DOC-01/02/03, contrato, guia, registro de melhorias, acompanhamento, manifesto e os quatro JSON de evidências selecionados. A primeira coluna de cada linha é um link Markdown relativo; existência, capitalização, rastreamento e destino são conferidos localmente. Não foram criados links para logs, backups ou outros arquivos ignorados.
 
-Dos 15 arquivos indicados para consideração, 14 entram na tabela. **Este relatório de correção ainda é arquivo novo, não rastreado**; sua referência preexistente na seção 6.2 foi preservada, mas ele foi excluído da tabela nova para respeitar a restrição a arquivos disponíveis no histórico Git. Sua inclusão no pacote e eventual ampliação do índice aguardam revisão e incorporação autorizada. Nenhum arquivo foi adicionado ao índice pelo DOC-04.
+Dos 15 arquivos indicados para consideração, 14 entraram na tabela do DOC-04. **Naquele fechamento, este relatório de correção ainda era arquivo novo, não rastreado**; sua referência preexistente na seção 6.2 foi preservada, mas ele foi excluído da tabela nova para respeitar a restrição a arquivos disponíveis no histórico Git. O relatório foi incluído no conjunto e no índice documental no DOC-05 e incorporado à main pelo PR #3. Nenhum arquivo foi adicionado ao índice pelo DOC-04.
 
 Também foram examinados o histórico de integração e o documento de evoluções; suas referências já existentes nas seções 15 e 14 foram mantidas, evitando duplicação na tabela. As descrições distinguem auditorias históricas, verificações locais e resultados acadêmicos.
 
@@ -170,7 +170,7 @@ Também foram examinados o histórico de integração e o documento de evoluçõ
 
 Arquivos editados neste lote: **README.md**, **docs/ACOMPANHAMENTO_ENTREGA_GS_2026_2.md** e **docs/RELATORIO_CORRECAO_CSV_ACADEMICO.md**. Atributos e CSV já preparados foram apenas conferidos. Os demais documentos do índice não foram modificados.
 
-O candidato completo continua com cinco arquivos pendentes: dois técnicos preparados no índice, README e acompanhamento com alterações locais e este relatório novo. A revisão do diff deve distinguir essas alterações anteriores das três edições documentais do DOC-04.
+Ao encerrar o DOC-04, o candidato completo tinha cinco arquivos pendentes: dois técnicos preparados no índice, README e acompanhamento com alterações locais e este relatório novo. A revisão do diff daquele lote distinguia essas alterações anteriores das três edições documentais do DOC-04; esse estado antecede a integração do PR #3.
 
 Permanecem intactos resultados, métricas, coortes, backtesting, arquitetura, instruções de reprodução, evolução/AWS, limitações e reservas 8.1–8.3. O estado da seção 6.2 e do acompanhamento foi ajustado para registrar a preparação anterior no índice, sem declarar resolução na main.
 
@@ -178,7 +178,7 @@ A conferência final aprovou os hashes e o escopo: dos 163 arquivos inventariado
 
 Foram conferidos 93 links locais no README, 11 no acompanhamento e cinco neste relatório, sem destinos ou âncoras ausentes. As 16 entradas novas são links relativos diretos para arquivos rastreados, existentes e não ignorados, com capitalização conferida. As 26 tabelas do README, três do acompanhamento e quatro do relatório têm estrutura consistente. A validação local não declara disponibilidade atual no GitHub privado; a ressalva de timeout do HTML da PNPS permanece registrada acima.
 
-Estado final preservado do Git:
+Estado final preservado do Git no DOC-04, antes do PR #3:
 
 ~~~text
 M  .gitattributes
@@ -194,10 +194,10 @@ A única consulta externa deste lote foi a das fontes normativas oficiais; não 
 
 ## Complemento DOC-05 — conjunto preparado para revisão
 
-Referência: 15/11/2026. Este complemento não modifica os registros dos ensaios anteriores. O relatório passa a integrar o conjunto selecionado para versionamento e o índice documental da seção 12.1 do README; as referências anteriores a arquivo não rastreado descrevem o estado daqueles fechamentos.
+Referência: 15/11/2026, antes do PR #3. Este complemento não modifica os registros dos ensaios anteriores. No DOC-05, o relatório passou a integrar o conjunto selecionado para versionamento e o índice documental da seção 12.1 do README; as referências anteriores a arquivo não rastreado descrevem o estado daqueles fechamentos. Sua integração à main ocorreu posteriormente pelo PR #3.
 
 Foi corrigida uma referência textual de evidência que combinava indevidamente `logs/` com um caminho absoluto do Windows; o endereço agora é relativo à worktree. Os arquivos de evidência, seus resultados e os identificadores dos objetos Git não foram alterados.
 
-O CSV e a regra específica de atributos continuam com os mesmos bytes e blobs já preparados antes do DOC-05. O SHA-256 esperado permanece `376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1`, sem regravação do CSV, alteração do manifesto, repetição de validadores ou novos testes científicos. A preparação dos documentos no índice não altera esses resultados nem incorpora a correção à main.
+O CSV e a regra específica de atributos mantiveram no DOC-05 os mesmos bytes e blobs já preparados anteriormente. O SHA-256 esperado permanece `376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1`, sem regravação do CSV, alteração do manifesto, repetição de validadores ou novos testes científicos naquele lote. A preparação documental não incorporou a correção à main naquele momento; a integração foi concluída pelo PR #3, no commit `70d93f0`.
 
-A revisão editorial, a análise de atribuições históricas, a higiene do repositório e o impedimento de sincronização direta do README estão no [relatório DOC-05](RELATORIO_DOC_05.md). O README da raiz foi preservado; a incorporação definitiva deve ocorrer por integração Git autorizada, sem cópia manual para substituir commit/merge.
+A revisão editorial, a análise de atribuições históricas, a higiene do repositório e o impedimento de sincronização direta do README existente à época estão no [relatório DOC-05](RELATORIO_DOC_05.md). O README da raiz foi preservado naquele lote; sua versão consolidada foi posteriormente incorporada à main pela integração Git do PR #3.

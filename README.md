@@ -268,7 +268,7 @@ Ausência é campo vazio, não zero: a fonte tem 10.658 valores positivos e nenh
 
 **Preservação no Git:** a exceção específica `data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv -text !eol` em [.gitattributes](.gitattributes) impede conversões automáticas dessa fonte de **720.910 bytes, com quebras CRLF**. A política global dos demais arquivos permanece preservada. O CSV derivado continua em LF; manifesto, hashes esperados, scripts e notebooks não foram alterados.
 
-O blob candidato e três checkouts vazios, com `core.autocrlf=false`, `true` e `input`, preservaram o hash acima e passaram nos validadores de qualidade e entrega dos notebooks, sem executar células. A igualdade tabular com a versão LF anterior foi comprovada. O [relatório da correção](docs/RELATORIO_CORRECAO_CSV_ACADEMICO.md) registra o ensaio e os limites. **A regra de atributos e o CSV já estão preparados no índice da branch técnica, mas a correção ainda aguarda revisão e incorporação ao histórico Git; commits anteriores contêm o blob LF incompatível.** A validação dos arquivos não comprova execução integral da EDA ou reprodução do treinamento.
+Nos ensaios da correção, o blob e três checkouts vazios, com `core.autocrlf=false`, `true` e `input`, preservaram o hash acima e passaram nos validadores de qualidade e entrega dos notebooks, sem executar células. A igualdade tabular com a versão LF anterior foi comprovada. O [relatório da correção](docs/RELATORIO_CORRECAO_CSV_ACADEMICO.md) registra o ensaio e os limites. **A regra de atributos e o CSV com os bytes originais foram incorporados à `main` pelo [PR #3](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA/pull/3), no commit `70d93f0`; o blob LF incompatível pertence ao histórico anterior à correção.** A validação dos arquivos não comprova execução integral da EDA ou reprodução do treinamento.
 
 ### 6.3 Diferenças entre CSV e Oracle
 
@@ -503,7 +503,7 @@ python -B -X utf8 scripts/qualidade_datasus_csv.py --validar-apenas
 python -B -X utf8 scripts/auditoria/validar_entrega_notebooks.py
 ~~~
 
-O primeiro validador confere a fonte e os critérios de qualidade sem gravar; o segundo confere estrutura dos notebooks e os hashes de fonte, derivado e script contra o manifesto, sem executar células. **Se o hash divergir da referência da seção 6.2, interromper, sem converter dados ou desabilitar a guarda.** A correção de representação foi validada em checkout isolado do candidato, mantendo essas verificações estritas.
+O primeiro validador confere a fonte e os critérios de qualidade sem gravar; o segundo confere estrutura dos notebooks e os hashes de fonte, derivado e script contra o manifesto, sem executar células. **Se o hash divergir da referência da seção 6.2, interromper, sem converter dados ou desabilitar a guarda.** A correção de representação foi validada em checkout isolado antes de sua integração à `main` no PR #3, mantendo essas verificações estritas.
 
 ### 10.5 Abertura, ordem de execução e resultados históricos
 
@@ -592,7 +592,7 @@ Isso não representa a bateria completa de 180; os testes de qualidade dependem 
 
 ### 12.1 Rastreabilidade documental e evidências de auditoria
 
-Este índice reúne os documentos e as evidências do conjunto preparado para revisão. Datas, versões e resultados pertencem aos respectivos registros; auditorias históricas e verificações locais não substituem resultados científicos nem homologação integrada.
+Este índice reúne os documentos e as evidências versionados no projeto. Datas, versões e resultados pertencem aos respectivos registros; auditorias históricas e verificações locais não substituem resultados científicos nem homologação integrada.
 
 | Arquivo ou documento | Finalidade | Evidência ou informação disponível |
 |---|---|---|
@@ -606,16 +606,16 @@ Este índice reúne os documentos e as evidências do conjunto preparado para re
 | [Contrato de dados e interpretação](docs/CONTRATO_DADOS_E_INTERPRETACAO.md) | Definições e proposta de rastreabilidade | Unidades, períodos, denominadores, índice relativo e contrato mínimo de linhagem; não comprova vínculo dos modelos legados. |
 | [Guia de interpretação para o gestor](docs/GUIA_INTERPRETACAO_GESTOR.md) | Orientação de leitura e investigação | Encaminhamentos documentais e distinções entre produção, disponibilidade de dados e necessidade clínica. |
 | [Registro de melhorias](docs/REGISTRO_MELHORIAS_GEORGIA.md) | Histórico de implementação e validação | Decisões, alterações e testes registrados nos respectivos lotes, sem renovar os resultados. |
-| [Acompanhamento da entrega](docs/ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Controle corrente das pendências | Artefatos acadêmicos, acesso, evidências da dashboard e estado da correção CSV antes da integração. |
+| [Acompanhamento da entrega](docs/ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Controle corrente das pendências | Artefatos acadêmicos, acesso, evidências da dashboard e registro da correção CSV integrada à main. |
 | [Manifesto de qualidade](data/qualidade_datasus/manifesto_qualidade.json) | Identidade e regras da camada CSV | Hashes de fonte, derivado e script; contagens, critérios de qualidade e seleção dos 197 municípios. |
 | [verificacoes.json](docs/evidencias_auditoria_gs_2026_2/verificacoes.json) | Verificações locais da auditoria de 14/11 | Comandos/resultados de testes, sintaxe, hashes e diagnóstico CRLF/LF daquela versão; sem Oracle, rede ou treinamento. |
 | [fechamento.json](docs/evidencias_auditoria_gs_2026_2/fechamento.json) | Fechamento histórico da auditoria | Total de 180 testes, preservação de arquivos e índice, hashes de artefatos na data do registro. |
 | [reproducao_links.json](docs/evidencias_auditoria_gs_2026_2/reproducao_links.json) | Inventário histórico de dependências e links | Distingue caminhos presentes no Git e evidências apenas locais; registra o impedimento de bytes existente naquele momento. |
 | [Validação estrutural dos notebooks](docs/evidencias_auditoria_gs_2026_2/notebooks/validacao.json) | Verificação local sem executar células | Estrutura, sintaxe, outputs, hashes do manifesto e limitações dos widgets; não certifica interação ou novo desempenho. |
-| [Relatório da correção do CSV](docs/RELATORIO_CORRECAO_CSV_ACADEMICO.md) | Integridade e reprodução do arquivo acadêmico | Regra de atributos, hashes, igualdade tabular e ensaios de checkout; correção ainda sem integração na main. |
-| [Consolidação e higiene DOC-05](docs/RELATORIO_DOC_05.md) | Revisão editorial e preparação do conjunto de arquivos | Inventário de higiene, atribuições históricas preservadas, estado das worktrees e pendências antes da publicação. |
+| [Relatório da correção do CSV](docs/RELATORIO_CORRECAO_CSV_ACADEMICO.md) | Integridade e reprodução do arquivo acadêmico | Regra de atributos, hashes, igualdade tabular e ensaios de checkout; correção incorporada à main pelo PR #3. |
+| [Consolidação e higiene DOC-05](docs/RELATORIO_DOC_05.md) | Histórico da revisão editorial e preparação do conjunto de arquivos | Inventário de higiene, atribuições históricas preservadas e estado das worktrees antes do PR #3, com atualização posterior da integração. |
 
-O relatório da correção do CSV e a consolidação DOC-05 integram o conjunto preparado para versionamento. Arquivos ignorados em `logs/` não são destinos deste índice. A disponibilização das alterações no GitHub depende de integração posterior autorizada.
+O relatório da correção do CSV e a consolidação DOC-05 estão versionados na `main` desde a integração do PR #3, no commit `70d93f0`. Arquivos ignorados em `logs/` não são destinos deste índice.
 
 ## 13. Limitações metodológicas
 
@@ -623,7 +623,7 @@ O relatório da correção do CSV e a consolidação DOC-05 integram o conjunto 
 - **Coortes e comparação:** os grupos de 130, 172 e 197 respondem a perguntas diferentes. Completude favorece registros contínuos; resultados de uma coorte não representam automaticamente toda a região ou o estado.
 - **Tempo e denominadores:** processamento difere de atendimento; agosto/2026 é analisado separadamente. Não há denominadores acadêmicos harmonizados para taxas populacionais/oferta.
 - **Predição:** teste principal de três meses, janelas sobrepostas, sensibilidade a escalas e erro municipal; backtesting e três sementes são explorações, sem garantia de generalização ou intervalos calibrados.
-- **Reprodução e integração:** correção CRLF/LF validada no candidato, ainda aguardando incorporação revisada ao Git; pesos/scalers históricos não identificados, widgets sem estado completo e ausência de rodada comum persistida. A homologação da dashboard e a disponibilidade de implantação não foram atestadas.
+- **Reprodução e integração:** a correção CRLF/LF foi incorporada à `main` no commit `70d93f0`; permanecem as limitações de pesos/scalers históricos não identificados, widgets sem estado completo e ausência de rodada comum persistida. A homologação da dashboard e a disponibilidade de implantação não foram atestadas.
 
 Esses limites definem o alcance das evidências. A próxima seção organiza como investigá-los e ampliar a utilidade do projeto.
 

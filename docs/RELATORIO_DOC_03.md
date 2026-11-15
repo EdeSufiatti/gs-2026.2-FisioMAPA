@@ -37,7 +37,7 @@ Foi criado um acompanhamento específico porque os relatórios existentes regist
 - PDF único, conteúdo obrigatório, códigos legíveis, vídeo obrigatório e links de entrega.
 - URL canônica, visibilidade privada e acesso aceito de `fiap-tutoria`.
 - Prazo oficial na plataforma, congelamento e marcos internos de 17/11, 18/11 e 19/11, sem apresentá-los como prazo oficial.
-- Pendências de dashboard, CRLF/LF, conciliação CSV/Oracle, publicação por rodada e artefatos/interação acadêmicos.
+- Pendências registradas no DOC-03: dashboard, CRLF/LF, conciliação CSV/Oracle, publicação por rodada e artefatos/interação acadêmicos. A correção CRLF/LF foi posteriormente incorporada à main pelo PR #3, commit `70d93f0`, conforme o [relatório da correção](RELATORIO_CORRECAO_CSV_ACADEMICO.md); os demais itens não foram encerrados por essa integração.
 
 O README conserva ODS, método de mensuração proposto, referências úteis ao avaliador, trabalho coletivo, segurança e créditos. O campo de vídeo e a ressalva da URL permanecem na abertura, conforme solicitado.
 
