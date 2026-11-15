@@ -31,7 +31,13 @@ A gestão pública da fisioterapia no SUS precisa acompanhar a produção dos se
 
 O **FisioMAPA** é uma prova de conceito que reúne tratamento de dados, análise exploratória e avaliação de previsões para estudar a produção ambulatorial de fisioterapia no Paraná. A proposta é transformar séries administrativas em evidências consultáveis, identificando território, período, magnitude da mudança e disponibilidade dos registros. Essas informações permitem formular perguntas para equipes locais, selecionar casos para conferência e acompanhar sua evolução no planejamento público.
 
-**Pergunta orientadora:** Como a análise territorial e temporal da produção ambulatorial de fisioterapia, associada a métodos de Inteligência Artificial, pode produzir evidências para apoiar o planejamento e o monitoramento dos serviços públicos de saúde no Paraná?
+### Fundamentação legal e contribuição para o SUS
+
+A [Lei nº 8.080/1990](https://www.planalto.gov.br/ccivil_03/leis/l8080.htm), que regulamenta o Sistema Único de Saúde (SUS), estabelece princípios e diretrizes como a integralidade da assistência, a utilização de informações epidemiológicas para orientar prioridades e a regionalização dos serviços de saúde. A [Política Nacional de Promoção da Saúde (PNPS)](https://bvsms.saude.gov.br/bvs/publicacoes/politica_nacional_promocao_saude.pdf) complementa esse referencial ao valorizar a equidade, a territorialidade e a produção de conhecimentos que subsidiem decisões em saúde.
+
+Alinhado a essas diretrizes, o FisioMAPA é uma Prova de Conceito orientada a dados que utiliza registros públicos do SUS para analisar a produção ambulatorial de fisioterapia nos municípios do Paraná. Por meio de análises exploratórias, comparações territoriais e temporais e avaliação de métodos preditivos de Inteligência Artificial, o projeto identifica padrões de produção, variações entre períodos e diferenças entre municípios. Seus resultados oferecem informações estruturadas, rastreáveis e verificáveis, com potencial para subsidiar o monitoramento territorial, a investigação de mudanças na produção registrada e o planejamento dos serviços de fisioterapia no SUS.
+
+**Pergunta orientadora:** Como a análise territorial e temporal dos registros de produção ambulatorial de fisioterapia, associada à avaliação de métodos de Inteligência Artificial, pode gerar evidências para subsidiar o monitoramento da produção registrada e o planejamento dos serviços de fisioterapia no SUS do Paraná?
 
 A base acadêmica reúne **397 municípios, 14.292 registros e 36 competências mensais, de setembro/2023 a agosto/2026**. A variável analisada é a **quantidade de procedimentos ambulatoriais aprovados**: uma pessoa pode realizar vários procedimentos; esse volume não representa pacientes únicos, demanda reprimida ou necessidade clínica não atendida.
 
@@ -40,7 +46,7 @@ As realizações documentadas incluem:
 - **Análise temporal e territorial:** comparação de períodos equivalentes, resultados municipais e das dez mesorregiões históricas do IBGE, com identificação de mudanças expressivas e concentração da produção. Os períodos, coortes e valores estão na seção 4.
 - **Avaliação preditiva:** comparação entre média móvel, Ridge e LSTM, com teste retrospectivo e experimentos de backtesting. A média móvel apresentou os menores erros no teste principal; a seção 5 apresenta as métricas e os demais recortes.
 - **Exploração acadêmica:** Painel de Confiabilidade Territorial no notebook LSTM, com disponibilidade histórica e evidências de avaliação por município. A interação ao reabrir o notebook ainda requer validação, conforme a seção 5.4.
-- **Componentes operacionais:** arquitetura com Oracle, FastAPI e React, descrita na seção 7. A validação integrada da interface e as evidências de demonstração dependem da frente responsável pela dashboard, nas reservas da seção 8.
+- **Componentes operacionais:** arquitetura com Oracle, FastAPI e React, descrita na seção 7. A validação integrada da interface e as evidências de demonstração permanecem pendentes, conforme as reservas da seção 8.
 
 A trilha acadêmica combina Python, análise de qualidade, visualização e Machine Learning; a trilha operacional organiza a persistência e o acesso aos produtos pela aplicação. A contribuição demonstrada é a análise auditável dos registros e dos erros dos modelos. Seu uso pode apoiar monitoramento e investigação territorial; efeitos sobre acesso, tempo de espera ou trabalho das equipes dependem de avaliação própria.
 
@@ -79,7 +85,7 @@ O projeto aplica tecnologia a uma necessidade concreta da gestão pública: inte
 
 A escolha de **Python/pandas/NumPy** atende ao tratamento e à análise; **Matplotlib** apresenta resultados estáticos da EDA; **scikit-learn e TensorFlow/Keras** permitem comparar referências simples e rede recorrente; **Plotly/ipywidgets** suportam exploração acadêmica; **Oracle/SQL, FastAPI e React** compõem a trilha operacional. A pertinência está no uso combinado dessas ferramentas, sem necessidade de implementar todas as tecnologias exemplificadas pelo enunciado.
 
-No ecossistema proposto, equipes de informação conferem os registros; gestores e serviços contextualizam mudanças e fluxos; pesquisadores avaliam métodos; a frente da interface prepara a apresentação operacional. A ampliação do impacto depende dessa colaboração e da validação de utilidade com os usuários.
+No ecossistema proposto, equipes de informação conferem os registros, gestores e serviços contextualizam mudanças e fluxos, e pesquisadores avaliam métodos. A ampliação do impacto depende dessa colaboração, dos testes integrados da aplicação e da validação de utilidade com os usuários.
 
 ## 3. Componentes implementados
 
@@ -89,7 +95,7 @@ No ecossistema proposto, equipes de informação conferem os registros; gestores
 | EDA e QD-01 | [Notebook EDA](notebooks/01_crisp_dm_eda.ipynb) e [suficiencia_eda.py](scripts/auditoria/suficiencia_eda.py) | Análises temporais, municipais e das dez mesorregiões; oito PNG e tabela de 397 encaminhamentos preservados |
 | Experimentação preditiva | [Notebook LSTM](notebooks/02_treinamento_lstm_auditoria.ipynb) | Treinamento e avaliações históricos de média móvel, Ridge e LSTM, com grupos e períodos identificados |
 | Painéis acadêmicos | Seções 18 e 21 do notebook LSTM | Código e saídas preservadas; interação ao reabrir ainda exige validação |
-| Fluxo operacional | [Pipeline](src/pipeline.py), [persistência](src/db/persistencia.py), [API](src/api/app.py) e [web/](web/) | Componentes existentes; funcionalidades e evidências da dashboard permanecem reservadas à frente responsável |
+| Fluxo operacional | [Pipeline](src/pipeline.py), [persistência](src/db/persistencia.py), [API](src/api/app.py) e [web/](web/) | Componentes existentes; documentação funcional e evidências da dashboard em complementação (seção 8) |
 | Interpretação dos indicadores | [Contrato](docs/CONTRATO_DADOS_E_INTERPRETACAO.md) e [guia do gestor](docs/GUIA_INTERPRETACAO_GESTOR.md) | Definem unidades, períodos, denominadores e limites do índice experimental |
 
 Implementação documentada, testes locais e homologação integrada são evidências distintas. O estado de cada uma está indicado nas seções 8 e 12.
@@ -244,7 +250,7 @@ O CSV declara **mês de processamento e município de residência**, conforme pr
 
 A EDA acadêmica usa produção em unidades absolutas. Referências municipais compatíveis de população, envelhecimento, vínculos SUS, jornada e capacidade não estão disponíveis como denominadores certificados para essas análises.
 
-### 6.2 Integridade local e pendência de clone
+### 6.2 Integridade e preservação dos bytes
 
 Arquivos de entrada versionados:
 
@@ -252,7 +258,7 @@ Arquivos de entrada versionados:
 - [CSV derivado de qualidade](data/qualidade_datasus/FisioMAPA_SIA_2023_09_a_2026_08_qualidade.csv).
 - [Manifesto de qualidade](data/qualidade_datasus/manifesto_qualidade.json).
 
-A integridade local confirma **14.292 registros, 397 municípios, 36 competências, 3.634 ausências e 197 elegíveis** ao experimento principal. O hash local é:
+A integridade da fonte confirma **14.292 registros, 397 municípios, 36 competências, 3.634 ausências e 197 elegíveis** ao experimento principal. O hash de referência é:
 
 ~~~text
 376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1
@@ -260,7 +266,9 @@ A integridade local confirma **14.292 registros, 397 municípios, 36 competênci
 
 Ausência é campo vazio, não zero: a fonte tem 10.658 valores positivos e nenhum zero numérico observado. Flórida e Rio Bom não constam do CSV. Agosto/2026 permanece na fonte e é examinado separadamente; sua adequação à modelagem não foi comprovada por volume baixo.
 
-**Pendência aberta:** a cópia local tem 720.910 bytes e CRLF; o blob de HEAD tem 706.617 bytes e LF, SHA-256 `7754032ef6f02b4b1f6cd1f560ee19094c3257ea57c67e752c3696ed132d4dd8`. A auditoria comprovou diferença apenas nas quebras, mas a validação estrita e a primeira carga da EDA exigem o hash CRLF. **A reprodução integral em clone limpo continua bloqueada.** A compatibilização da representação dos bytes continua pendente, sem alteração dos dados ou das guardas de integridade.
+**Preservação no Git:** a exceção específica `data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv -text !eol` em [.gitattributes](.gitattributes) impede conversões automáticas dessa fonte de **720.910 bytes, com quebras CRLF**. A política global dos demais arquivos permanece preservada. O CSV derivado continua em LF; manifesto, hashes esperados, scripts e notebooks não foram alterados.
+
+O blob candidato e três checkouts vazios, com `core.autocrlf=false`, `true` e `input`, preservaram o hash acima e passaram nos validadores de qualidade e entrega dos notebooks, sem executar células. A igualdade tabular com a versão LF anterior foi comprovada. O [relatório da correção](docs/RELATORIO_CORRECAO_CSV_ACADEMICO.md) registra o ensaio e os limites. **A regra de atributos e o CSV já estão preparados no índice da branch técnica, mas a correção ainda aguarda revisão e incorporação ao histórico Git; commits anteriores contêm o blob LF incompatível.** A validação dos arquivos não comprova execução integral da EDA ou reprodução do treinamento.
 
 ### 6.3 Diferenças entre CSV e Oracle
 
@@ -310,7 +318,7 @@ A trilha operacional segue fontes públicas → ingestão → Oracle FIAP → tr
 
 Os recortes distinguem Sudoeste histórico, Paraná, processamento regional e cadastro Brasil; não demonstram série nacional de produção. Microdados DBC/DBF são processados em armazenamento temporário. O banco operacional é Oracle FIAP; a infraestrutura AWS não cria equivalência com um banco RDS.
 
-**Pendência já auditada:** previsões e índice são persistidos separadamente, sem identificador comum de rodada; arquivos de modelos/métricas também não compõem uma transação única. A [auditoria da pipeline](docs/AUDITORIA_PIPELINE_GS_2026_2.md) descreve a proposta mínima e os limites de leitura da API. A correção permanece proposta, sem implementação.
+A persistência das previsões e do índice ocorre em operações separadas, sem um identificador comum de execução. Os arquivos de modelos e métricas também não integram uma transação única. Essas características constituem limitações de rastreabilidade da arquitetura atual, documentadas na [auditoria da pipeline](docs/AUDITORIA_PIPELINE_GS_2026_2.md), que apresenta possibilidades de aprimoramento. A publicação consistente e os limites de leitura da API ainda requerem correção e validação.
 
 ### 7.3 Índice comparativo experimental
 
@@ -322,23 +330,23 @@ Esse indicador é relativo ao conjunto analisado e não foi validado como medida
 
 **Interface oficial:** SPA React + Vite + Leaflet em `web/`, consumindo FastAPI em `src/api/`. O Streamlit em `src/dashboard/` é um componente legado, mantido para rastreabilidade, não a interface oficial. Ver [registro do legado](src/dashboard/README_LEGADO.md).
 
-A implementação, a validação funcional e a documentação da dashboard React pertencem à frente responsável pela interface. As seções **8.1, 8.2 e 8.3 estão reservadas à complementação por essa frente**. A aprovação do README definitivo depende da incorporação das evidências e da conferência de sua consistência com a aplicação. O Painel de Confiabilidade Territorial pertence ao notebook acadêmico, conforme a seção 5.4.
+As seções **8.1, 8.2 e 8.3 permanecem reservadas à documentação funcional, aos testes integrados e às evidências de publicação da dashboard React**. A aprovação do README definitivo depende dessas evidências e da conferência de sua consistência com a aplicação. O Painel de Confiabilidade Territorial pertence ao notebook acadêmico, conforme a seção 5.4.
 
 ### 8.1 Funcionalidades e contrato visual
 
-*Espaço reservado — documentação funcional em complementação pela frente da dashboard.*
+*Espaço reservado — documentação funcional em complementação.*
 
 Conteúdo previsto: funcionalidades efetivamente verificadas no React e nas respostas da API, incluindo filtros, mapa, indicadores, séries temporais, previsões e tratamento visual de ausências e erros.
 
 ### 8.2 Evidências da dashboard
 
-*Espaço reservado — evidências em complementação pela frente da dashboard.*
+*Espaço reservado — evidências em complementação.*
 
 Conteúdo previsto: capturas reais da aplicação e resultados dos testes integrados, cobrindo navegação, filtros, mapa, detalhes municipais, séries, ausências e falhas. As evidências deverão identificar data, ambiente, versão ou commit, origem dos dados e resultado observado.
 
 ### 8.3 Publicação e demonstração
 
-*Espaço reservado — publicação e demonstração em complementação pela frente da dashboard.*
+*Espaço reservado — publicação e demonstração em complementação.*
 
 Conteúdo previsto: URL validada de demonstração, ambiente de publicação, versão ou commit, data de verificação e referências das evidências de funcionamento.
 
@@ -406,7 +414,7 @@ Ingestão, reprocessamento, administração de schema, exportação de snapshot 
 |---|---|
 | Ler resultados acadêmicos | Abrir os notebooks sem executar células; EDA tem gráficos PNG e tabelas; LSTM tem tabelas estáticas na seção 23 |
 | Validar estrutura e arquivos | Usar o ambiente EDA e os validadores locais abaixo; não inicia kernel nem treinamento |
-| Executar a EDA novamente | Somente após validação dos arquivos e solução autorizada do impedimento CRLF/LF, em cópia separada |
+| Executar a EDA novamente | Após validação dos arquivos e conferência do contrato de bytes da seção 6.2, em cópia separada |
 | Executar o protocolo LSTM | Nova rodada de treinamento, com ambiente ML, autorização e registro de resultados próprios |
 | Recuperar exatamente o ajuste histórico | Pesos/scalers identificados como pertencentes ao experimento não foram localizados; o joblib operacional não comprova esse vínculo |
 
@@ -495,12 +503,12 @@ python -B -X utf8 scripts/qualidade_datasus_csv.py --validar-apenas
 python -B -X utf8 scripts/auditoria/validar_entrega_notebooks.py
 ~~~
 
-O primeiro validador confere a fonte e os critérios de qualidade sem gravar; o segundo confere estrutura dos notebooks e os hashes de fonte, derivado e script contra o manifesto, sem executar células. **Se a fonte vier do blob LF de HEAD, a validação falhará como documentado na seção 6.2: interromper, sem converter dados ou desabilitar a guarda.**
+O primeiro validador confere a fonte e os critérios de qualidade sem gravar; o segundo confere estrutura dos notebooks e os hashes de fonte, derivado e script contra o manifesto, sem executar células. **Se o hash divergir da referência da seção 6.2, interromper, sem converter dados ou desabilitar a guarda.** A correção de representação foi validada em checkout isolado do candidato, mantendo essas verificações estritas.
 
 ### 10.5 Abertura, ordem de execução e resultados históricos
 
 1. Para leitura imediata, abrir os dois notebooks sem executar. Consultar na EDA as seções 4.6 e 6; na LSTM, as seções 19, 22.5/22.8 e 23.
-2. Para futura execução da EDA, resolver antes o contrato de bytes em lote autorizado e obter validação bem-sucedida. Salvar uma cópia com nome novo, por exemplo em `logs/notebooks-copias/`, mantendo o diretório de trabalho na raiz ou em uma subpasta do projeto.
+2. Para futura execução da EDA, conferir o contrato de bytes da seção 6.2 e obter validação bem-sucedida. Salvar uma cópia com nome novo, por exemplo em `logs/notebooks-copias/`, mantendo o diretório de trabalho na raiz ou em uma subpasta do projeto.
 3. Selecionar nessa cópia o kernel EDA criado; executar as **15 células Python em ordem**, desde carga/qualidade até verificação final. Conferir erros, períodos, coortes e figuras e salvar a nova evidência separadamente.
 4. A LSTM tem **33 células Python**; a execução integral inclui treinamento, backtesting e outras avaliações. A leitura dos resultados preservados não exige executá-las. Uma nova rodada deve percorrer o protocolo em ordem, com planejamento e autorização próprios.
 5. Não executar células de treino apenas para restaurar um widget. O estado incompleto exige investigação própria; a recuperação da interação não foi demonstrada.
@@ -514,7 +522,7 @@ FisioMAPA/
 ├── README.md                         # Apresentação e instruções do projeto
 ├── AWS_COLOCAR.md                   # Referência de implantação
 ├── .env.example
-├── config/                         # Contrato de frentes/entregas
+├── config/                         # Critérios de entrega por componente
 ├── data/
 │   ├── eda/                        # CSV acadêmico
 │   └── qualidade_datasus/          # Derivado e manifesto
@@ -562,16 +570,16 @@ A **auditoria de pipeline de 14/11/2026** registrou **180 testes locais aprovado
 | Integração da persistência com conexões falsas | 13 |
 | **Total** | **180** |
 
-Nomes exatos, comandos, saídas e limites constam no [relatório da auditoria](docs/AUDITORIA_PIPELINE_GS_2026_2.md) e em [verificacoes.json](docs/evidencias_auditoria_gs_2026_2/verificacoes.json). As execuções históricas de 56, 388, 177 e 23 pertencem a outros blocos/lotes; não são somadas a esse total.
+Os comandos, as saídas e os limites dessa execução constam no índice documental da seção 12.1. Contagens de testes de outros lotes não são somadas a esse total.
 
 | Tipo de evidência | O que sustenta |
 |---|---|
 | Verificação estática | Sintaxe, estrutura, caminhos, hashes e conteúdo documental; não demonstra interação |
 | Testes locais/unitários | Contratos de software e casos controlados, com banco falso quando necessário |
 | Avaliação acadêmica dos modelos | Erros retrospectivos nas coortes e períodos descritos na seção 5 |
-| Homologação integrada | Comportamento da aplicação, API/React, banco e publicação; pendente das evidências da frente responsável |
+| Homologação integrada | Comportamento da aplicação, API/React, banco e publicação; testes integrados e evidências ainda pendentes |
 
-A auditoria anterior verificou 75 arquivos Python e 48 células Python dos notebooks sem executá-los. A EDA preserva 58 outputs e oito PNG; a LSTM, 92 outputs. A [consolidação documental](docs/RELATORIO_DOC_01.md) conferiu resultados descritivos e referências, **sem repetir os testes ou renovar as métricas**.
+A verificação estática anterior abrangeu 75 arquivos Python e 48 células Python dos notebooks, sem executá-los. A EDA preserva 58 outputs e oito PNG; a LSTM, 92 outputs. Os relatórios documentais do índice registram a conferência das referências, sem renovar as métricas.
 
 Para uma futura conferência dirigida, no ambiente EDA, comandos existentes incluem:
 
@@ -582,13 +590,40 @@ python -B -X utf8 -m unittest discover -s tests -p test_suficiencia_eda.py -v
 
 Isso não representa a bateria completa de 180; os testes de qualidade dependem dos bytes CRLF esperados. Não usar descoberta indiscriminada de testes históricos como garantia de clone, pois alguns leem evidências locais não versionadas.
 
+### 12.1 Rastreabilidade documental e evidências de auditoria
+
+Este índice reúne os documentos e as evidências do conjunto preparado para revisão. Datas, versões e resultados pertencem aos respectivos registros; auditorias históricas e verificações locais não substituem resultados científicos nem homologação integrada.
+
+| Arquivo ou documento | Finalidade | Evidência ou informação disponível |
+|---|---|---|
+| [Auditoria da pipeline](docs/AUDITORIA_PIPELINE_GS_2026_2.md) | Diagnóstico técnico de 14/11/2026 | Contratos entre etapas, persistência separada, reprodução e limites da auditoria. |
+| [Auditoria consolidada dos dados](docs/AUDITORIA_CONSOLIDADA_DADOS.md) | Histórico dos lotes de dados e avaliação acadêmica | Coortes, QD-01, diferenças CSV/Oracle, resultados preservados e pendências de cada fechamento. |
+| [Auditoria de Machine Learning — Bloco 3B](docs/AUDITORIA_ML_BLOCO3B.md) | Histórico metodológico da trilha operacional | Separação temporal, normalização, identidade dos modelos e distinção entre avaliação e previsão; não substitui o experimento acadêmico. |
+| [Auditoria do índice — Bloco 3C](docs/AUDITORIA_INDICE_BLOCO3C.md) | Histórico da validação do indicador experimental | Fórmula, denominadores, ausências e limites de interpretação; não certifica necessidade assistencial. |
+| [Relatório DOC-01](docs/RELATORIO_DOC_01.md) | Histórico da consolidação documental | Conferências de resultados e reprodução que fundamentaram o README candidato daquela etapa. |
+| [Relatório DOC-02](docs/RELATORIO_DOC_02.md) | Histórico da promoção do README | Substituição controlada do documento principal, verificações locais e referências históricas preservadas. |
+| [Relatório DOC-03](docs/RELATORIO_DOC_03.md) | Histórico da revisão editorial | Organização da apresentação, preservação técnica e reservas da dashboard. |
+| [Contrato de dados e interpretação](docs/CONTRATO_DADOS_E_INTERPRETACAO.md) | Definições e proposta de rastreabilidade | Unidades, períodos, denominadores, índice relativo e contrato mínimo de linhagem; não comprova vínculo dos modelos legados. |
+| [Guia de interpretação para o gestor](docs/GUIA_INTERPRETACAO_GESTOR.md) | Orientação de leitura e investigação | Encaminhamentos documentais e distinções entre produção, disponibilidade de dados e necessidade clínica. |
+| [Registro de melhorias](docs/REGISTRO_MELHORIAS_GEORGIA.md) | Histórico de implementação e validação | Decisões, alterações e testes registrados nos respectivos lotes, sem renovar os resultados. |
+| [Acompanhamento da entrega](docs/ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Controle corrente das pendências | Artefatos acadêmicos, acesso, evidências da dashboard e estado da correção CSV antes da integração. |
+| [Manifesto de qualidade](data/qualidade_datasus/manifesto_qualidade.json) | Identidade e regras da camada CSV | Hashes de fonte, derivado e script; contagens, critérios de qualidade e seleção dos 197 municípios. |
+| [verificacoes.json](docs/evidencias_auditoria_gs_2026_2/verificacoes.json) | Verificações locais da auditoria de 14/11 | Comandos/resultados de testes, sintaxe, hashes e diagnóstico CRLF/LF daquela versão; sem Oracle, rede ou treinamento. |
+| [fechamento.json](docs/evidencias_auditoria_gs_2026_2/fechamento.json) | Fechamento histórico da auditoria | Total de 180 testes, preservação de arquivos e índice, hashes de artefatos na data do registro. |
+| [reproducao_links.json](docs/evidencias_auditoria_gs_2026_2/reproducao_links.json) | Inventário histórico de dependências e links | Distingue caminhos presentes no Git e evidências apenas locais; registra o impedimento de bytes existente naquele momento. |
+| [Validação estrutural dos notebooks](docs/evidencias_auditoria_gs_2026_2/notebooks/validacao.json) | Verificação local sem executar células | Estrutura, sintaxe, outputs, hashes do manifesto e limitações dos widgets; não certifica interação ou novo desempenho. |
+| [Relatório da correção do CSV](docs/RELATORIO_CORRECAO_CSV_ACADEMICO.md) | Integridade e reprodução do arquivo acadêmico | Regra de atributos, hashes, igualdade tabular e ensaios de checkout; correção ainda sem integração na main. |
+| [Consolidação e higiene DOC-05](docs/RELATORIO_DOC_05.md) | Revisão editorial e preparação do conjunto de arquivos | Inventário de higiene, atribuições históricas preservadas, estado das worktrees e pendências antes da publicação. |
+
+O relatório da correção do CSV e a consolidação DOC-05 integram o conjunto preparado para versionamento. Arquivos ignorados em `logs/` não são destinos deste índice. A disponibilização das alterações no GitHub depende de integração posterior autorizada.
+
 ## 13. Limitações metodológicas
 
 - **Semântica e cobertura:** produção administrativa não mede pessoas ou necessidade clínica. O CSV cobre 397 municípios; dois estão ausentes, há valores faltantes e as definições CSV/Oracle ainda não foram conciliadas causalmente.
 - **Coortes e comparação:** os grupos de 130, 172 e 197 respondem a perguntas diferentes. Completude favorece registros contínuos; resultados de uma coorte não representam automaticamente toda a região ou o estado.
 - **Tempo e denominadores:** processamento difere de atendimento; agosto/2026 é analisado separadamente. Não há denominadores acadêmicos harmonizados para taxas populacionais/oferta.
 - **Predição:** teste principal de três meses, janelas sobrepostas, sensibilidade a escalas e erro municipal; backtesting e três sementes são explorações, sem garantia de generalização ou intervalos calibrados.
-- **Reprodução e integração:** diferença CRLF/LF aberta, pesos/scalers históricos não identificados, widgets sem estado completo e ausência de rodada comum persistida. A homologação da dashboard e a disponibilidade de implantação não foram atestadas.
+- **Reprodução e integração:** correção CRLF/LF validada no candidato, ainda aguardando incorporação revisada ao Git; pesos/scalers históricos não identificados, widgets sem estado completo e ausência de rodada comum persistida. A homologação da dashboard e a disponibilidade de implantação não foram atestadas.
 
 Esses limites definem o alcance das evidências. A próxima seção organiza como investigá-los e ampliar a utilidade do projeto.
 
@@ -661,7 +696,7 @@ Os marcos abaixo são registros do desenvolvimento; não são apresentados como 
 | Auditoria de pipeline | 14/11/2026 | 180 testes locais e diagnóstico de contratos, reprodução e documentação, sem operações reais |
 | Consolidação documental | 14/11/2026 | Organização dos resultados acadêmicos, aplicações para a gestão e procedimentos de reprodução, com relatório de referência |
 
-Detalhes históricos: [integração de 11/11](docs/INTEGRACAO_MAIN_2026-11-11.md), [registro de melhorias](docs/REGISTRO_MELHORIAS_GEORGIA.md) e [auditoria consolidada](docs/AUDITORIA_CONSOLIDADA_DADOS.md). Estados “não rastreado”, “ignorado” e contagens nesses documentos pertencem aos respectivos fechamentos; o registro recente de pipeline distingue o Git atual. Evidências em `data/auditoria_20261114_lote*/` e `logs/` são locais e não acompanham necessariamente o clone.
+O [registro da integração de 11/11](docs/INTEGRACAO_MAIN_2026-11-11.md) complementa os documentos históricos do índice da seção 12.1. Evidências em `data/auditoria_20261114_lote*/` e `logs/` são locais e não acompanham necessariamente o clone.
 
 ## 16. ODS e referências de entrega
 
@@ -676,16 +711,11 @@ O protocolo deverá definir participantes, amostra, tarefas equivalentes, denomi
 
 ### 16.2 Referências e trabalho coletivo
 
-A organização das frentes está documentada em [config/contrato.md](config/contrato.md). As evidências funcionais e de publicação da dashboard serão complementadas pela frente responsável, nos espaços da seção 8.
+Os critérios de entrega por componente estão em [config/contrato.md](config/contrato.md). A documentação funcional e as evidências de publicação da dashboard permanecem em complementação na seção 8.
 
-| Referência | Conteúdo |
-|---|---|
-| [PR #1](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA/pull/1) | Integração histórica com merge local 93b4e22 confirmado |
-| [Relatório da consolidação documental](docs/RELATORIO_DOC_01.md) | Fundamentação da síntese de resultados, aplicações e reprodução |
-| [Auditoria da pipeline](docs/AUDITORIA_PIPELINE_GS_2026_2.md) | Diagnóstico dos contratos, fontes, persistência e reprodução |
-| [Acompanhamento da entrega](docs/ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Controles internos e requisitos de entrega, conforme enunciado fornecido pela responsável |
+A integração histórica está referenciada no [PR #1](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA/pull/1), com merge local 93b4e22 confirmado. Relatórios e acompanhamento da entrega estão reunidos no índice da seção 12.1.
 
-A documentação adota as orientações do enunciado CitizenTech fornecido pela responsável e referencia o [template FIAP-PORTFOLIO-AI](https://github.com/fiap-tutoria/FIAP-PORTFOLIO-AI).
+A documentação adota as orientações do enunciado CitizenTech da Global Solution 2026.2 e referencia o [template FIAP-PORTFOLIO-AI](https://github.com/fiap-tutoria/FIAP-PORTFOLIO-AI).
 
 **Segurança e privacidade:** utilizar agregados autorizados e proteger credenciais; não versionar `.env` efetivo, identificadores individuais ou exportações internas sem necessidade e autorização. Dados agregados e testes locais não equivalem a auditoria completa de segurança.
 

@@ -1,3 +1,6 @@
 * text=auto eol=lf
 *.png binary
 *.jpg binary
+
+# Fonte academica identificada por SHA-256: preservar bytes originais CRLF.
+data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv -text !eol
