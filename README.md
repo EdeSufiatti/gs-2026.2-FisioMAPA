@@ -509,9 +509,19 @@ O UI-07 passou a conferir a **visibilidade** das barras de previsão (altura mí
 
 ### 8.3 Publicação e demonstração
 
-**Sem URL de demonstração validada.** Em 15/11/2026, o endereço previsto em [infra/DNS_fisiomapa.gofisio.com.br.md](infra/DNS_fisiomapa.gofisio.com.br.md) não respondeu: `https://fisiomapa.gofisio.com.br/api/health` não teve resposta HTTP. A demonstração disponível é a execução local da seção 9.2, com as evidências da seção 8.2.
+A demonstração desta entrega é a execução local da seção 9.2, com as evidências da seção 8.2. A hospedagem pública na AWS é implementação futura. O desenho já está no repositório: a API FastAPI e o SPA React sobem no mesmo container, o Oracle FIAP continua o único banco, e a recarga da série, o treino e o índice permanecem o comando local da seção 7.2.
 
-A documentação de infraestrutura está em [AWS_COLOCAR.md](AWS_COLOCAR.md), `infra/` e [pendências de segurança e integração](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md). Esses registros descrevem a preparação técnica; a publicação e a disponibilidade do serviço continuam sem comprovação.
+| Peça já no repositório | Papel na implementação futura |
+|---|---|
+| [infra/Dockerfile](infra/Dockerfile) | Imagem única. O estágio Node.js 22 gera o SPA; o estágio Python 3.12 instala [requirements-api.txt](requirements-api.txt), copia `src/` e `models/metricas.json` e serve a API com uvicorn na porta 8000. O build do front usa a mesma origem (`/api`), sem `VITE_API_URL`. |
+| [.dockerignore](.dockerignore) | Deixa de fora da imagem `.env`, `.aws`, `.venv`, `notebooks/` e `web/node_modules`. |
+| [AWS_COLOCAR.md](AWS_COLOCAR.md) | Roteiro: teste local com Docker, envio da imagem ao Amazon ECR, segredo `fisiomapa/oracle` no AWS Secrets Manager e serviço Amazon App Runner na porta 8000, em `us-east-1`, sem VPC, com saída para o Oracle FIAP na porta 1521. O caminho opcional publica só o SPA em S3 e CloudFront. O orçamento previsto é de 5 USD, sem NAT Gateway, RDS nem endpoint SageMaker. |
+| [infra/cloudformation-apprunner.yml](infra/cloudformation-apprunner.yml) | Template do repositório ECR `fisiomapa` e do App Runner, com o segredo Oracle e o domínio `fisiomapa.gofisio.com.br`. |
+| [infra/cloudformation.yml](infra/cloudformation.yml) | Template opcional do bucket S3 privado para um front separado da API. |
+| [infra/DNS_fisiomapa.gofisio.com.br.md](infra/DNS_fisiomapa.gofisio.com.br.md) | Registros DNS do subdomínio depois que o App Runner existir. O health previsto é `https://fisiomapa.gofisio.com.br/api/health`. |
+| [scripts/deploy_fisiomapa_aws.ps1](scripts/deploy_fisiomapa_aws.ps1) | Script que encadeia CloudFormation, build da imagem e publicação no ECR. Exige Docker, AWS CLI autenticado e o ARN do segredo Oracle. |
+| [docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md) | Condições de segurança, de segredo, de imagem e de conectividade com o Oracle a revisar antes de executar esse script. |
+
 
 ## 9. Execução da aplicação
 
