@@ -98,13 +98,50 @@ def registrar_log(etapa: str, status: str, n_linhas: int | None = None, observac
         conn.commit()
 
 
-def gravar_municipios(df: pd.DataFrame) -> int:
+def _validar_tabela_municipio(cur) -> None:
+    """Confere a tabela do próprio usuário, sem criar ou migrar objetos."""
+    cur.execute(
+        "SELECT c.column_name, c.data_type, c.data_precision, c.data_scale, "
+        "c.char_length, c.nullable FROM user_tab_columns c "
+        "JOIN user_tables t ON t.table_name = c.table_name "
+        "WHERE c.table_name = 'REABMAP_MUNICIPIO'"
+    )
+    colunas = {r[0]: tuple(r[1:]) for r in cur.fetchall()}
+    numeros = {
+        "CODIGO_IBGE": (7, 0, "N"), "LAT": (9, 6, "Y"), "LON": (9, 6, "Y"),
+        "POPULACAO": (12, 0, "Y"), "PCT_IDOSOS": (8, 6, "Y"),
+        "FISIOTERAPEUTAS": (8, 0, "Y"), "FISIOS_POR_10K": (10, 2, "Y"),
+        "SIMULADO": (1, 0, "N"),
+    }
+    for nome, (precisao, escala, nulo) in numeros.items():
+        tipo, p, s, _, nullable = colunas.get(nome, (None,) * 5)
+        if (tipo, p, s, nullable) != ("NUMBER", precisao, escala, nulo):
+            raise ValueError(f"REABMAP_MUNICIPIO incompatível: coluna {nome}. Use o DDL do projeto no SQL Developer.")
+    for nome, tamanho, nulo in (("MUNICIPIO", 80, "N"), ("MESORREGIAO", 80, "Y"), ("FONTE", 240, "Y")):
+        tipo, _, _, comprimento, nullable = colunas.get(nome, (None,) * 5)
+        if tipo != "VARCHAR2" or comprimento < tamanho or nullable != nulo:
+            raise ValueError(f"REABMAP_MUNICIPIO incompatível: coluna {nome}. Use o DDL do projeto no SQL Developer.")
+    if colunas.get("ATUALIZADO_EM", (None,))[0] != "DATE":
+        raise ValueError("REABMAP_MUNICIPIO incompatível: coluna ATUALIZADO_EM.")
+    cur.execute(
+        "SELECT cc.column_name FROM user_constraints c "
+        "JOIN user_cons_columns cc ON cc.constraint_name = c.constraint_name "
+        "AND cc.table_name = c.table_name WHERE c.table_name = 'REABMAP_MUNICIPIO' "
+        "AND c.constraint_type = 'P' AND c.status = 'ENABLED' ORDER BY cc.position"
+    )
+    if [r[0] for r in cur.fetchall()] != ["CODIGO_IBGE"]:
+        raise ValueError("REABMAP_MUNICIPIO exige chave primária habilitada em CODIGO_IBGE.")
+
+
+def gravar_municipios(df: pd.DataFrame, *, criar_tabelas: bool = True) -> int:
     """Upsert do cadastro municipal sem apagar SIA/previsão/índice.
 
     MESORREGIAO só entra se a coluna ainda estiver vazia (NVL). Não sobrescreve
     rótulo já gravado e não apaga outras linhas.
+    criar_tabelas=False exige a tabela criada manualmente e não executa DDL.
     """
-    garantir_schema()
+    if criar_tabelas:
+        garantir_schema()
     agora = datetime.now()
     sql = """
         MERGE INTO reabmap_municipio t
@@ -148,9 +185,16 @@ def gravar_municipios(df: pd.DataFrame) -> int:
             "atualizado_em": agora,
         })
     with conectar() as conn:
-        with conn.cursor() as cur:
-            cur.executemany(sql, binds)
-        conn.commit()
+        try:
+            conn.autocommit = False
+            with conn.cursor() as cur:
+                if not criar_tabelas:
+                    _validar_tabela_municipio(cur)
+                cur.executemany(sql, binds)
+            conn.commit()
+        except Exception:
+            conn.rollback()
+            raise
     return len(binds)
 
 

@@ -68,7 +68,7 @@ class TestAusenciasCNES(unittest.TestCase):
     def test_censo_faixa_ausente_nao_vira_zero_ou_proporcao_parcial(self):
         completas={k:'1' for k in http_ibge.IDADES_60MAIS.split(',')}
         self.assertEqual(self.censo(completas).pct_idosos.item(),0.009)
-        for incompletas in [{},{**completas,'93095':'-'},{k:v for k,v in completas.items() if k!='93095'}]:
+        for incompletas in [{},{**completas,'93095':'...'},{k:v for k,v in completas.items() if k!='93095'}]:
             with self.subTest(faixas=incompletas):
                 self.assertTrue(pd.isna(self.censo(incompletas).pct_idosos.item()))
         self.assertEqual(self.censo({k:'0' for k in completas}).pct_idosos.item(),0.0)
