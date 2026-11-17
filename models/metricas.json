@@ -1,7 +1,7 @@
 {
   "versao_metodologia": "protocolo-notebook02-v1",
-  "gerado_em": "2026-11-15T20:14:07",
-  "commit_codigo": "17da34f",
+  "gerado_em": "2026-11-16T20:34:24",
+  "commit_codigo": "669f84c",
   "fonte_dados": "Oracle FIAP REABMAP_SIA_MENSAL (carga do CSV canônico da EDA, SHA-256 376126023ed39b8f…)",
   "unidade": "procedimentos aprovados (SIA/SUS, SIGTAP 0302) por município de residência e mês de processamento",
   "nao_equivale_a": [

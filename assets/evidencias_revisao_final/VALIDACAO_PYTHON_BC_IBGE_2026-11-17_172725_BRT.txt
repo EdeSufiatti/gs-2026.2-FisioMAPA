@@ -1,0 +1,368 @@
+FisioMAPA — Conclusão da validação Python B/C após isolamento pontual IBGE
+Evidência nova: assets/evidencias_revisao_final/VALIDACAO_PYTHON_BC_IBGE_2026-11-17_172725_BRT.txt
+Data local: 17/11/2026; fuso America/Bahia, UTC−03:00.
+Classificação: APROVADA para o escopo local de validação B/C solicitado.
+Aprovação apoiada na execução Python abaixo e nas evidências históricas preservadas.
+Não representa validação de serviços IBGE/Oracle reais.
+
+1. Escopo e estado de partida
+Branch: fix/gs-revisao-final
+HEAD completo: 2013bf613e2a974f09a71674746ee3911ba57c22
+2013bf6 é ancestral do HEAD: git merge-base --is-ancestor retornou 0.
+Staging vazio antes e depois; SHA-256 do índice preservado.
+O trabalho dos lotes B/C já estava modificado no working tree, sem commit.
+models/metricas.json já estava modificado; não foi alterado nesta intervenção.
+AWS_COLOCAR.md continuou ausente; não foi recriado.
+A auditoria anterior de segurança dos testes foi reutilizada, sem novo ciclo geral.
+Nenhuma repetição de Edge, Node, TypeScript ou build Vite nesta intervenção.
+Nenhuma instalação, mudança no ambiente virtual ou em dependências.
+Nenhuma leitura/modificação de .env; exemplos públicos .env.example não são segredos.
+Nenhuma conexão real ao Oracle/IBGE, carga, download ou treinamento operacional.
+Nenhuma alteração de CSVs, modelos, notebooks, código de produção ou staging.
+Nenhum commit, push, merge, reset, restore ou exclusão de arquivos existentes.
+
+2. Duas chamadas e alteração mínima
+- tests/test_tratamento.py::test_parana_tem_399_municipios
+- tests/test_oracle_contrato.py::test_ibge_lista_399_municipios_pr
+Ambos chamavam municipios_pr() sem isolamento de rede.
+Cadeia: municipios_pr -> _get_json -> _get -> urllib.request.urlopen
+em src/ingestao/http_ibge.py, com endpoint:
+https://servicodados.ibge.gov.br/api/v1/localidades/estados/41/municipios
+
+Somente os dois arquivos de teste acima foram modificados nesta intervenção.
+O mock atua em src.ingestao.http_ibge.urllib.request.urlopen e retorna BytesIO
+com uma resposta JSON de 399 elementos, sem substituir municipios_pr().
+Os 399 códigos são os já existentes em MESORREGIAO_POR_CODIGO, do catálogo local.
+Os nomes "Município sintético <código>" são rótulos de teste, não nomes oficiais.
+Esta execução não verifica atualização do catálogo municipal oficial.
+
+Assertions originais mantidas: contagem de 399, unicidade no teste de tratamento,
+e colunas codigo_ibge/municipio no teste de contrato.
+A resposta é fornecida em ordem inversa e com IDs em string; o código real executa
+decodificação JSON, conversão para inteiros, validação de contagem e ordenação.
+Assertions adicionais verificam todos os IDs e nomes correspondentes, índice
+contínuo no teste de tratamento, uma única chamada ao transporte e URL exata.
+RECORTE=parana é temporário via monkeypatch, restaurado ao final de cada teste.
+O contrato SQL e os demais cenários de sucesso, ausência e falha ficam intactos.
+Nenhum skip, xfail, dependência ou redução de casos foi introduzido.
+Preservação de cobertura verificada por diff e assertions, sem medição percentual.
+
+3. Ambiente e instrumentação
+Sistema: Windows; shell de orquestração: PowerShell.
+Diretório: C:\Users\Georgia\Desktop\FisioMAPA
+Interpretador previamente validado:
+C:\Users\Georgia\Desktop\FisioMAPA_AT07_venv\Scripts\python.exe
+Python: 3.12.10
+pytest: 9.2.0
+pandas: 3.1.1
+oracledb: 26.1.0 (somente módulo disponível; nenhum Oracle real)
+FastAPI: 0.163.1; Starlette: 1.10.0.
+Nenhum novo pacote foi instalado.
+Opções -X utf8 e -B preservam UTF-8 e evitam bytecode.
+-p no:cacheprovider desativa o cache do pytest.
+--basetemp usa um diretório novo, sem reutilizar/apagar diretórios anteriores.
+
+Guarda temporária criada somente no diretório ignorado de logs:
+C:\Users\Georgia\Desktop\FisioMAPA\logs\ibge-isolamento-mwl54b1o-8wf0e\guard\sitecustomize.py
+SHA-256: e9210c59adff3cc1aa1725bf5f41b91dd601d8a1f47eb9f83cef0063e80a872e
+A guarda é adicionada apenas ao ambiente dos processos de teste via PYTHONPATH.
+Os valores anteriores de PYTHONPATH são preservados após o prefixo da guarda.
+Não foi editado sitecustomize do ambiente virtual nem arquivo de produção.
+Bloqueia DNS/conexão/envio externo antes da operação e conta as tentativas.
+Permite loopback necessário aos testes ASGI/asyncio locais.
+Os relatórios são dos processos que carregaram essa instrumentação Python.
+A ausência de outras chamadas reais usa também a inspeção anterior preservada,
+com doubles Oracle e diretórios temporários para dados/modelos dos testes.
+
+Código integral da guarda:
+--- INÍCIO sitecustomize.py ---
+"""Temporary network guard for the isolated validation process only."""
+import atexit
+import ipaddress
+import json
+import os
+from pathlib import Path
+import sys
+import time
+
+_counts = {"external_blocked": 0, "loopback_allowed": 0}
+def _local(host):
+    if host is None or host in ("", "localhost", b"localhost"):
+        return True
+    if isinstance(host, bytes):
+        host = host.decode("ascii", errors="replace")
+    try:
+        return ipaddress.ip_address(host).is_loopback
+    except ValueError:
+        return False
+
+def _audit(event, args):
+    if event in ("socket.getaddrinfo", "socket.gethostbyname", "socket.gethostbyaddr"):
+        host = args[0]
+    elif event in ("socket.connect", "socket.sendto"):
+        if getattr(args[0], "family", None) == 1:
+            return
+        address = args[1]
+        host = address[0] if isinstance(address, tuple) else address
+    else:
+        return
+    if _local(host):
+        _counts["loopback_allowed"] += 1
+        return
+    _counts["external_blocked"] += 1
+    raise RuntimeError("External networking is forbidden in this validation")
+
+def _finish():
+    folder = Path(os.environ["FISIOMAPA_NETWORK_GUARD_LOG"])
+    target = folder / ("guard-%s-%s.json" % (os.getpid(), time.time_ns()))
+    with target.open("x", encoding="utf-8") as output:
+        json.dump({"pid": os.getpid(), **_counts}, output)
+
+if os.environ.get("FISIOMAPA_NETWORK_GUARD_LOG"):
+    sys.addaudithook(_audit)
+    atexit.register(_finish)
+--- FIM sitecustomize.py ---
+
+4. Validação direcionada — execução nova e única
+Início: 2026-11-17T17:24:20.440991-03:00
+Comando exato:
+C:\Users\Georgia\Desktop\FisioMAPA_AT07_venv\Scripts\python.exe -X utf8 -B -m pytest tests/test_tratamento.py::test_parana_tem_399_municipios tests/test_oracle_contrato.py::test_ibge_lista_399_municipios_pr -q --tb=short -ra -p no:cacheprovider --basetemp C:\Users\Georgia\Desktop\FisioMAPA\logs\ibge-isolamento-mwl54b1o-8wf0e\targeted-pytest
+Variáveis controladas:
+{
+  "PYTHONDONTWRITEBYTECODE": "1",
+  "PYTHONPATH_guard_prefix": "C:\\Users\\Georgia\\Desktop\\FisioMAPA\\logs\\ibge-isolamento-mwl54b1o-8wf0e\\guard",
+  "FISIOMAPA_NETWORK_GUARD_LOG": "C:\\Users\\Georgia\\Desktop\\FisioMAPA\\logs\\ibge-isolamento-mwl54b1o-8wf0e\\targeted-network"
+}
+Código de saída real: 0
+Duração do processo: 1.613126 s.
+Resumo: 2 testes aprovados; 0 ignorados; 0 falhas; 0 erros; 0 warnings.
+Subtestes: nenhum reportado nesta execução direcionada.
+Relatórios da guarda:
+[
+  {
+    "pid": 7700,
+    "external_blocked": 0,
+    "loopback_allowed": 0
+  }
+]
+Tentativas externas: 0. Requisições externas realizadas: 0.
+
+--- INÍCIO stdout direcionado (integral) ---
+..                                                                       [100%]
+2 passed in 0.83s
+--- FIM stdout direcionado ---
+--- INÍCIO stderr direcionado (integral; vazio) ---
+--- FIM stderr direcionado ---
+
+Condições antes da suíte completa:
+- Direcionados aprovados e duas chamadas isoladas no transporte.
+- Diff inspecionado e git diff --check com código 0.
+- Só os dois testes autorizados divergiam da fotografia inicial.
+- Evidência anterior, código B/C, dados, modelos e índice preservados por hashes.
+- Auditoria de segurança anterior reutilizada; nenhuma outra chamada desprotegida
+  identificada, nenhum acesso a Oracle real nem a destinos científicos reais.
+- Ambiente existente adequado, sem instalações.
+
+5. Suíte Python completa — UMA execução nova
+Início: 2026-11-17T17:27:25.710269-03:00
+Fim: 2026-11-17T17:28:10.863059-03:00
+Comando solicitado: python -m pytest tests/ -q --tb=short -ra -p no:cacheprovider
+Comando efetivamente executado com o interpretador correto e isolamento de artefatos:
+C:\Users\Georgia\Desktop\FisioMAPA_AT07_venv\Scripts\python.exe -X utf8 -B -m pytest tests/ -q --tb=short -ra -p no:cacheprovider --basetemp C:\Users\Georgia\Desktop\FisioMAPA\logs\ibge-isolamento-mwl54b1o-8wf0e\full-pytest
+Diretório: C:\Users\Georgia\Desktop\FisioMAPA
+Variáveis controladas:
+{
+  "PYTHONDONTWRITEBYTECODE": "1",
+  "PYTHONPATH_guard_prefix": "C:\\Users\\Georgia\\Desktop\\FisioMAPA\\logs\\ibge-isolamento-mwl54b1o-8wf0e\\guard",
+  "PYTHONPATH_existing_preserved": true,
+  "FISIOMAPA_NETWORK_GUARD_LOG": "C:\\Users\\Georgia\\Desktop\\FisioMAPA\\logs\\ibge-isolamento-mwl54b1o-8wf0e\\full-network"
+}
+Sem filtros de warnings, sem --disable-warnings, sem silenciar stderr.
+Sem repetição da suíte.
+
+Código de saída real do processo pytest: 0
+Testes aprovados: 577
+Subtestes aprovados: 715 (contagem separada; não somada aos testes).
+Ignorados: 0
+Falhas: 0
+Erros: 0
+Warnings: 0
+Xfail/xpass: 0 reportados.
+Duração informada pelo pytest: 43,95 s.
+Duração total do processo capturado: 45.135195 s.
+
+--- INÍCIO stdout suíte completa (integral) ---
+....................................................................................................... [ 17%]
+............................................................ [ 28%]
+............................................................................................. [ 44%]
+................................... [ 50%]
+...................................................................................................................................................................... [ 79%]
+.................................................................................. [ 93%]
+......................................     [100%]
+577 passed, 715 subtests passed in 43.95s
+--- FIM stdout suíte completa ---
+--- INÍCIO stderr suíte completa (integral; vazio) ---
+--- FIM stderr suíte completa ---
+
+Relatórios de rede desta execução:
+[
+  {
+    "pid": 16084,
+    "external_blocked": 0,
+    "loopback_allowed": 13
+  },
+  {
+    "pid": 2348,
+    "external_blocked": 0,
+    "loopback_allowed": 0
+  }
+]
+Tentativas externas somadas nos relatórios: 0.
+Eventos loopback permitidos: 13; correspondem à infraestrutura local dos testes.
+Requisições externas realizadas: 0; nenhum serviço IBGE/Oracle real utilizado.
+Captura bruta (stdout/stderr/comando/ambiente/tempos/saída):
+C:\Users\Georgia\Desktop\FisioMAPA\logs\ibge-isolamento-mwl54b1o-8wf0e\full-python.capture.json
+SHA-256 da captura bruta: a902e3fd093a2dad42004baae55cb8fcb7401c8795de05acbf70faeb8060805f
+
+6. Hashes das alterações locais ainda não commitadas
+Inclui código/testes/dependências já modificados antes desta tarefa,
+os dois testes corrigidos e models/metricas.json para comprovar sua preservação.
+Os hashes anteriores referem-se ao início DESTA intervenção, com B/C já aplicados.
+models/metricas.json
+  SHA-256 atual: 762f35bb7d674f6fe570106f4e8b5b46a7d820672b39826fe41a313954770711
+  SHA-256 antes desta intervenção: 762f35bb7d674f6fe570106f4e8b5b46a7d820672b39826fe41a313954770711
+  Preexistente, preservado byte a byte nesta intervenção.
+requirements.txt
+  SHA-256 atual: eca3bad1f069689d32e9326678adbd52e131b9248939a5a3bed2fb0552e2b219
+  SHA-256 antes desta intervenção: eca3bad1f069689d32e9326678adbd52e131b9248939a5a3bed2fb0552e2b219
+  Preexistente, preservado byte a byte nesta intervenção.
+src/__init__.py
+  SHA-256 atual: b2ea864c53e534455ec7ced2c5e115609c3046fcf35e61e539e510a5c5fe45de
+  SHA-256 antes desta intervenção: b2ea864c53e534455ec7ced2c5e115609c3046fcf35e61e539e510a5c5fe45de
+  Preexistente, preservado byte a byte nesta intervenção.
+src/api/__init__.py
+  SHA-256 atual: 12f2c3ff93ba9191f758b421339158b9cf217dd5e453749f915ce1cda9a39062
+  SHA-256 antes desta intervenção: 12f2c3ff93ba9191f758b421339158b9cf217dd5e453749f915ce1cda9a39062
+  Preexistente, preservado byte a byte nesta intervenção.
+src/api/app.py
+  SHA-256 atual: 74fc479eaae37d786c76a4c261d54158d24f938b9e01ae323c97f8bea3430133
+  SHA-256 antes desta intervenção: 74fc479eaae37d786c76a4c261d54158d24f938b9e01ae323c97f8bea3430133
+  Preexistente, preservado byte a byte nesta intervenção.
+src/api/dados.py
+  SHA-256 atual: ae9a75b06b97951b9bf8f85ec88733a50ea7aaba5e50a77f96de33e95bd22c88
+  SHA-256 antes desta intervenção: ae9a75b06b97951b9bf8f85ec88733a50ea7aaba5e50a77f96de33e95bd22c88
+  Preexistente, preservado byte a byte nesta intervenção.
+src/db/conexao.py
+  SHA-256 atual: d7e52a9253cd8d0ed894f2872f26471712f3ef6350015c00002bf88c154d9708
+  SHA-256 antes desta intervenção: d7e52a9253cd8d0ed894f2872f26471712f3ef6350015c00002bf88c154d9708
+  Preexistente, preservado byte a byte nesta intervenção.
+src/db/criar_schema.py
+  SHA-256 atual: f54f9a018eda32919482d5d1ebf50fe8a8f5e67484922fe6714b3e7075247930
+  SHA-256 antes desta intervenção: f54f9a018eda32919482d5d1ebf50fe8a8f5e67484922fe6714b3e7075247930
+  Preexistente, preservado byte a byte nesta intervenção.
+tests/test_api_integracao.py
+  SHA-256 atual: 199986323cfcfe4813f93be73c523f869a7ed9a6a5c127e12d8e5037c46f8afb
+  SHA-256 antes desta intervenção: 199986323cfcfe4813f93be73c523f869a7ed9a6a5c127e12d8e5037c46f8afb
+  Preexistente, preservado byte a byte nesta intervenção.
+tests/test_integracao_configuracao.py
+  SHA-256 atual: ff761439b816ee3a841399f5d951c4b669e81c0225be10aff63bccb71905d207
+  SHA-256 antes desta intervenção: ff761439b816ee3a841399f5d951c4b669e81c0225be10aff63bccb71905d207
+  Preexistente, preservado byte a byte nesta intervenção.
+tests/test_oracle_contrato.py
+  SHA-256 atual: 0a43ad8cb461b3411dae3c6e801ff8e6ae0a1bcf6d5e541c2ddc7c9a9a58cefb
+  SHA-256 antes desta intervenção: 9c1765b30d26957c26fb3bdf635ed4210d35ff1eb2f5ac6d6e500ea092a003e2
+  Alterado nesta intervenção (isolamento do teste).
+tests/test_painel_leitura.py
+  SHA-256 atual: 33ad8273c0184687116cb426ca1c51e10aafd0ed165af7b0002ef8bbdecedcb2
+  SHA-256 antes desta intervenção: 33ad8273c0184687116cb426ca1c51e10aafd0ed165af7b0002ef8bbdecedcb2
+  Preexistente, preservado byte a byte nesta intervenção.
+tests/test_tratamento.py
+  SHA-256 atual: 6efde8af6189c93f88eb77f47bb63e9b1603290ff80829d417ed5a163dfd90b5
+  SHA-256 antes desta intervenção: 03dd7c12d27cde54ffccf27b47c988109e04d177b17b0c2955e2ae0ef91fc8e7
+  Alterado nesta intervenção (isolamento do teste).
+web/src/App.tsx
+  SHA-256 atual: 6bea4fbb30195536c2dc81a5862918d33b99d221e0b5312c6c9ad100f8bc843a
+  SHA-256 antes desta intervenção: 6bea4fbb30195536c2dc81a5862918d33b99d221e0b5312c6c9ad100f8bc843a
+  Preexistente, preservado byte a byte nesta intervenção.
+web/src/api.ts
+  SHA-256 atual: e5f404dcd608e8fa07a5764bb98ecf216be703c16197e6c562e4fe30f9191d8a
+  SHA-256 antes desta intervenção: e5f404dcd608e8fa07a5764bb98ecf216be703c16197e6c562e4fe30f9191d8a
+  Preexistente, preservado byte a byte nesta intervenção.
+tests/test_lote_b_erros.py
+  SHA-256 atual: 9c59397660077c8e2d5632ea880db87674e3addd1b5e4d50acad9bd23a3c0876
+  SHA-256 antes desta intervenção: 9c59397660077c8e2d5632ea880db87674e3addd1b5e4d50acad9bd23a3c0876
+  Preexistente, preservado byte a byte nesta intervenção.
+tests/test_lote_b_frontend.mjs
+  SHA-256 atual: 92aa01805f9b704118aadeff996db9961894edc1a8ad229b233e044f2ec7f0cb
+  SHA-256 antes desta intervenção: 92aa01805f9b704118aadeff996db9961894edc1a8ad229b233e044f2ec7f0cb
+  Preexistente, preservado byte a byte nesta intervenção.
+
+7. Preservação
+Dos 243 arquivos preexistentes comparados por SHA-256, somente os dois testes
+autorizados mudaram. Os outros 241 permaneceram idênticos.
+O conjunto inclui todos os arquivos rastreados, os dois testes B2 já presentes,
+ativos científicos locais, índice, evidência consolidada e cinco capturas Edge.
+Também foram conferidos 46 artefatos preexistentes de build/cache frontend:
+todos permaneceram idênticos. Não se executou build para essa conferência.
+
+Hashes atuais iguais aos iniciais de arquivos protegidos e evidências:
+3334fbe3e2a0748970ee1295a083a3635aeecb1d45221c250cbc850e42c7b660  .git/index
+42a8dc6d25baadc12c72b163106a371a78c02b0dfd369441870da74f2b8f23ef  models/modelo_baseline.joblib
+eeadb419e8df36e89efa27b2b41dee89c85fe0ecfbc1d110605251072af3e536  models/modelo_lstm.keras
+1d3d61ebea43dc549009ee49fd1076109b90b68e5dc5345757f691e269420579  notebooks/01_crisp_dm_eda.ipynb
+5be9b80732480e4cdecf5bf6af221b3d16ef1ca1154c74f2279e4f9ff88c5d30  notebooks/02_treinamento_lstm_auditoria.ipynb
+fc30c238e7577810b3875acbbdf147fc50a2d66a1978d5c3e919d6289d0dee30  docs/VALIDACAO_CONSOLIDADA_BC_2026-11-17.txt
+7fac0cc06fadf171a1e149ab9ffb2d980697a6dad7ea2f793ef953af3c04e609  logs/validacao-bc-browser-ge8iuT/cdp.attempt1.timeout.json
+2cde49c2b4611f5d10f8c2102fe374ccbed3ae78f0f1c88cdae4c013d07bc8cc  logs/validacao-bc-browser-9wdA6g/cdp.capture.json
+cd6ce81e8c09598f18af7959b4a830633959fd70b63d3ff6c65879b315ba997e  logs/validacao-bc-browser-Kltq8C/cdp.capture.json
+c11a441bc4f64d6e697cbbb95e02a32715c018ff8299909a4bf4c36e9f1fed47  logs/validacao-bc-browser-1q0bJ8/cdp.capture.json
+526c5b00a93d00d9df4c520164147addb9ac82dfb2c10189227927704202f9ff  logs/validacao-bc-browser-1q0bJ8/closure.capture.json
+
+O arquivo histórico abaixo NÃO foi sobrescrito:
+docs/VALIDACAO_CONSOLIDADA_BC_2026-11-17.txt
+SHA-256 preservado: fc30c238e7577810b3875acbbdf147fc50a2d66a1978d5c3e919d6289d0dee30
+Contém os resultados anteriores de Edge, Node, TypeScript e build.
+Esses resultados são históricos, não execuções desta evidência.
+As únicas novas execuções de testes foram os dois casos direcionados e a suíte
+Python completa, cada comando uma vez. A execução completa inclui esses dois
+casos novamente como parte normal da suíte autorizada.
+
+Git após os testes, antes da criação deste novo arquivo de evidência:
+--- INÍCIO git (integral) ---
+warning: could not open directory '.pytest_cache/': Permission denied
+## fix/gs-revisao-final
+ M models/metricas.json
+ M requirements.txt
+ M src/__init__.py
+ M src/api/__init__.py
+ M src/api/app.py
+ M src/api/dados.py
+ M src/db/conexao.py
+ M src/db/criar_schema.py
+ M tests/test_api_integracao.py
+ M tests/test_integracao_configuracao.py
+ M tests/test_oracle_contrato.py
+ M tests/test_painel_leitura.py
+ M tests/test_tratamento.py
+ M web/src/App.tsx
+ M web/src/api.ts
+?? docs/VALIDACAO_CONSOLIDADA_BC_2026-11-17.txt
+?? tests/test_lote_b_erros.py
+?? tests/test_lote_b_frontend.mjs
+2013bf613e2a974f09a71674746ee3911ba57c22
+warning: in the working copy of 'models/metricas.json', CRLF will be replaced by LF the next time Git touches it
+ancestor_exit=0
+AWS_COLOCAR_exists=False
+--- FIM git ---
+Os avisos do Git sobre .pytest_cache e normalização futura de CRLF são distintos
+de warnings do pytest. .pytest_cache não foi acessado/removido e metricas.json
+manteve seu hash. git diff --check passou; o índice ficou vazio e idêntico.
+
+8. Conclusão
+APROVADA. O impedimento de duas chamadas reais ao IBGE foi resolvido nos testes.
+Suíte completa: 577 testes e, separadamente, 715 subtestes aprovados; exit 0.
+Sem warnings, skips, falhas ou erros nessa execução.
+Nenhuma pendência técnica restante no escopo solicitado.
+Evidência histórica e restrições de preservação atendidas.
+Os artefatos novos de instrumentação/captura ficam em logs ignorados; a evidência
+nova versionável é este arquivo, sem staging ou commit.

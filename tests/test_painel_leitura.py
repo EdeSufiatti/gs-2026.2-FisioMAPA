@@ -102,7 +102,7 @@ class TestLeituraPainelSomenteSelect(unittest.TestCase):
     def test_preserva_linha_sem_cadastro_e_zero_observado(self):
         self.linhas = [
             linha(),
-            (4113700, None, "2026-01", 0, None, None, None, None, None, None, 0),
+            (4113700, None, "2026-01", 0, None, None, None, None, None, None, 0, float("nan")),
         ]
         painel = self.persistencia.ler_painel()
         self.assertEqual(list(painel.columns), COLUNAS)
@@ -110,6 +110,7 @@ class TestLeituraPainelSomenteSelect(unittest.TestCase):
         self.assertEqual(painel["atendimentos"].tolist(), [0, 0])
         self.assertTrue(pd.isna(painel.loc[1, "municipio"]))
         self.assertTrue(painel.loc[1, COLUNAS[4:10]].isna().all())
+        self.assertTrue(pd.isna(painel.loc[1, "status_dado"]))
 
     def test_flags_brutas_nao_mascaram_valores_invalidos_ou_ausentes(self):
         flags = [0, 1, 2, None, "False", -1, 0.5]

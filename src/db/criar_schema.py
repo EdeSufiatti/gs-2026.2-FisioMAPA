@@ -1,4 +1,4 @@
-"""Cria as tabelas ReabMap no schema do aluno, se ainda não existirem.
+"""Cria as tabelas do FisioMAPA (REABMAP_*) no schema do aluno, se ainda não existirem.
 
 A fonte do SQL documentado é src/db/schema.sql, copiada em
 scripts/oracle/01_criar_tabelas.sql para uso no SQL Developer.

@@ -88,7 +88,10 @@ class TestBoardSintetico(unittest.TestCase):
         self.assertTrue(meta["validacao_painel"]["valido"])
 
     def test_ausencia_nao_vira_zero_e_bloqueia_antes_de_ler_metricas_ou_logs(self):
-        self.fontes[2].drop(index=0, inplace=True)
+        fontes = list(self.fontes)
+        fontes[2] = fontes[2].drop(index=0)
+        self.fontes = tuple(fontes)
+        self.carregar.return_value = self.fontes
         with self.assertRaises(PainelInvalidoError) as contexto:
             self.board()
         self.assertTrue(contexto.exception.relatorio["pares_ausentes"])
@@ -171,8 +174,11 @@ class TestBoardSintetico(unittest.TestCase):
         self.assertIn("não é classificação clínica", meta["aviso_indice"].lower())
 
     def test_nao_exige36_meses_nem_cria_meses_faltantes(self):
-        for fonte in (self.fontes[2],):
-            fonte.drop(index=fonte.index[fonte["ano_mes"] != MESES[0]], inplace=True)
+        fontes = list(self.fontes)
+        fonte = fontes[2]
+        fontes[2] = fonte.drop(index=fonte.index[fonte["ano_mes"] != MESES[0]])
+        self.fontes = tuple(fontes)
+        self.carregar.return_value = self.fontes
         board = self.board(competencias_esperadas=(MESES[0],))
         self.assertEqual(board["meta"]["meses"], [MESES[0]])
         self.assertEqual(board["meta"]["meses_demanda_observada"], 1)
@@ -183,7 +189,10 @@ class TestBoardSintetico(unittest.TestCase):
 
     def test_indice_ausente_nao_recebe_demanda_zero(self):
         # Contrato EDA: município sem previsão válida fica sem índice (nulo).
-        self.fontes[0].drop(index=0, inplace=True)
+        fontes = list(self.fontes)
+        fontes[0] = fontes[0].drop(index=0)
+        self.fontes = tuple(fontes)
+        self.carregar.return_value = self.fontes
         board = self.board()
         sem = next(m for m in board["municipios"] if m["codigo_ibge"] == CODIGOS[0])
         self.assertIsNone(sem["indice_vazio"])
@@ -387,12 +396,14 @@ class FrameworkFalso:
 class TestRotasComFrameworkSubstituido(unittest.TestCase):
     def setUp(self):
         modulos = {}
-        for nome in ("fastapi", "fastapi.middleware", "fastapi.middleware.cors", "fastapi.staticfiles"):
+        for nome in ("fastapi", "fastapi.middleware", "fastapi.middleware.cors", "fastapi.staticfiles",
+                     "starlette", "starlette.exceptions"):
             modulos[nome] = types.ModuleType(nome)
         modulos["fastapi"].FastAPI = FrameworkFalso
         modulos["fastapi"].HTTPException = HTTPExceptionFalsa
         modulos["fastapi.middleware.cors"].CORSMiddleware = object
         modulos["fastapi.staticfiles"].StaticFiles = object
+        modulos["starlette.exceptions"].HTTPException = HTTPExceptionFalsa
         spec = importlib.util.spec_from_file_location("api_app_sintetica", RAIZ / "src/api/app.py")
         self.modulo = importlib.util.module_from_spec(spec)
         with patch.dict(sys.modules, modulos), patch.dict("os.environ", {"WEB_DIST": ""}):
@@ -406,13 +417,13 @@ class TestRotasComFrameworkSubstituido(unittest.TestCase):
     def test_rotas_oficiais_permanecem_registradas(self):
         self.assertEqual(set(self.modulo.app.rotas), {"/api/health", "/api/board"})
 
-    def test_falha_de_conexao_nao_publica_texto_bruto(self):
+    def test_falha_inesperada_nao_publica_texto_bruto(self):
         with patch.object(self.modulo, "montar_board", side_effect=RuntimeError("segredo_sintetico")):
             with self.assertRaises(HTTPExceptionFalsa) as contexto:
                 self.modulo.board()
-        self.assertEqual(contexto.exception.status_code, 503)
+        self.assertEqual(contexto.exception.status_code, 500)
         self.assertNotIn("segredo_sintetico", str(contexto.exception.detail))
-        self.assertEqual(contexto.exception.detail["codigo"], "fonte_indisponivel")
+        self.assertEqual(contexto.exception.detail["codigo"], "erro_interno")
 
     def test_dados_bloqueados_entregam_diagnostico_sem_publicar_board(self):
         erro = PainelInvalidoError({"valido": False, "pares_ausentes": {4101002: ("2026-01",)}})
