@@ -14,6 +14,8 @@ ARQUIVO = Path(__file__).resolve().parents[1] / "src/db/conexao.py"
 class TestConfiguracaoLocal(unittest.TestCase):
     def carregar(self):
         driver = ModuleType("oracledb")
+        driver.Error = type("Error", (Exception,), {})
+        driver.ProgrammingError = type("ProgrammingError", (driver.Error,), {})
         driver.connect = Mock(return_value=object())
         dotenv = ModuleType("dotenv")
         dotenv.load_dotenv = Mock()

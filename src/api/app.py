@@ -1,12 +1,14 @@
-"""API ReabMap — porta 8000. Lê só Oracle FIAP (tabelas REABMAP_*)."""
+"""API FisioMAPA — porta 8000. Lê só Oracle FIAP (tabelas REABMAP_*)."""
 from __future__ import annotations
 
+import logging
 import os
 import sys
 from pathlib import Path
 
 from fastapi import FastAPI, HTTPException
 from fastapi.staticfiles import StaticFiles
+from starlette.exceptions import HTTPException as StarletteHTTPException
 
 _RAIZ = Path(__file__).resolve().parents[2]
 if str(_RAIZ) not in sys.path:
@@ -15,8 +17,10 @@ if str(_RAIZ) not in sys.path:
 from src.api.dados import montar_board
 from src.api.dados import DadosBoardInvalidosError
 from src.tratamento.painel import PainelInvalidoError
+from src.db.conexao import categoria_falha, diagnostico_seguro
 
 app = FastAPI(title="FisioMAPA API", version="1.0.0")
+logger = logging.getLogger(__name__)
 
 @app.get("/api/health")
 def health():
@@ -28,19 +32,31 @@ def board():
     """Publica apenas leituras aprovadas na validação local do painel."""
     try:
         return montar_board()
-    except (PainelInvalidoError, DadosBoardInvalidosError):
+    except StarletteHTTPException:
+        raise
+    except (PainelInvalidoError, DadosBoardInvalidosError) as exc:
+        logger.warning("evento=api_dados_bloqueados %s", diagnostico_seguro(exc))
         raise HTTPException(
             status_code=503,
-           detail={
-               "codigo": "dados_bloqueados",
+            detail={
+                "codigo": "dados_bloqueados",
                 "mensagem": "Dados indisponíveis por inconsistências de validação.",
-              },
+            },
         ) from None
-    except Exception:
-        # Exceções de conexão podem conter DSN, usuário e outros segredos.
-        raise HTTPException(status_code=503, detail={
-            "codigo": "fonte_indisponivel",
-            "mensagem": "Dados indisponíveis para leitura. Consulte a auditoria técnica.",
+    except Exception as exc:
+        if categoria_falha(exc) != "inesperada":
+            # conectar() já registra a falha definitiva; falhas durante SELECT
+            # também precisam de registro quando não passaram por esse ponto.
+            if not getattr(exc, "_fisiomapa_log_registrado", False):
+                logger.error("evento=api_fonte_indisponivel %s", diagnostico_seguro(exc))
+            raise HTTPException(status_code=503, detail={
+                "codigo": "fonte_indisponivel",
+                "mensagem": "Dados indisponíveis para leitura. Consulte a auditoria técnica.",
+            }) from None
+        logger.error("evento=api_erro_interno %s", diagnostico_seguro(exc))
+        raise HTTPException(status_code=500, detail={
+            "codigo": "erro_interno",
+            "mensagem": "Não foi possível concluir a consulta. Tente novamente.",
         }) from None
 
 

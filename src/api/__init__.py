@@ -1,1 +1,1 @@
-"""API HTTP leve do ReabMap (FastAPI) para o frontend estático."""
+"""API HTTP leve do FisioMAPA (FastAPI) para o frontend estático."""

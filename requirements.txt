@@ -5,7 +5,10 @@ matplotlib>=3.8
 seaborn>=0.13
 python-dotenv>=1.0
 joblib>=1.3
-# LSTM da Fase 7 (instalado no .venv: tensorflow 2.21). Sem isto, o pipeline usa baseline Ridge.
+# A rota operacional src.modelo.treino_eda exige TensorFlow para o protocolo LSTM.
+# O modelo publicado é selecionado pelo menor MAE no teste acadêmico; não há
+# fallback automático para Ridge nessa rota quando TensorFlow está ausente.
+# O redirecionamento legado do orquestrador para .venv depende de sua existência.
 tensorflow>=2.15
 oracledb>=2.0
 pyreaddbc>=1.0

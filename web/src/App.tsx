@@ -74,6 +74,7 @@ export default function App() {
   const [selected, setSelected] = useState<Municipio | null>(null)
   const [drawer, setDrawer] = useState(true)
   const searchRef = useRef<HTMLInputElement>(null)
+  const ultimaRequisicao = useRef(0)
   const [rankLimite, setRankLimite] = useState(RANK_PAGE)
   const [theme, setTheme] = useState<Theme>(() => readTheme())
 
@@ -91,15 +92,18 @@ export default function App() {
   }, [])
 
   const load = useCallback(async (refresh = false) => {
+    const requisicao = ++ultimaRequisicao.current
     setLoading(true)
-    setErro(null)
     try {
       const data = await fetchBoard(refresh)
+      if (requisicao !== ultimaRequisicao.current) return
+      setErro(null)
       setBoard(data)
     } catch (e) {
+      if (requisicao !== ultimaRequisicao.current) return
       setErro(e instanceof Error ? e.message : String(e))
     } finally {
-      setLoading(false)
+      if (requisicao === ultimaRequisicao.current) setLoading(false)
     }
   }, [])
 
@@ -392,7 +396,7 @@ export default function App() {
         <p className="erro">{erro}</p>
         <button type="button" onClick={() => void load(true)}>Tentar de novo</button>
         <ThemeToggle theme={theme} onToggle={toggleTheme} />
-        <p className="hint">Suba a API: <code>.\.venv\Scripts\python.exe -m src.api.app</code> · porta 8000</p>
+        <p className="hint">Verifique a disponibilidade do serviço e tente novamente.</p>
       </div>
     )
   }
@@ -486,8 +490,16 @@ export default function App() {
         </div>
       </header>
 
+      {erro && (
+        <div className="banner warn" role="alert">
+          <p>Não foi possível atualizar o painel. Os dados exibidos pertencem à última leitura bem-sucedida.</p>
+          <p>{erro}</p>
+          <button type="button" onClick={() => void load(true)}>Tentar de novo</button>
+        </div>
+      )}
+
       {vazio && (
-        <div className="banner warn">Sem municípios na série SIA do Oracle — rode a carga. Nada é inventado aqui.</div>
+        <div className="banner warn">Não há municípios disponíveis nesta leitura do painel.</div>
       )}
 
       <section className="banner context" role="note" aria-label="Como ler este painel">

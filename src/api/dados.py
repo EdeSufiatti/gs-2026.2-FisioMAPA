@@ -7,6 +7,7 @@ oficial do código IBGE (2 dígitos). Snapshot não alimenta o /api/board.
 from __future__ import annotations
 
 import json
+import logging
 import os
 import re
 from decimal import Decimal, InvalidOperation
@@ -21,6 +22,7 @@ from src.tratamento.painel import ATRIBUTOS_MUNICIPAIS, preparar_painel
 
 # Importar a API não lê .env, artefatos, snapshots nem abre conexão.
 RAIZ = Path(__file__).resolve().parents[2]
+logger = logging.getLogger(__name__)
 
 UFS = {
     11: ("RO", "Rondônia", "Norte"),
@@ -190,8 +192,9 @@ def _meta_fontes_dados(meses: list[str]) -> dict[str, Any]:
                     cnes_obs = "Log de ingestão disponível; origem oficial não verificada."
                     if row[0] is not None:
                         cnes_em = row[0].strftime("%d/%m/%Y %H:%M")
-    except Exception:
-        pass
+    except Exception as exc:
+        # Metadados opcionais não bloqueiam o board; não publicar a exceção.
+        logger.warning("evento=metadados_cnes_indisponiveis tipo=%s", type(exc).__name__)
     return {
         "sia_competencia_de": sia_de,
         "sia_competencia_ate": sia_ate,
@@ -204,10 +207,12 @@ def carregar_metricas() -> dict[str, Any]:
     pasta = Path(os.getenv("MODELS_DIR", "models"))
     metricas_p = (pasta if pasta.is_absolute() else RAIZ / pasta) / "metricas.json"
     if not metricas_p.exists():
+        logger.warning("evento=metricas_indisponiveis motivo=arquivo_ausente")
         return {}
     try:
         return json.loads(metricas_p.read_text(encoding="utf-8"))
-    except (OSError, json.JSONDecodeError):
+    except (OSError, json.JSONDecodeError) as exc:
+        logger.warning("evento=metricas_indisponiveis tipo=%s", type(exc).__name__)
         return {}
 
 
