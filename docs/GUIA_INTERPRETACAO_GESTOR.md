@@ -1,6 +1,6 @@
 # Guia de interpretação para o gestor — FisioMAPA
 
-Referência: auditoria local de 14/11/2026. Este guia acompanha a [EDA](../notebooks/01_crisp_dm_eda.ipynb); o [relatório consolidado](AUDITORIA_CONSOLIDADA_DADOS.md) registra as verificações e pendências técnicas.
+Referência: auditoria local de 14/11/2026. Este guia acompanha a [EDA](../notebooks/01_crisp_dm_eda.ipynb); o relatório consolidado (registro histórico disponível no Git) registra as verificações e pendências técnicas.
 
 **Complemento do lote 3:** a EDA/QD-01 e todos os resultados acadêmicos foram preservados. Houve correção local de baseline zero e reforço da validação censitária, sem alterar dados Oracle. A investigação numérica não demonstrou a causa das diferenças nem o modelo gerador de cada previsão operacional; não autoriza certificação assistencial.
 

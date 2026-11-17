@@ -239,7 +239,7 @@ O UI-07 passou a conferir a **visibilidade** das barras de previsão (altura mí
   <img src="assets/evidencias_dashboard/07_mapa_clique.png" alt="Figura 8.7 — Cartão de Cianorte aberto no clique do marcador" width="920" />
 </p>
 
-**Testes automatizados históricos:** a [saída de pytest](assets/evidencias_dashboard/pytest.txt), identificada como `17da34f` com alterações locais e datada de 15/11/2026, 19:36:44 (America/Sao_Paulo), registra **448 aprovados, 6 ignorados e 717 subtestes aprovados**, sem falhas, em 73,07 s. O log termina em 100%, mas não registra comando, seleção de suítes, quantidade coletada ou versão Python; isoladamente, não comprova descoberta completa. A sessão integrada das 20:36 acima identifica seu próprio ambiente. O [build preservado](assets/evidencias_dashboard/build_web.txt) é das 19:37:59, sem erros. Esses registros precedem a captura integrada; o [guia de testes](docs/TESTES_E_EVIDENCIAS.md) distingue suas contagens e limitações.
+**Testes automatizados históricos:** o registro de 15/11/2026 informa 448 testes aprovados, 6 ignorados e 717 subtestes aprovados em execução anterior; não demonstra, isoladamente, uma suíte completa. O build da mesma data foi concluído sem erros. Logs brutos intermediários foram retirados da árvore atual, mas permanecem no histórico Git. A [homologação com Oracle](assets/evidencias_dashboard/resultados.json) documenta, separadamente, 19 verificações aprovadas. A [validação final](docs/TESTES_E_EVIDENCIAS.md) distingue esses resultados dos testes de 17/11.
 
 **Alcance:** homologação **local** (Vite + Oracle FIAP). Não cobre móveis, acessibilidade formal, carga ou imagem de produção.
 
@@ -372,7 +372,7 @@ A validação técnica local foi concluída em **17/11/2026**, após isolar as d
 | TypeScript e Vite | Verificações e build aprovados | Compilação e geração do frontend |
 | Edge/CDP | **Nove cenários aprovados** (1–8 e 8b) | Build real servido localmente com respostas API simuladas, sem Oracle real |
 
-A [evidência Python final](assets/evidencias_revisao_final/VALIDACAO_PYTHON_BC_IBGE_2026-11-17_172725_BRT.txt) contém ambiente, comando, saída integral, código real e hashes. A [primeira validação consolidada](docs/VALIDACAO_CONSOLIDADA_BC_2026-11-17.txt) foi **inconclusiva** por não executar a suíte completa; permanece histórica e comprova as verificações anteriores de Node, TypeScript, Vite, ASGI e Edge.
+A [evidência Python final](assets/evidencias_revisao_final/VALIDACAO_PYTHON_BC_IBGE_2026-11-17_172725_BRT.txt) contém ambiente, comando, saída integral, código real e hashes. Uma validação intermediária inconclusiva foi substituída pela execução completa posterior; seu registro original permanece no histórico Git. A cobertura Node, TypeScript, Vite, ASGI e Edge está resumida em [testes e evidências](docs/TESTES_E_EVIDENCIAS.md).
 
 O registro de 16/11 com 535 testes e 715 subtestes é histórico. Seleções parciais e subtestes não são somados aos 577 testes atuais. [Comandos, ambientes, isolamento e limites de cobertura](docs/TESTES_E_EVIDENCIAS.md).
 
@@ -390,7 +390,7 @@ Implementação e validação técnica não comprovam entrega acadêmica. O [aco
 - Relatório PDF final, vídeo acessível de até cinco minutos, acesso da tutoria ao repositório, inscrição e prazo oficial ainda sem comprovação documental.
 - Infraestrutura AWS existente, com publicação e homologação em nuvem não comprovadas; implantação é uma opção futura.
 
-Não foi localizada cópia oficial local do enunciado. A conferência atual usa a [transcrição histórica de requisitos](docs/AUDITORIA_PIPELINE_GS_2026_2.md#8-conformidade-com-o-enunciado-fornecido); confirmar na plataforma o original, template e exigências de competição. A frase no README não comprova sua presença no vídeo ou a efetivação da inscrição.
+Não foi localizada cópia oficial local do enunciado. Os requisitos foram transcritos em registros históricos do Git; confirmar o original, o template e as regras de competição na plataforma FIAP. A frase no README não comprova sua presença no vídeo ou a efetivação da inscrição.
 
 <a id="fundamentação-legal-e-contribuição-para-o-sus"></a>
 <a id="sumário"></a>
@@ -411,11 +411,9 @@ Não foi localizada cópia oficial local do enunciado. A conferência atual usa 
 | [Contrato de dados e interpretação](docs/CONTRATO_DADOS_E_INTERPRETACAO.md) | Significado, fórmulas, unidades e condições de exposição dos indicadores |
 | [Guia do gestor](docs/GUIA_INTERPRETACAO_GESTOR.md) | Perguntas, comparações e encaminhamentos para investigação |
 | [Acompanhamento acadêmico](docs/ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Requisitos, entregáveis externos, confirmações e pendências |
-| [Auditoria da pipeline](docs/AUDITORIA_PIPELINE_GS_2026_2.md) | Diagnóstico e marcos históricos, preservados |
-| [Auditoria de dados](docs/AUDITORIA_CONSOLIDADA_DADOS.md) | Conciliações e reservas históricas |
 | [Pendências AWS registradas](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md) | Registro histórico de segurança e integração, sem declaração de deploy |
 
-Os detalhes antes reunidos no README foram distribuídos pelos três primeiros documentos. Relatórios, logs e evidências mantêm seus resultados e datas originais. As âncoras antigas foram mantidas para compatibilidade com referências existentes.
+Os detalhes operacionais e científicos estão nos documentos acima. Relatórios e logs intermediários foram retirados da árvore atual, permanecendo acessíveis no histórico Git; os resultados finais, o contrato de dados e as evidências essenciais foram preservados.
 
 <a id="17-licença"></a>
 ## Referências e licença

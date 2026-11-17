@@ -61,7 +61,7 @@ O orquestrador [pipeline.py](../src/pipeline.py) continua disponível: aplica a 
 
 Os recortes distinguem Sudoeste histórico, Paraná, processamento regional e cadastro Brasil; não demonstram série nacional de produção. Microdados DBC/DBF são processados em armazenamento temporário. O banco operacional é Oracle FIAP; a infraestrutura AWS não cria equivalência com um banco RDS.
 
-A persistência das previsões e do índice ocorre em operações separadas, sem um identificador comum de execução. Os arquivos de modelos e métricas também não integram uma transação única. Essas características constituem limitações de rastreabilidade da arquitetura atual, documentadas na [auditoria da pipeline](AUDITORIA_PIPELINE_GS_2026_2.md), que apresenta possibilidades de aprimoramento.
+A persistência das previsões e do índice ocorre em operações separadas, sem um identificador comum de execução. Os arquivos de modelos e métricas também não integram uma transação única. Essas características constituem limitações de rastreabilidade da arquitetura atual, documentadas na auditoria da pipeline (registro histórico disponível no Git), que apresenta possibilidades de aprimoramento.
 
 ### 1.3 Índice comparativo experimental
 
@@ -208,7 +208,7 @@ O UI-07 passou a conferir a **visibilidade** das barras de previsão (altura mí
   <img src="../assets/evidencias_dashboard/07_mapa_clique.png" alt="Figura 8.7 — Cartão de Cianorte aberto no clique do marcador" width="920" />
 </p>
 
-**Testes automatizados históricos:** a [saída de pytest](../assets/evidencias_dashboard/pytest.txt), identificada como `17da34f` com alterações locais e datada de 15/11/2026, 19:36:44 (America/Sao_Paulo), registra **448 aprovados, 6 ignorados e 717 subtestes aprovados**, sem falhas, em 73,07 s. O log termina em 100%, mas não registra comando, seleção de suítes, quantidade coletada ou versão Python; isoladamente, não comprova descoberta completa. A sessão integrada das 20:36 acima identifica seu próprio ambiente. O [build preservado](../assets/evidencias_dashboard/build_web.txt) é das 19:37:59, sem erros. Esses registros precedem a captura integrada; o [guia de testes](TESTES_E_EVIDENCIAS.md) distingue suas contagens e limitações.
+**Testes automatizados históricos:** em 15/11, um registro anterior indicou 448 testes aprovados, 6 ignorados e 717 subtestes aprovados, com limitações de identificação do escopo. O build daquele dia concluiu sem erros. Os logs brutos foram retirados da árvore atual e permanecem no histórico Git. A homologação integrada Oracle/API/UI daquela data é comprovada separadamente por [resultados.json](../assets/evidencias_dashboard/resultados.json).
 
 **Alcance:** homologação **local** (Vite + Oracle FIAP). Não cobre móveis, acessibilidade formal, carga ou imagem de produção.
 
@@ -252,7 +252,7 @@ Use uma cópia do repositório, uma conta Oracle FIAP própria e diretórios de 
 | Treinamento e avaliação dos modelos | **3.12.10**, com TensorFlow **2.21.0**, conforme a reprodução operacional AT-07 informada | `python -m pip install -r requirements-notebooks-ml.txt -r requirements-api.txt "joblib>=1.4.0"` |
 | API | 3.12; referência também do container | `python -m pip install -r requirements-api.txt` |
 
-[requirements-api.txt](../requirements-api.txt) inclui Oracle, dotenv, pandas e NumPy; os leitores CNES adicionais estão declarados em [requirements.txt](../requirements.txt). O conjunto [requirements-notebooks-ml.txt](../requirements-notebooks-ml.txt) fixa TensorFlow 2.21.0, scikit-learn 1.9.1, NumPy 2.4.6 e pandas 3.1.1. Seu cabeçalho registra o **ambiente acadêmico histórico Python 3.11.9**, mantido na seção 4.2. Para a tutoria, a referência operacional é **Python 3.12.10 + TensorFlow 2.21.0**, utilizado na reprodução AT-07 informada e também no [registro de 15/11](AUDITORIA_PIPELINE_GS_2026_2.md#10-atualização-de-15112026--alinhamento-eda--oracle--dashboard). O comando reaproveita os pins ML existentes, acrescentando Oracle/`python-dotenv` pelos requisitos da API e `joblib` para os artefatos. Ele é o procedimento de preparação de um ambiente novo; não representa uma instalação limpa já validada na máquina do avaliador nem um lock completo. Interrompa se a instalação falhar; preserve os pins e registre a incompatibilidade. Nenhum arquivo de dependências foi alterado nesta revisão.
+[requirements-api.txt](../requirements-api.txt) inclui Oracle, dotenv, pandas e NumPy; os leitores CNES adicionais estão declarados em [requirements.txt](../requirements.txt). O conjunto [requirements-notebooks-ml.txt](../requirements-notebooks-ml.txt) fixa TensorFlow 2.21.0, scikit-learn 1.9.1, NumPy 2.4.6 e pandas 3.1.1. Seu cabeçalho registra o **ambiente acadêmico histórico Python 3.11.9**, mantido na seção 4.2. Para a tutoria, a referência operacional é **Python 3.12.10 + TensorFlow 2.21.0**, utilizado na reprodução AT-07 informada e também no registro de 15/11 (registro histórico disponível no Git). O comando reaproveita os pins ML existentes, acrescentando Oracle/`python-dotenv` pelos requisitos da API e `joblib` para os artefatos. Ele é o procedimento de preparação de um ambiente novo; não representa uma instalação limpa já validada na máquina do avaliador nem um lock completo. Interrompa se a instalação falhar; preserve os pins e registre a incompatibilidade. Nenhum arquivo de dependências foi alterado nesta revisão.
 
 Crie os três ambientes separadamente. Exemplos no PowerShell, com Python 3.12 instalado e os destinos ainda inexistentes; confira a versão de correção **3.12.10**, pois o seletor `-3.12` sozinho não a garante:
 
@@ -543,7 +543,7 @@ O primeiro validador confere a fonte e os critérios de qualidade sem gravar; o 
 4. A LSTM tem **33 células Python**; a execução integral inclui treinamento, backtesting e outras avaliações. A leitura dos resultados preservados não exige executá-las. Uma nova rodada deve percorrer o protocolo em ordem, com planejamento e autorização próprios.
 5. Não executar células de treino apenas para restaurar um widget. O estado incompleto exige investigação própria; a recuperação da interação não foi demonstrada.
 
-O runner histórico `scripts/auditoria/reproduzir_eda.py` regrava o notebook original e saídas de auditoria; não é o procedimento padrão de execução em cópia. Outros scripts históricos dependem de exports/backups ignorados ou fazem Oracle/rede quando invocados. O [relatório da consolidação documental](RELATORIO_DOC_01.md) registra a distinção entre instruções futuras e verificações realizadas.
+O runner histórico `scripts/auditoria/reproduzir_eda.py` regrava o notebook original e saídas de auditoria; não é o procedimento padrão de execução em cópia. Outros scripts históricos dependem de exports/backups ignorados ou fazem Oracle/rede quando invocados. Os comandos deste guia são orientações de reprodução, e não execução realizada nesta revisão.
 
 ## 5. Estrutura do repositório
 

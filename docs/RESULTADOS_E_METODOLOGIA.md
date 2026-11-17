@@ -25,7 +25,7 @@ Os arquivos de referência são o [CSV canônico](../data/eda/FisioMAPA_SIA_2023
 376126023ed39b8fd4f2d2b3d407660e0859e1177521bbac69bc8556c75113e1
 ~~~
 
-A exceção específica `data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv -text !eol` em [.gitattributes](../.gitattributes) preserva os **720.910 bytes com quebras CRLF** da fonte; o derivado permanece em LF. A correção foi integrada pelo [PR #3](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA/pull/3), commit `70d93f0`. O [relatório histórico da correção](RELATORIO_CORRECAO_CSV_ACADEMICO.md) registra igualdade tabular com a versão LF anterior e preservação do hash em três checkouts com configurações diferentes de `core.autocrlf`. Esses ensaios não equivalem à execução integral dos notebooks ou à reprodução do treinamento.
+A exceção específica `data/eda/FisioMAPA_SIA_2023_09_a_2026_08_painel_longo.csv -text !eol` em [.gitattributes](../.gitattributes) preserva os **720.910 bytes com quebras CRLF** da fonte; o derivado permanece em LF. A correção foi integrada pelo [PR #3](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA/pull/3), commit `70d93f0`. O relatório histórico da correção (registro histórico disponível no Git) registra igualdade tabular com a versão LF anterior e preservação do hash em três checkouts com configurações diferentes de `core.autocrlf`. Esses ensaios não equivalem à execução integral dos notebooks ou à reprodução do treinamento.
 
 ### Competências, ausências e comparabilidade
 
@@ -218,7 +218,7 @@ O schema passou a aceitar `ATENDIMENTOS` nulo, com restrição associando valor 
 
 Na antiga série de microdados, substituída, havia 14.364 linhas, 399 municípios, 3.910 zeros e nenhum `NULL`. A conciliação histórica identificou 1.546 pares com divergência numérica em 235 municípios, com diferença CSV−Oracle de 18.679 procedimentos e mediana seis por par; 3.634 ausências do CSV haviam sido armazenadas como zero, e 72 registros eram exclusivos Oracle. O Sudeste Paranaense concentrava 7.516 procedimentos da diferença e 36% dos pares divergentes.
 
-Foram registradas hipóteses sobre o recorte por arquivos PAPR/UF, residência versus local de atendimento e seleção de `PA_CMP` em relação ao processamento. **As causas individuais não foram comprovadas**, pois faltam os arquivos antecedentes e parâmetros suficientes. A substituição pela fonte canônica concilia a série atual, sem explicar retroativamente cada diferença ou alterar os backups históricos. O [relatório consolidado de dados](AUDITORIA_CONSOLIDADA_DADOS.md) preserva a investigação daquela etapa.
+Foram registradas hipóteses sobre o recorte por arquivos PAPR/UF, residência versus local de atendimento e seleção de `PA_CMP` em relação ao processamento. **As causas individuais não foram comprovadas**, pois faltam os arquivos antecedentes e parâmetros suficientes. A substituição pela fonte canônica concilia a série atual, sem explicar retroativamente cada diferença ou alterar os backups históricos. O relatório consolidado de dados (registro histórico disponível no Git) preserva a investigação daquela etapa.
 
 ## Índice territorial experimental e limitações
 
@@ -237,7 +237,7 @@ Os limites centrais são:
 <a id="roteiro-de-evolução"></a>
 ## Roteiro de evolução
 
-As propostas abaixo preservam o conteúdo do roteiro anterior e de [Evoluções futuras dos dados](EVOLUCOES_FUTURAS_DADOS.md). Elas não têm prioridade ou cronograma novos nesta revisão. Benefícios esperados são hipóteses a avaliar; os estados distinguem implementação existente de investigação futura.
+As propostas abaixo preservam o conteúdo do roteiro anterior e de Evoluções futuras dos dados (registro histórico disponível no Git). Elas não têm prioridade ou cronograma novos nesta revisão. Benefícios esperados são hipóteses a avaliar; os estados distinguem implementação existente de investigação futura.
 
 ### Qualidade, integração e rastreabilidade
 
