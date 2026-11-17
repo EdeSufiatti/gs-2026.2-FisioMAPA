@@ -277,22 +277,28 @@ class ContagemCNESIncompletaError(RuntimeError):
         )
 
 
-def processar_cnes_arquivo(nome: str, mapa: dict[str, int]) -> pd.Series:
+def processar_cnes_arquivo(
+    nome: str, mapa: dict[str, int], *, temporario_isolado: bool = False,
+) -> pd.Series:
     """Conta IDs únicos da família CBO 2236 por município e apaga arquivos locais.
 
     Mantém a Series inteira legada apenas quando todos os registros filtrados
     têm ID. Caso contrário, lança ContagemCNESIncompletaError com o resumo
     agregado, sem converter registros sem ID em pessoas ou zeros.
+    temporario_isolado usa só a pasta desta execução, sem a limpeza legada
+    de outros arquivos DBC/DBF no temporário geral.
     """
     from dbfread import DBF
 
-    try:
-        from src.ingestao.disco import aguardar_espaco
+    if not temporario_isolado:
+        try:
+            from src.ingestao.disco import aguardar_espaco
 
-        aguardar_espaco()
-    except Exception:
-        pass
-    with tempfile.TemporaryDirectory(prefix="reabmap_cnes_", dir=str(_temp_dir_ingestao())) as tmp:
+            aguardar_espaco()
+        except Exception:
+            pass
+    diretorio = None if temporario_isolado else str(_temp_dir_ingestao())
+    with tempfile.TemporaryDirectory(prefix="reabmap_cnes_", dir=diretorio) as tmp:
         pasta = Path(tmp)
         dbc = _baixar_para(CNES_PF_DIR, nome, pasta / nome)
         dbf = _dbc_para_dbf_temp(dbc, pasta)
@@ -308,14 +314,34 @@ def processar_cnes_arquivo(nome: str, mapa: dict[str, int]) -> pd.Series:
         if not cbo or not mun:
             raise RuntimeError(f"{nome} sem colunas CNES-PF: {tabela.field_names}")
 
+        # Cobertura antes do filtro CBO: nenhuma ausência vira contagem zero.
+        cobertura = {codigo: {"registros_no_arquivo": 0, "registros_cbo_2236": 0}
+                     for codigo in mapa.values()}
+        codigos_nao_reconhecidos = 0
+
         def registros_fisioterapia():
+            nonlocal codigos_nao_reconhecidos
             for row in tabela:
                 codigo_cbo = re.sub(r"\D", "", str(row.get(cbo) or ""))
+                bruto = str(row.get(mun) or "").strip()
+                codigo = _ibge7(row.get(mun), mapa)
+                reconhecido = (re.fullmatch(r"[0-9]{6,7}", bruto) is not None
+                               and codigo is not None and (len(bruto) == 6 or codigo == int(bruto)))
+                if reconhecido:
+                    cobertura[codigo]["registros_no_arquivo"] += 1
+                else:
+                    codigos_nao_reconhecidos += 1
                 if not codigo_cbo.startswith(CBO_FISIO):
                     continue
-                codigo = _ibge7(row.get(mun), mapa)
+                if temporario_isolado and not re.fullmatch(r"[0-9]{6,7}", bruto):
+                    raise ValueError("CNES exige código municipal de seis ou sete dígitos.")
+                if temporario_isolado and len(bruto) == 7 and codigo != int(bruto):
+                    raise ValueError("CNES contém código IBGE de sete dígitos divergente do catálogo.")
                 if codigo is not None:
+                    cobertura[codigo]["registros_cbo_2236"] += 1
                     yield int(codigo), row.get(prof) if prof else None
+                elif temporario_isolado:
+                    raise ValueError("CNES contém código municipal sem correspondência no catálogo fornecido.")
 
         resumo = resumir_registros_cnes(registros_fisioterapia())
         if any(valores["sem_identificador"] for valores in resumo.values()):
@@ -325,16 +351,25 @@ def processar_cnes_arquivo(nome: str, mapa: dict[str, int]) -> pd.Series:
             dtype=int,
         )
     contagem = contagem.rename("fisioterapeutas")
+    contagem.attrs["diagnostico_cnes"] = {
+        "arquivo": nome, "municipios_com_registros": sum(v["registros_no_arquivo"] > 0 for v in cobertura.values()),
+        "registros_codigo_nao_reconhecido": codigos_nao_reconhecidos, "por_municipio": cobertura,
+    }
     print(f"CNES {nome}: fisioterapeutas em {int((contagem > 0).sum())} municípios (cache apagado)", flush=True)
     return contagem
 
 
-def baixar_cnes_fisioterapeutas(codigos7: list[int]) -> pd.Series:
+def baixar_cnes_fisioterapeutas(
+    codigos7: list[int], *, somente_pr: bool = False, temporario_isolado: bool = False,
+) -> pd.Series:
+    """Obtém CNES e identifica o arquivo/competência em attrs['fontes_cnes']."""
     from src.ingestao.recorte import recorte_atual
 
     mapa = mapa_ibge6_para_7(codigos7)
-    ufs = UFS_SIGLA if recorte_atual() == "brasil" else ["PR"]
+    ufs = UFS_SIGLA if not somente_pr and recorte_atual() == "brasil" else ["PR"]
     partes: list[pd.Series] = []
+    fontes: list[dict[str, str]] = []
+    diagnosticos = []
     for uf in ufs:
         try:
             nomes = _meses_recentes(_listar(CNES_PF_DIR, f"PF{uf}"), f"PF{uf}", 1)
@@ -342,20 +377,37 @@ def baixar_cnes_fisioterapeutas(codigos7: list[int]) -> pd.Series:
             raise RuntimeError(f"Falha de obtenção CNES PF{uf}; consolidação interrompida.") from exc
         if not nomes:
             raise RuntimeError(f"Arquivo CNES PF{uf} ausente; consolidação interrompida.")
+        if somente_pr and len(nomes) != 1:
+            raise ValueError("CNES PR com múltiplos arquivos na competência; seleção ambígua.")
+        nome = nomes[-1]
+        referencia = re.fullmatch(rf"PF{uf}(\d{{2}})(0[1-9]|1[0-2])[a-zA-Z]?\.dbc", nome, re.I)
+        if not referencia:
+            raise ValueError("Nome/competência do arquivo CNES inválido.")
+        ano = int(referencia[1])
+        ano += 2000 if ano < 50 else 1900
         try:
-            partes.append(processar_cnes_arquivo(nomes[-1], mapa))
+            opcoes = {"temporario_isolado": True} if temporario_isolado else {}
+            partes.append(processar_cnes_arquivo(nome, mapa, **opcoes))
+            diagnostico = partes[-1].attrs.get("diagnostico_cnes")
+            if diagnostico is not None:
+                diagnosticos.append(diagnostico)
         except ContagemCNESIncompletaError:
             # Não permitir que um arquivo incompleto seja omitido e depois vire
             # zero no merge de baixar.py; a decisão metodológica está pendente.
             raise
         except Exception as exc:
             raise RuntimeError(f"Falha de processamento CNES PF{uf}; consolidação interrompida.") from exc
+        fontes.append({"arquivo": nome, "competencia": f"{ano}-{referencia[2]}",
+                       "url": f"https://{FTP_HOST}{CNES_PF_DIR}/{nome}"})
     if not partes:
         raise RuntimeError("O FTP do DATASUS não listou arquivos CNES-PF utilizáveis.")
     juntos = pd.concat(partes)
     if not juntos.index.is_unique:
         raise ValueError("Município CNES repetido entre arquivos; não somar estoques.")
-    return juntos.sort_index().rename("fisioterapeutas")
+    resultado = juntos.sort_index().rename("fisioterapeutas")
+    resultado.attrs["fontes_cnes"] = fontes
+    resultado.attrs["diagnostico_cnes"] = diagnosticos
+    return resultado
 
 
 # Compatibilidade com imports antigos do pipeline.

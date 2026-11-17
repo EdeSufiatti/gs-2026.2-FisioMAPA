@@ -6,15 +6,15 @@ SPA leve em **Vite + React + Leaflet** — viewport único, sem rolagem de pági
 
 Documentação completa na raiz: [README — Iniciar o painel FisioMAPA](../README.md#iniciar-o-painel-fisiomapa).
 
-**Pré-requisitos:** `.venv` ativo na raiz, configuração Oracle autorizada, Node.js/npm no PATH. A interface é este SPA + FastAPI.
+**Pré-requisitos:** ambiente API preparado conforme o [README, seção 9.1](../README.md#91-preparação-dos-ambientes-python-e-nodejs), configuração Oracle própria, banco carregado pela [sequência AT-07](../README.md#92-reprodução-independente-no-oracle-fiap-at-07) e Node.js/npm no PATH. A interface é este SPA + FastAPI. Não é necessário um ambiente `.venv` fornecido pelo grupo.
 
 ```powershell
 # Terminal 1 — raiz do repo
 python -m src.api.app
 
-# Terminal 2 — web/ (npm install só na 1ª vez)
+# Terminal 2 — web/ (instalação conforme o lock)
 cd web
-npm install
+npm ci
 npm run dev
 ```
 
@@ -26,19 +26,21 @@ npm run dev
 
 Proxy do dev server: `/api` → porta **8000**.
 
-## Snapshot estático (AWS / offline)
+## Exportação de snapshot (utilitário separado)
 
 ```bash
 python scripts/export_snapshot.py
 ```
 
-Grava `web/public/data/snapshot.json`. O frontend usa a API se estiver no ar; se a API falhar, tenta o snapshot. Em S3 você publica só o `npm run build` (`web/dist`) + o JSON.
+Executado da raiz, o utilitário lê Oracle e grava `web/public/data/snapshot.json`. O frontend atual chama `/api/board` e não implementa fallback automático para esse arquivo. A reprodução AT-07 usa API + Oracle; publicar somente `web/dist` e o JSON não substitui esse serviço. O utilitário não integra a sequência validada da AT-07.
 
 ## Atalhos
 
 | Tecla | Ação |
 |---|---|
 | `/` ou `f` | Foco na busca |
-| `1` / `2` / `3` | Alterna prioridade alta / média / baixa |
+| `1` / `2` / `3` / `4` | Alterna os filtros alta / média / baixa / sem índice |
 | `r` | Abre/recolhe ranking |
-| `Esc` | Limpa município selecionado |
+| `Esc` | Limpa município selecionado quando o foco está fora de um campo de edição |
+
+Atalhos conferidos em [App.tsx](src/App.tsx): as letras são minúsculas. Com foco em `input`, `textarea` ou `select`, os atalhos globais não atuam; `Esc` apenas retira o foco. Pelo menos um filtro de prioridade permanece ativo.

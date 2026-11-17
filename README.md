@@ -50,7 +50,7 @@ As realizações documentadas incluem:
 - **Análise temporal e territorial:** comparação de períodos equivalentes, resultados municipais e das dez mesorregiões históricas do IBGE, com identificação de mudanças expressivas e concentração da produção. Os períodos, coortes e valores estão na seção 4.
 - **Avaliação preditiva:** comparação entre média móvel, Ridge e LSTM, com teste retrospectivo e experimentos de backtesting. A média móvel apresentou os menores erros no teste principal; a seção 5 apresenta as métricas e os demais recortes.
 - **Exploração acadêmica:** Painel de Confiabilidade Territorial no notebook LSTM, com disponibilidade histórica e evidências de avaliação por município. A interação ao reabrir o notebook ainda requer validação, conforme a seção 5.4.
-- **Componentes operacionais:** arquitetura com Oracle, FastAPI e React, descrita na seção 7. A validação integrada da interface tem homologação local de 15/11/2026, com 18 verificações na seção 8.2. Permanecem pendentes apenas a publicação e o vídeo de apresentação, conforme a seção 8.3.
+- **Componentes operacionais:** arquitetura com Oracle, FastAPI e React, descrita na seção 7. A homologação local histórica de 15/11/2026 registra 19 verificações integradas aprovadas na seção 8.2; seus resultados não são automaticamente atribuídos à reprodução AT-07. A publicação AWS permanece futura (seção 8.3); PDF acadêmico, vídeo, integração Git deste lote e controles formais têm seus estados separados na seção 16.2. Validação técnica não equivale à conclusão da entrega acadêmica.
 
 A trilha acadêmica combina Python, análise de qualidade, visualização e Machine Learning; a trilha operacional organiza a persistência e o acesso aos produtos pela aplicação. A contribuição demonstrada é a análise auditável dos registros e dos erros dos modelos. Seu uso pode apoiar monitoramento e investigação territorial; efeitos sobre acesso, tempo de espera ou trabalho das equipes dependem de avaliação própria.
 
@@ -232,6 +232,8 @@ Esses componentes pertencem ao **notebook acadêmico**. A disponibilidade compro
 
 Desde 15/11/2026, [models/metricas.json](models/metricas.json) é gerado por [treino_eda.py](src/modelo/treino_eda.py) a partir da série SIA lida do Oracle, que é idêntica ao CSV da EDA (seção 6.3). O arquivo tem duas seções, que não devem ser confundidas.
 
+**Proveniência no estado pré-commit da AT-07:** esse arquivo é rastreado pelo Git. A versão do último commit registra `gerado_em=2026-11-15T20:14:07` e `commit_codigo=17da34f`; a modificação local registra `2026-11-16T20:34:24` e `669f84c` e permanece fora do staging. A evidência versionada [03_treino.json](assets/evidencias_alinhamento_eda/03_treino.json) identifica outra execução, de 15/11/2026 às 11:46:15, código `bcae97d`. As métricas e contagens abaixo coincidem nessas referências, mas suas identidades são distintas. O clone não inclui automaticamente o artefato local modificado.
+
 **`academico` — reprodução do teste do notebook 02.** Mesmo protocolo: janelas de 3 meses de entrada e 3 de saída, 197 municípios elegíveis, ajuste com alvos até jan/2026, teste mai–jul/2026, `log1p` + StandardScaler, LSTM(16) com semente 42, média móvel e Ridge(α=1). Resultado em 591 observações (197 municípios × 3 meses):
 
 | Modelo | MAE notebook 02 | MAE reproduzido | RMSE notebook 02 | RMSE reproduzido |
@@ -316,37 +318,39 @@ Essa série de microdados foi substituída. A recarga operacional está na seç�
 
 ~~~mermaid
 flowchart TD
-    A["IBGE / DATASUS SIA / CNES"] --> B["Ingestão e validação"]
-    B --> C[("Oracle FIAP: cadastro e SIA")]
+    SQL["SQL Developer: 01_criar_tabelas.sql<br/>Schema na conta própria"] -.-> CM[("Oracle: REABMAP_MUNICIPIO")]
+    A["IBGE + CNES"] --> B["Cadastro municipal<br/>Validação e carga inicial"]
+    B --> CM
+    K["DATASUS SIA/SUS<br/>CSV canônico da EDA"] --> V["SHA-256 e validação da série"]
+    V --> S["Carga SIA/SUS"]
+    CM -->|"Pré-requisito: 399 municípios"| S
+    S --> C[("Oracle: REABMAP_SIA_MENSAL")]
     C --> D["Tratamento do painel"]
+    CM --> D
     D --> E["Treinamento e previsões"]
+    E --> MOD["Modelos e métricas locais"]
     E --> F[("Oracle: previsões")]
-    C --> G["Índice experimental"]
+    CM --> G["Índice territorial experimental"]
     F --> G
     G --> H[("Oracle: índice")]
     C --> I["FastAPI"]
+    CM --> I
     F --> I
     H --> I
-    I --> J["React"]
-    K["CSV DATASUS acadêmico"] --> L["Validação de qualidade"]
+    I --> J["Dashboard React/Vite"]
+    K --> L["Validação de qualidade"]
     L --> M["EDA"]
     M --> N["Experimentação de Machine Learning"]
     N --> O["Resultados e painéis acadêmicos"]
-    K -.->|"carga com hash verificado"| C
 ~~~
 
 A trilha operacional segue fontes públicas → ingestão → Oracle FIAP → tratamento → treinamento → previsões → índice → FastAPI → React. A trilha acadêmica utiliza CSV → qualidade → EDA → experimentação → resultados acadêmicos. **Desde 15/11/2026 as duas trilhas usam a mesma série SIA.** A carga operacional lê o CSV da EDA, com hash verificado, e o treino operacional aplica o protocolo do notebook 02, reproduzindo suas métricas (seções 5.5 e 6.3). IBGE e CNES continuam vindo da ingestão operacional.
 
 ### 7.2 Orquestração e produtos
 
-Na raiz do repositório, com o `.env` do Oracle preenchido:
+A reprodução em conta própria segue o roteiro da [seção 9.2](#92-reprodução-independente-no-oracle-fiap-at-07): **schema manual no SQL Developer → cadastro municipal IBGE/CNES → carga SIA do CSV canônico → treinamento, previsões e índice → API e dashboard**. O cadastro municipal é pré-requisito das cargas seguintes. Os ambientes e os backups estão descritos na seção 9; não é necessário possuir uma `.venv` criada por integrantes do grupo.
 
-~~~powershell
-.\.venv\Scripts\python.exe scripts/oracle/backup_reabmap.py
-.\.venv\Scripts\python.exe -m src.pipeline
-~~~
-
-O primeiro grava um backup antes da recarga. O segundo executa [pipeline.py](src/pipeline.py): a migração idempotente do schema, a carga da série da EDA (`carga_eda.executar`) e o treino com o protocolo do notebook 02 mais o índice (`treino_eda.executar`). Esses comandos escrevem no Oracle e produzem modelos; não servem para verificar a instalação. O cadastro municipal (IBGE/CNES) não é recarregado aqui.
+O orquestrador [pipeline.py](src/pipeline.py) continua disponível: aplica a migração idempotente do alinhamento EDA, recarrega SIA e executa o treino com índice. Ele não carrega o cadastro municipal e pode tentar redirecionar para `.venv/Scripts/python.exe` se faltar TensorFlow. O roteiro AT-07 usa os módulos diretamente no ambiente escolhido pelo avaliador e a criação manual pelo SQL; criação automática de tabelas pelo Python não integra esse procedimento. A carga SIA e o treino escrevem no Oracle e produzem artefatos: não são verificações de instalação.
 
 | Objeto Oracle | Papel |
 |---|---|
@@ -358,7 +362,7 @@ O primeiro grava um backup antes da recarga. O segundo executa [pipeline.py](src
 
 Os recortes distinguem Sudoeste histórico, Paraná, processamento regional e cadastro Brasil; não demonstram série nacional de produção. Microdados DBC/DBF são processados em armazenamento temporário. O banco operacional é Oracle FIAP; a infraestrutura AWS não cria equivalência com um banco RDS.
 
-A persistência das previsões e do índice ocorre em operações separadas, sem um identificador comum de execução. Os arquivos de modelos e métricas também não integram uma transação única. Essas características constituem limitações de rastreabilidade da arquitetura atual, documentadas na [auditoria da pipeline](docs/AUDITORIA_PIPELINE_GS_2026_2.md), que apresenta possibilidades de aprimoramento. A publicação consistente e os limites de leitura da API ainda requerem correção e validação.
+A persistência das previsões e do índice ocorre em operações separadas, sem um identificador comum de execução. Os arquivos de modelos e métricas também não integram uma transação única. Essas características constituem limitações de rastreabilidade da arquitetura atual, documentadas na [auditoria da pipeline](docs/AUDITORIA_PIPELINE_GS_2026_2.md), que apresenta possibilidades de aprimoramento.
 
 ### 7.3 Índice comparativo experimental
 
@@ -421,7 +425,7 @@ Vocabulário fixo da interface: "procedimentos aprovados", "índice territorial 
 | Faixa de modelos | Dois blocos separados. **Teste acadêmico (notebook 02)**: 197 municípios, 591 observações, MAE/RMSE de média móvel, LSTM e Ridge, com selo "publicado" no modelo em uso. **Previsão operacional**: modelo, meses, 216 com e 181 sem previsão, data do treino e commit. | `metricas.academico` e `metricas.operacional` |
 | Estados de erro | Uma falha da API ou um bloqueio de qualidade (HTTP 503) mostra uma mensagem e o botão "Tentar de novo". Busca sem resultado mostra um aviso com "Limpar filtros". | A API bloqueia painel inconsistente: ausência sem status declarado, índice fora do painel, etc. |
 
-Um município aparece **sem índice** quando falta valor em qualquer mês da janela de três competências usada para a previsão (na fonte TabNet, essas células aparecem como "-"). Sem a janela completa, não há previsão válida e, portanto, não há índice: isso é **vazio de registro**, não prova de falta de atendimento. Pode ocorrer, por exemplo, quando o município não enviou a produção ao DATASUS. Pato Branco (código IBGE 4118501) não tem valor em julho/2026: fica sem previsão e sem índice. Essa ausência foi conferida nas fontes oficiais do TabNet e no arquivo FTP do DATASUS, e coincide com o CSV acadêmico.
+Um município aparece **sem índice** quando não atende à elegibilidade operacional: entrada de três meses completa e pelo menos oito janelas históricas completas, conforme a seção 5.5 e [protocolo_eda.py](src/modelo/protocolo_eda.py). Uma lacuna na entrada ou histórico insuficiente impede a previsão; isso indica limitação dos registros para o protocolo, não prova de falta de atendimento. Pato Branco (código IBGE 4118501) não tem valor em julho/2026 no CSV acadêmico: fica sem previsão e sem índice. Não foi localizada evidência versionada da conferência anteriormente relatada no TabNet/FTP, nem da causa dessa ausência; não se pode atribuí-la a falta de envio de produção pelo município.
 
 ### 8.2 Evidências da dashboard
 
@@ -503,13 +507,13 @@ O UI-07 passou a conferir a **visibilidade** das barras de previsão (altura mí
   <img src="assets/evidencias_dashboard/07_mapa_clique.png" alt="Figura 8.7 — Cartão de Cianorte aberto no clique do marcador" width="920" />
 </p>
 
-**Testes automatizados e build** (mesma árvore): `pytest` **448 aprovados / 6 ignorados**; `npm run build` sem erros. Saídas em `assets/evidencias_dashboard/pytest.txt` e `build_web.txt`.
+**Testes automatizados históricos:** a [saída de pytest](assets/evidencias_dashboard/pytest.txt), identificada como `17da34f` com alterações locais e datada de 15/11/2026, 19:36:44 (America/Sao_Paulo), registra **448 aprovados, 6 ignorados e 717 subtestes aprovados**, sem falhas, em 73,07 s. O log termina em 100%, mas não registra comando, seleção de suítes, quantidade coletada ou versão Python; isoladamente, não comprova descoberta completa. A sessão integrada das 20:36 acima identifica seu próprio ambiente. O [build preservado](assets/evidencias_dashboard/build_web.txt) é das 19:37:59, sem erros. Esses registros precedem a captura integrada; a seção 12 distingue suas contagens e limitações.
 
 **Alcance:** homologação **local** (Vite + Oracle FIAP). Não cobre móveis, acessibilidade formal, carga ou imagem de produção.
 
 ### 8.3 Publicação e demonstração
 
-A demonstração desta entrega é a execução local da seção 9.2, com as evidências da seção 8.2. A hospedagem pública na AWS é implementação futura. O desenho já está no repositório: a API FastAPI e o SPA React sobem no mesmo container, o Oracle FIAP continua o único banco, e a recarga da série, o treino e o índice permanecem o comando local da seção 7.2.
+A demonstração desta entrega é a execução local da seção 9.3, com as evidências da seção 8.2. A hospedagem pública na AWS é implementação futura. O desenho já está no repositório: a API FastAPI e o SPA React sobem no mesmo container, o Oracle FIAP continua o único banco, e a recarga da série, o treino e o índice seguem a seção 9.2.
 
 | Peça já no repositório | Papel na implementação futura |
 |---|---|
@@ -527,55 +531,193 @@ A demonstração desta entrega é a execução local da seção 9.2, com as evid
 
 <a id="iniciar-o-painel-fisiomapa"></a>
 
-### 9.1 Preparação e dependências da aplicação
+### 9.1 Preparação dos ambientes Python e Node.js
 
-Os comandos desta seção descrevem a preparação e a execução da aplicação. Use uma cópia de trabalho e um ambiente adequado já existente ou novo, preservando configurações consolidadas.
+Use uma cópia do repositório, uma conta Oracle FIAP própria e diretórios de ambiente novos. Execute os comandos Python a partir da raiz; `python` deve apontar ao ambiente ativo da etapa. A API não exige TensorFlow. Cadastro CNES e treinamento têm dependências diferentes: não instale todos os requirements indiscriminadamente no mesmo ambiente.
 
-A referência do container em [infra/Dockerfile](infra/Dockerfile) é **Python 3.12 e Node.js 22**. O runtime da API usa [requirements-api.txt](requirements-api.txt); [requirements.txt](requirements.txt) reúne dependências operacionais mais amplas, incluindo ingestão/ML, e não substitui os requisitos acadêmicos. O frontend possui [package.json](web/package.json) e lock próprios. A instalação independente desses ambientes ainda requer validação.
+| Ambiente | Referência Python | Instalação após ativação |
+|---|---|---|
+| Cadastro municipal e carga SIA | 3.12; API local observada em 3.12.10 | `python -m pip install -r requirements-api.txt "dbfread>=2.0.7" "pyreaddbc>=1.0"` |
+| Treinamento operacional com LSTM | **3.12.10**, com TensorFlow **2.21.0**, conforme a reprodução operacional AT-07 informada | `python -m pip install -r requirements-notebooks-ml.txt -r requirements-api.txt "joblib>=1.4.0"` |
+| API | 3.12; referência também do container | `python -m pip install -r requirements-api.txt` |
 
-Exemplo no PowerShell, na raiz, com Python 3.12 previamente disponível e diretório de ambiente ainda inexistente:
+[requirements-api.txt](requirements-api.txt) inclui Oracle, dotenv, pandas e NumPy; os leitores CNES adicionais estão declarados em [requirements.txt](requirements.txt). O conjunto [requirements-notebooks-ml.txt](requirements-notebooks-ml.txt) fixa TensorFlow 2.21.0, scikit-learn 1.9.1, NumPy 2.4.6 e pandas 3.1.1. Seu cabeçalho registra o **ambiente acadêmico histórico Python 3.11.9**, mantido na seção 10.2. Para a tutoria, a referência operacional é **Python 3.12.10 + TensorFlow 2.21.0**, utilizado na reprodução AT-07 informada e também no [registro de 15/11](docs/AUDITORIA_PIPELINE_GS_2026_2.md#10-atualização-de-15112026--alinhamento-eda--oracle--dashboard). O comando reaproveita os pins ML existentes, acrescentando Oracle/`python-dotenv` pelos requisitos da API e `joblib` para os artefatos. Ele é o procedimento de preparação de um ambiente novo; não representa uma instalação limpa já validada na máquina do avaliador nem um lock completo. Interrompa se a instalação falhar; preserve os pins e registre a incompatibilidade. Nenhum arquivo de dependências foi alterado nesta revisão.
+
+Crie os três ambientes separadamente. Exemplos no PowerShell, com Python 3.12 instalado e os destinos ainda inexistentes; confira a versão de correção **3.12.10**, pois o seletor `-3.12` sozinho não a garante:
 
 ~~~powershell
-$fisiomapaApiId = [guid]::NewGuid().ToString("N").Substring(0, 8)
-$fisiomapaApiEnv = "venv\fisiomapa-api-$fisiomapaApiId"
-if (Test-Path $fisiomapaApiEnv) { throw "Escolha um diretório novo." }
-py -3.12 -m venv $fisiomapaApiEnv
-if ($LASTEXITCODE -ne 0) { throw "Falha ao criar o ambiente; interrompa a preparação." }
-& "$fisiomapaApiEnv\Scripts\Activate.ps1"
-python -m pip install -r requirements-api.txt
-if ($LASTEXITCODE -ne 0) { throw "Falha na instalação; preserve os requisitos e registre o erro." }
-if (-not (Test-Path src/api/.env)) {
-    Copy-Item src/api/.env.example src/api/.env
-}
+py -3.12 -m venv venv/at07-dados
+py -3.12 -m venv venv/at07-ml
+py -3.12 -m venv venv/at07-api
 ~~~
 
-Forneça em `src/api/.env` suas credenciais Oracle autorizadas e preserve os exemplos sem segredos. O banco precisa conter os produtos necessários à API; **não recriar tabelas, ingerir ou treinar para abrir a aplicação**.
+Ative apenas um por terminal e execute a instalação correspondente da tabela. Para trocar, use `deactivate` antes da outra ativação.
 
-### 9.2 Subir os serviços
+| Ambiente | Ativação no PowerShell | Ativação no Linux/macOS |
+|---|---|---|
+| Dados | `.\venv\at07-dados\Scripts\Activate.ps1` | `source venv/at07-dados/bin/activate` |
+| ML | `.\venv\at07-ml\Scripts\Activate.ps1` | `source venv/at07-ml/bin/activate` |
+| API | `.\venv\at07-api\Scripts\Activate.ps1` | `source venv/at07-api/bin/activate` |
 
-No terminal da API, com o ambiente adequado ativo:
+No Linux/macOS, crie com `python3.12 -m venv venv/at07-dados`, `python3.12 -m venv venv/at07-ml` e `python3.12 -m venv venv/at07-api`. A portabilidade desses comandos não constitui validação funcional nesses sistemas. Confira `python --version` e `python -m pip --version` no ambiente ativo antes de instalar. Os ambientes locais de quem desenvolveu o projeto não são distribuídos. Para EDA e kernels acadêmicos históricos, use a seção 10, separadamente.
 
-~~~powershell
+O frontend usa [web/package.json](web/package.json) e [web/package-lock.json](web/package-lock.json). Use **Node.js 22.12 ou superior compatível com o lock**; a restrição do Vite é `^20.19.0 || >=22.12.0`, e o container usa Node 22. A instalação é `npm ci` em `web/` (seção 9.3).
+
+### 9.2 Reprodução independente no Oracle FIAP (AT-07)
+
+Esta sequência documenta a reprodução funcional informada na AT-07, confrontada com o código e os registros existentes. Ela não depende das credenciais, tabelas ou ambientes de integrantes do grupo. Esta atualização documental não repete cargas, treinamento ou consultas Oracle.
+
+#### 9.2.1 Criar o schema manualmente
+
+No SQL Developer, crie uma conexão com o usuário e a senha Oracle FIAP do avaliador. Host, porta e serviço seguem [src/api/.env.example](src/api/.env.example). A conta precisa ter os privilégios e a quota necessários para criar seus próprios objetos. Abra [scripts/oracle/01_criar_tabelas.sql](scripts/oracle/01_criar_tabelas.sql) e execute o script completo, como script (F5).
+
+O arquivo cria as cinco tabelas da seção 7.2, o índice explícito `IDX_REABMAP_SIA_MES` e a sequência `REABMAP_LOG_SEQ`; o Oracle também pode criar índices de suporte às chaves primárias. Os objetos pertencem ao usuário conectado. O SQL já inclui `ATENDIMENTOS` anulável, `STATUS_DADO` e as colunas de previsão do contrato EDA. Em uma conta inicialmente vazia, não é necessário aplicar a migração histórica `04_migrar_alinhamento_eda.sql`. Este roteiro adota a criação manual, mesmo que o comentário do SQL também cite o criador Python. O script é de primeira criação; se os objetos já existirem, confira-os antes de repetir, sem apagá-los.
+
+Confira no SQL Developer, na mesma conexão:
+
+~~~sql
+SELECT object_name, object_type, status
+FROM user_objects
+WHERE object_name IN (
+    'REABMAP_MUNICIPIO', 'REABMAP_SIA_MENSAL', 'REABMAP_PREDICAO',
+    'REABMAP_INDICE', 'REABMAP_INGESTAO_LOG',
+    'IDX_REABMAP_SIA_MES', 'REABMAP_LOG_SEQ'
+)
+ORDER BY object_type, object_name;
+~~~
+
+O resultado esperado tem sete objetos com status `VALID`.
+
+#### 9.2.2 Configurar a conexão própria
+
+Crie `src/api/.env` a partir de [src/api/.env.example](src/api/.env.example), sem sobrescrever um arquivo existente. O [.env.example](.env.example) da raiz é a referência dos parâmetros operacionais e aponta para esse arquivo de credenciais; não contém usuário ou senha Oracle.
+
+~~~dotenv
+ORACLE_HOST=oracle.fiap.com.br
+ORACLE_PORT=1521
+ORACLE_SERVICE=ORCL
+ORACLE_USER=SEU_USUARIO_FIAP
+ORACLE_PASSWORD=SUA_SENHA_FIAP
+~~~
+
+Substitua os dois marcadores apenas no arquivo local. [src/db/conexao.py](src/db/conexao.py) usa `oracledb` em modo thin, sem exigir Oracle Instant Client. API, cargas e treino leem a mesma configuração: variáveis já definidas no processo têm prioridade, depois `src/api/.env`, depois `.env` da raiz. Verifique se o terminal não herdou variáveis Oracle de outra conta. O carregamento acontece ao conectar; não publique os arquivos `.env` nem copie credenciais de integrantes do grupo.
+
+#### 9.2.3 Cadastrar os 399 municípios antes da série SIA
+
+No ambiente **dados**, valide primeiro:
+
+~~~shell
+python -m src.ingestao.cadastro_municipal
+~~~
+
+[cadastro_municipal.py](src/ingestao/cadastro_municipal.py) coleta IBGE/CNES para os 399 municípios do Paraná, independentemente do `RECORTE` da raiz, e associa as dez mesorregiões históricas. Sem `--gravar`, usa rede e processamento temporário CNES, mas não conecta ao Oracle. Não é validação offline. A rotina integra e valida códigos, atributos, duplicidades, fontes e cobertura.
+
+Confira `municipios: 399`, `mesorregioes: 10`, `persistido: false`, as ausências e `completo_para_pipeline: true`. Preserve o resumo com as fontes, competência e diagnósticos de cada execução. Se a completude for `false`, interrompa e examine `ausencias_detalhadas`; o indicador é diagnóstico e não impede automaticamente uma gravação solicitada.
+
+Após conferir o resumo e a conta de destino, faça a carga inicial:
+
+~~~shell
+python -m src.ingestao.cadastro_municipal --gravar
+~~~
+
+O resultado deve indicar `persistido: true` e `linhas_processadas: 399`. A rotina chama `gravar_municipios(..., criar_tabelas=False)`: exige a tabela manual, não cria objetos e faz `MERGE` pela chave IBGE. Em uma repetição, atualiza atributos existentes; não apaga SIA, previsões ou índice.
+
+Na coleta real informada na AT-07, o IBGE ficou completo. O CNES `PFPR2609.dbc` (2026-09) continha 74 registros de profissionais em Uniflor (4128302), nenhum elegível CBO 2236. A cobertura comprovada permite contagem e taxa zero com população válida. Zero cadastral não demonstra inexistência de fisioterapeutas em atividade. Sem cobertura ou com dado efetivamente indisponível, preserve `NULL`; a regra completa está no [contrato de dados](docs/CONTRATO_DADOS_E_INTERPRETACAO.md#fisioterapeutas).
+
+Validação e gravação são coletas distintas, e a rotina seleciona as referências mais recentes disponíveis. Não há opção de fixar a competência ou reutilizar um snapshot offline. Compare as fontes e os diagnósticos dos dois resumos; novas publicações podem alterar os atributos. A evidência municipal real desta documentação foi informada na finalização da AT-07; o teste de Uniflor no repositório é uma regressão simulada, não um log dessa coleta.
+
+#### 9.2.4 Carregar a série SIA/SUS canônica
+
+Ainda no ambiente **dados**, confira o CSV local sem acessar Oracle ou baixar microdados:
+
+~~~shell
+python -m src.ingestao.carga_eda
+~~~
+
+[carga_eda.py](src/ingestao/carga_eda.py) verifica os bytes do CSV versionado e seu SHA-256 antes de preparar a carga. O contrato da [seção 6.2](#62-integridade-e-preservação-dos-bytes) é **14.292 registros, 397 municípios, 36 competências (set/2023–ago/2026), 10.658 observados e 3.634 ausências**. Uma divergência de hash bloqueia a carga: não regrave ou converta o CSV para contornar a conferência.
+
+Antes da gravação, preserve o estado das tabelas da própria conta:
+
+~~~shell
+python scripts/oracle/backup_reabmap.py
+~~~
+
+O backup gera CSVs, DDL e manifesto com hashes em um diretório novo `backups/oracle_<data_hora>/`, ignorado pelo Git. Confira `todas_ok: true` e `ddl_ok: true`; se falhar, interrompa. Somente após essa conferência, execute:
+
+~~~shell
+python -m src.ingestao.carga_eda --gravar
+~~~
+
+A carga exige os 399 municípios já cadastrados e **substitui integralmente SIA, previsões e índice existentes**, numa transação de recarga da série. Não é carga incremental. Depois confere contagens e relê os pares para comparar valor e status com o CSV.
+
+Confira `persistido: true`, `validacao_pos_carga.igualdade_100pct: true` e os totais anteriores. As 3.634 ausências são `ATENDIMENTOS NULL` com `STATUS_DADO='sem_valor_exibido_tabnet'`, sem imputação artificial. **Flórida e Rio Bom permanecem no cadastro de 399, mas não aparecem na extração SIA de 397**; não criar linhas artificiais. Evidência preservada: [02_carga_sia.json](assets/evidencias_alinhamento_eda/02_carga_sia.json).
+
+#### 9.2.5 Preservar artefatos e executar treinamento, previsões e índice
+
+Antes de qualquer novo treinamento, copie os artefatos históricos para um destino novo, sem sobrescrever backups anteriores. O backup Oracle não inclui modelos. O comando portátil abaixo copia toda a pasta `models/`, incluindo, quando presentes, `metricas.json`, `modelo_baseline.joblib` e `modelo_lstm.keras`:
+
+~~~shell
+python -c "from datetime import datetime; import shutil; shutil.copytree('models', 'backups/models_' + datetime.now().strftime('%Y%m%d_%H%M%S_%f'))"
+~~~
+
+Confira a cópia antes de continuar. Ative o ambiente **ML**, com TensorFlow instalado, e execute da raiz:
+
+~~~shell
+python -m src.modelo.treino_eda --gravar
+~~~
+
+[treino_eda.py](src/modelo/treino_eda.py) lê Oracle, confere a igualdade com o CSV, aplica o protocolo do notebook 02, gera previsões e calcula o índice territorial experimental. O comando grava métricas/modelos locais, substitui as previsões e o índice Oracle e registra logs. Mesmo sem `--gravar`, esse módulo lê Oracle e treina; não o use para testar a instalação. A rota documentada inclui LSTM e exige TensorFlow, independentemente do comentário antigo sobre fallback em `requirements.txt`.
+
+A execução validada informada na AT-07 gerou **648 previsões (três meses para 216 municípios) e 216 índices**. [03_treino.json](assets/evidencias_alinhamento_eda/03_treino.json) registra esses mesmos totais na execução anterior de alinhamento EDA; a modificação local de `models/metricas.json`, fora do staging, resume a rodada de 16/11/2026 (proveniência na seção 5.5). São resultados de execuções identificadas, não garantias para futuras bases, competências, ambientes ou critérios de elegibilidade. O cadastro continua com 399 municípios; não completar previsões ou índices ausentes com zero.
+
+As previsões representam **procedimentos ambulatoriais aprovados**, não pacientes, demanda reprimida ou necessidade clínica. O índice é relativo à rodada e experimental, sem classificação clínica validada (seções 5 e 7.3). Modelos, métricas, previsões e índice não formam uma transação única; preserve os backups e os resumos para identificar a rodada.
+
+#### 9.2.6 Conferir os produtos na conta do avaliador
+
+No SQL Developer, após as etapas anteriores:
+
+~~~sql
+SELECT COUNT(*) AS municipios, COUNT(DISTINCT mesorregiao) AS mesorregioes
+FROM reabmap_municipio;
+
+SELECT COUNT(*) AS linhas, COUNT(DISTINCT codigo_ibge) AS municipios,
+       COUNT(DISTINCT ano_mes) AS competencias,
+       COUNT(*) - COUNT(atendimentos) AS ausencias
+FROM reabmap_sia_mensal;
+
+SELECT COUNT(*) AS previsoes, COUNT(DISTINCT codigo_ibge) AS municipios
+FROM reabmap_predicao;
+
+SELECT COUNT(*) AS indices FROM reabmap_indice;
+~~~
+
+Na reprodução validada: cadastro **399/10**; SIA **14.292/397/36/3.634**; previsões **648/216**; índices **216**. Para novas rodadas, confronte previsões e índices com o resumo do treino e seus critérios de elegibilidade, preservando o contrato do CSV. Depois inicie os serviços da seção seguinte. Se o banco já estiver preparado, abrir a aplicação exige apenas essa próxima etapa.
+
+### 9.3 Subir a API e o dashboard
+
+No terminal da API, na raiz, ative o ambiente **API** preparado na seção 9.1:
+
+~~~shell
 python -m src.api.app
 ~~~
 
-Em outro terminal, dentro de `web/`, com Node/npm disponíveis e dependências ainda não preparadas nessa cópia:
+Em outro terminal, com Node/npm disponíveis:
 
-~~~powershell
+~~~shell
 cd web
 npm ci
 npm run dev
 ~~~
 
-| Recurso | Endereço local esperado |
-|---|---|
-| Aplicação | `http://127.0.0.1:5173` |
-| Board JSON | `http://127.0.0.1:8000/api/board` |
-| Health | `http://127.0.0.1:8000/api/health` |
+| Recurso | Endereço local esperado | Verificação |
+|---|---|---|
+| Aplicação | `http://127.0.0.1:5173` | Dashboard com filtros municipais/regionais, séries, previsões e índice |
+| Board JSON | `http://127.0.0.1:8000/api/board` | HTTP 200, `meta.origem: oracle`, `meta.escopo.municipios_serie: 397`, `meta.escopo.municipios_cadastro_pr: 399` e lacunas preservadas |
+| Health | `http://127.0.0.1:8000/api/health` | `{"ok":true,"produto":"FisioMAPA"}`; verifica o serviço, não o Oracle |
 
-O Vite possui proxy para a API local na porta 8000. Esses endereços documentam a configuração; não comprovam disponibilidade atual, conexão ao banco ou funcionamento integrado. O health não substitui validação do board e da interface. Detalhes adicionais em [web/README.md](web/README.md); a âncora usada por esse documento permanece disponível.
+Abra esses endereços no navegador. O Vite encaminha `/api` à porta 8000; se 5173 estiver ocupada, confira a porta anunciada pelo servidor. HTTP 503 no board indica fonte indisponível ou dados bloqueados pela validação: confira a configuração da própria conta e os produtos da seção 9.2. Health positivo sozinho não valida banco e interface. O frontend atual depende da API/Oracle, sem fallback automático para snapshot.
 
-A recarga da série, o treino e o índice são o comando da seção 7.2 (`.\.venv\Scripts\python.exe -m src.pipeline`), separado da abertura da aplicação. Ingestão de cadastro, administração de schema, exportação de snapshot e implantação também ficam fora deste passo. [AWS_COLOCAR.md](AWS_COLOCAR.md) e [pendências de segurança/infraestrutura](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md) permanecem referências, sem declaração de implantação validada.
+Na execução validada, o painel usa cadastro 399/SIA 397, apresenta lacunas como ausentes e mantém municípios sem previsão ou índice identificados como tais. As evidências históricas da interface permanecem na seção 8.2; quantidades e métricas não são substituídas por esta atualização documental. Detalhes de uso em [web/README.md](web/README.md). [AWS_COLOCAR.md](AWS_COLOCAR.md) e as [pendências de infraestrutura](docs/PENDENCIAS_SEGURANCA_AWS_INTEGRACAO.md) continuam referências de implantação futura.
 
 ## 10. Reprodutibilidade dos notebooks
 
@@ -727,9 +869,19 @@ A árvore resume os caminhos relevantes. `logs/` e `data/auditoria_20261114_lote
 
 ## 12. Testes e evidências
 
-Em 15/11/2026, a bateria local completa, executada na raiz do repositório com `python -m pytest -q` (Python 3.12.10, sem Oracle real), coletou **464 testes**: **458 aprovados**, **6 ignorados** e **nenhuma falha** (47,02 s). Essa contagem é a da bateria atual e não se confunde com o registro histórico abaixo.
+**Validação mais recente da AT-07 (16/11/2026), informada pela responsável:** suíte completa executada no ambiente `FisioMAPA_AT07_venv`, com `python -m pytest tests/ -q --tb=short`: **535 testes aprovados, 715 subtestes aprovados, quatro avisos de compatibilidade com pandas, nenhuma falha e duração de 35,47 segundos**. A saída correspondente não foi localizada nas evidências disponíveis; este registro preserva o resultado comunicado, sem declarar conferência independente do log ou nova execução nesta revisão. Quantidades coletadas e ignoradas não foram informadas e não são inferidas desses totais.
 
-A **auditoria de pipeline de 14/11/2026** registrou **180 testes locais aprovados em dez suítes**, sem Oracle, rede, treinamento ou execução dos notebooks. Esse total descreve aquela execução e permanece como registro histórico; não é a bateria atual.
+Os registros históricos abaixo são separados dessa validação atual informada. Testes coletados, aprovados, ignorados, subtestes e verificações integradas têm significados distintos; seus totais não são somados nem utilizados para explicar divergências sem evidência.
+
+| Registro histórico | Data, ambiente e escopo comprovados ou declarados | Coleta e resultados |
+|---|---|---|
+| [Saída de pytest da dashboard](assets/evidencias_dashboard/pytest.txt) | 15/11/2026, 19:36:44 (America/Sao_Paulo), `17da34f` com alterações locais. Execução encerrada em 100%; comando, seleção de suítes e ambiente Python não registrados no log | Quantidade coletada não explicitada; **448 aprovados, 6 ignorados, 717 subtestes aprovados**, 4 avisos, 73,07 s. Não comprova isoladamente o escopo da suíte completa |
+| Declaração anterior deste README; a [auditoria de alinhamento, seção 10](docs/AUDITORIA_PIPELINE_GS_2026_2.md#10-atualização-de-15112026--alinhamento-eda--oracle--dashboard) também relata 458/6 | Este README declarava, em 15/11/2026, bateria completa na raiz com `python -m pytest -q`, Python 3.12.10, sem Oracle real; horário não registrado | O README declarava **464 coletados, 458 aprovados, 6 ignorados**, nenhuma falha, 47,02 s. A saída correspondente não foi localizada; escopo completo e contagens não foram reconfirmados. A auditoria não registra todos esses metadados |
+| Referência a 422 testes e 710 subtestes de auditoria anterior | Registro referido pela responsável nesta revisão; data, ambiente e escopo completo/parcial não comprovados nas evidências consultadas | **422 testes e 710 subtestes**, sem saída localizada para distinguir coletados, aprovados e ignorados. Não equivale aos 717 subtestes do log acima |
+
+Os resultados 448/6 e 458/6 ficam separados. As evidências disponíveis não permitem confirmar se são duas execuções distintas, ainda que ambos os registros apontem 15/11/2026; tampouco permitem presumir que uma contagem esteja errada. Os subtestes não são somados aos testes aprovados. A homologação API/UI da seção 8.2, às 20:36:16, é outra evidência: **19 verificações, 19 aprovadas e nenhuma falha**, em Windows 10, Python 3.12.10 e Node 24.13.1, conforme [resultados.json](assets/evidencias_dashboard/resultados.json). A menção histórica a 18/18 na auditoria é preservada naquele documento; o JSON comprova 19/19 para a sessão identificada. Nenhum desses totais é atribuído automaticamente à reprodução independente AT-07.
+
+A **auditoria de pipeline de 14/11/2026** registrou **180 testes locais aprovados em dez suítes**, sem Oracle, rede, treinamento ou execução dos notebooks. Foi uma execução dirigida, não uma descoberta completa da suíte; o [fechamento](docs/evidencias_auditoria_gs_2026_2/fechamento.json) identifica a base `93b4e22` e America/Bahia, mas não documenta a versão Python. Esse total permanece como registro histórico, separado das demais execuções.
 
 | Suíte | Testes aprovados naquela execução |
 |---|---:|
@@ -752,7 +904,7 @@ Os comandos, as saídas e os limites dessa execução de 14/11 constam no índic
 | Verificação estática | Sintaxe, estrutura, caminhos, hashes e conteúdo documental; não demonstra interação |
 | Testes locais/unitários | Contratos de software e casos controlados, com banco falso quando necessário |
 | Avaliação acadêmica dos modelos | Erros retrospectivos nas coortes e períodos descritos na seção 5 |
-| Homologação integrada | Comportamento da aplicação, API/React e banco: evidência local de 15/11/2026 na seção 8.2 (18 verificações). Publicação ainda pendente |
+| Homologação integrada | Comportamento da aplicação, API/React e banco: evidência histórica local de 15/11/2026 na seção 8.2 (19 verificações aprovadas). Publicação ainda pendente |
 
 A verificação estática anterior abrangeu 75 arquivos Python e 48 células Python dos notebooks, sem executá-los. A EDA preserva 58 outputs e oito PNG; a LSTM, 92 outputs. Os relatórios documentais do índice registram a conferência das referências, sem renovar as métricas.
 
@@ -781,7 +933,7 @@ Este índice reúne os documentos e as evidências versionados no projeto. Datas
 | [Contrato de dados e interpretação](docs/CONTRATO_DADOS_E_INTERPRETACAO.md) | Definições e proposta de rastreabilidade | Unidades, períodos, denominadores, índice relativo e contrato mínimo de linhagem; não comprova vínculo dos modelos legados. |
 | [Guia de interpretação para o gestor](docs/GUIA_INTERPRETACAO_GESTOR.md) | Orientação de leitura e investigação | Encaminhamentos documentais e distinções entre produção, disponibilidade de dados e necessidade clínica. |
 | [Registro de melhorias](docs/REGISTRO_MELHORIAS_GEORGIA.md) | Histórico de implementação e validação | Decisões, alterações e testes registrados nos respectivos lotes, sem renovar os resultados. |
-| [Acompanhamento da entrega](docs/ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Controle corrente das pendências | Artefatos acadêmicos, acesso, evidências da dashboard e registro da correção CSV integrada à main. |
+| [Acompanhamento da entrega](docs/ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) | Registro administrativo histórico | Preserva pendências de cada etapa e a correção CSV integrada à main; os estados técnicos posteriores e os controles ainda sem comprovação estão separados na seção 16.2. |
 | [Manifesto de qualidade](data/qualidade_datasus/manifesto_qualidade.json) | Identidade e regras da camada CSV | Hashes de fonte, derivado e script; contagens, critérios de qualidade e seleção dos 197 municípios. |
 | [verificacoes.json](docs/evidencias_auditoria_gs_2026_2/verificacoes.json) | Verificações locais da auditoria de 14/11 | Comandos/resultados de testes, sintaxe, hashes e diagnóstico CRLF/LF daquela versão; sem Oracle, rede ou treinamento. |
 | [fechamento.json](docs/evidencias_auditoria_gs_2026_2/fechamento.json) | Fechamento histórico da auditoria | Total de 180 testes, preservação de arquivos e índice, hashes de artefatos na data do registro. |
@@ -794,7 +946,7 @@ O relatório da correção do CSV e a consolidação DOC-05 estão versionados n
 
 ## 13. Limitações metodológicas
 
-- **Semântica e cobertura:** produção administrativa não mede pessoas ou necessidade clínica. O CSV e o Oracle cobrem 397 municípios; dois estão ausentes. As 3.634 lacunas do TabNet podem ser zeros ou dados não informados, e a fonte não permite distinguir. As causas da divergência da antiga série de microdados não foram comprovadas (seção 6.3).
+- **Semântica e cobertura:** produção administrativa não mede pessoas ou necessidade clínica. O CSV e a série `REABMAP_SIA_MENSAL` no Oracle cobrem 397 municípios; o cadastro contém 399, incluindo Flórida e Rio Bom, ausentes da extração SIA. As 3.634 lacunas do TabNet podem ser zeros ou dados não informados, e a fonte não permite distinguir; permanecem `NULL`. As causas da divergência da antiga série de microdados não foram comprovadas (seção 6.3).
 - **Coortes e comparação:** os grupos de 130, 172 e 197 respondem a perguntas diferentes. Completude favorece registros contínuos; resultados de uma coorte não representam automaticamente toda a região ou o estado.
 - **Tempo e denominadores:** processamento difere de atendimento; agosto/2026 é analisado separadamente. Não há denominadores acadêmicos harmonizados para taxas populacionais/oferta.
 - **Predição:** teste principal de três meses, janelas sobrepostas, sensibilidade a escalas e erro municipal; backtesting e três sementes são explorações, sem garantia de generalização ou intervalos calibrados.
@@ -889,6 +1041,23 @@ O protocolo deverá definir participantes, amostra, tarefas equivalentes, denomi
 ### 16.2 Referências e trabalho coletivo
 
 Os critérios de interpretação e o contrato de dados estão no [contrato de dados e interpretação](docs/CONTRATO_DADOS_E_INTERPRETACAO.md) e no [guia do gestor](docs/GUIA_INTERPRETACAO_GESTOR.md). A documentação funcional e as evidências da dashboard constam da seção 8; a homologação local está na seção 8.2, e a publicação permanece pendente, conforme a seção 8.3.
+
+**Estado da entrega no fechamento documental AT-07 (16/11/2026):**
+
+| Dimensão | Estado e evidência disponível |
+|---|---|
+| Implementação técnica | Cadastro, carga canônica, treinamento, previsões, índice, API e React implementados; roteiro na seção 9. Não estão pendentes de implementação nesta entrega |
+| Validação local | Homologação histórica de 19/19 verificações na seção 8.2 e validação automatizada AT-07 de 535 testes/715 subtestes comunicada pela responsável, com os limites de proveniência da seção 12 |
+| Reprodução independente AT-07 | Cargas, treinamento, validação Oracle e dashboard executados, conforme informação da responsável; resultados e procedimento na seção 9.2 |
+| Integração Git da AT-07 | Branch `feat/at07-carga-municipal` com alterações preparadas para revisão; commit e integração deste lote ainda pendentes. Os PRs históricos citados abaixo pertencem a integrações anteriores |
+| AWS | Infraestrutura e roteiro existentes; publicação e homologação em nuvem não comprovadas. É uma opção de implantação, não requisito universal inferido do enunciado |
+| Relatório acadêmico final em PDF | Sem artefato/link final validado nas evidências consultadas. O acompanhamento registra PDF único com capa, seções, código legível e links; validação técnica não comprova sua conclusão |
+| Vídeo de apresentação | Link de abertura ainda reservado; produção/publicação e acesso não comprovados. O acompanhamento transcreve o limite de cinco minutos |
+| Controles formais | Cinco integrantes com nomes/RMs constam da abertura. Correspondência com a capa do PDF, acesso privado da tutoria, confronto com o template, links finais e prazo na plataforma ainda precisam de conferência registrada |
+
+Os requisitos formais acima são os transcritos no [acompanhamento](docs/ACOMPANHAMENTO_ENTREGA_GS_2026_2.md) e na [auditoria, seção 8](docs/AUDITORIA_PIPELINE_GS_2026_2.md#8-conformidade-com-o-enunciado-fornecido). Não foi identificada uma cópia oficial local do enunciado; esses registros não substituem sua conferência na plataforma. O acompanhamento conserva pendências históricas, como nomes/RMs e homologação da dashboard, superadas pelas evidências posteriores deste README; não devem ser reabertas automaticamente. **A entrega acadêmica não está declarada concluída.**
+
+O [contrato técnico interno](config/contrato.md) também é histórico: as cláusulas sobre ausência de CSV, LSTM opcional/MAE-MAPE e recortes 37/399 não descrevem a rota AT-07. A reprodução atual está na seção 9.2: CSV canônico versionado, treino com TensorFlow, MAE/RMSE e API com série de 397 municípios e cadastro de 399. O arquivo histórico foi preservado.
 
 A integração histórica está referenciada no [PR #1](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA/pull/1), com merge local 93b4e22 confirmado. Relatórios e acompanhamento da entrega estão reunidos no índice da seção 12.1.
 

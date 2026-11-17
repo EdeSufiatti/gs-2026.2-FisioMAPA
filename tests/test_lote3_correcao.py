@@ -43,17 +43,17 @@ class TestIBGECenso2022(unittest.TestCase):
         self.assertTrue(pd.isna(self.calcular(r).pct_idosos.item()))
 
     def test_ausencias_reconhecidas_e_resposta_vazia(self):
-        for ausente in [None,'','...','-']:
+        for ausente in [None,'','...','..','X','x']:
             r=self.resposta();r[0]['resultados'][1]['series'][0]['serie']['2022']=ausente
             with self.subTest(ausente=ausente):self.assertTrue(pd.isna(self.calcular(r).pct_idosos.item()))
         r=self.resposta();r[0]['resultados']=[]
         self.assertTrue(self.calcular(r).empty)
 
     def test_total_ausente_zero_invalido(self):
-        for ausente in [None,'','...','-','0']:
+        for ausente in [None,'','...','..','X','x','-','0']:
             r=self.resposta();r[0]['resultados'][0]['series'][0]['serie']['2022']=ausente
             with self.subTest(ausente=ausente):self.assertTrue(self.calcular(r).empty)
-        for invalido in ['-1','NaN','inf','1.5','x']:
+        for invalido in ['-1','NaN','inf','1.5','valor_desconhecido']:
             r=self.resposta();r[0]['resultados'][0]['series'][0]['serie']['2022']=invalido
             with self.subTest(invalido=invalido),self.assertRaises(ValueError):self.calcular(r)
 
