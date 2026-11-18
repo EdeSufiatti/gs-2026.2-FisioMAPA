@@ -551,7 +551,6 @@ O runner histórico `scripts/auditoria/reproduzir_eda.py` regrava o notebook ori
 FisioMAPA/
 ├── README.md                         # Apresentação e instruções do projeto
 ├── .env.example
-├── config/                         # Critérios de entrega por componente
 ├── data/
 │   ├── eda/                        # CSV acadêmico
 │   └── qualidade_datasus/          # Derivado e manifesto
