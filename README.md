@@ -21,7 +21,7 @@ A intenção já constava do README; inscrição e presença da expressão no v�
 
 **Tutora:** Nicolly Cândida Rodrigues de Souza · **Coordenador:** André Godoi Chiovato.
 **Repositório de referência:** [EdeSufiatti/gs-2026.2-FisioMAPA](https://github.com/EdeSufiatti/gs-2026.2-FisioMAPA).
-**Vídeo e relatório PDF:** artefatos finais ou links acessíveis ainda não comprovados.
+**Vídeo demonstrativo** https://youtu.be/jUiLb2_2ACQ
 
 Navegação: [Projeto](#projeto-e-justificativa) · [Dados](#dados-e-limites-de-interpretação) · [Protótipo](#arquitetura-e-funcionalidades) · [Dashboard](#dashboard-e-evidências-da-interface) · [IA e resultados](#ia-e-resultados) · [ODS](#ods-3-e-ods-10) · [Execução](#execução-essencial) · [Testes](#testes-e-evidências) · [Entrega](#histórico-e-situação-da-entrega) · [Documentação](#documentação-complementar).
 
